@@ -1,0 +1,321 @@
+/**
+ * Game orchestrator: fixed-timestep loop, state machine and the one
+ * place where sim, render, audio and UI meet.
+ *
+ *   sim (60 Hz, headless)  →  events  →  vfx/audio
+ *                          →  state    →  hud/shop/screens
+ *
+ * Rendering runs every animation frame; the simulation only advances in
+ * fixed 1/60s steps (and freezes entirely during hit-stop moments).
+ */
+import { content } from '../content/registry';
+import { AudioEngine } from '../audio/audio';
+import { ActorView } from '../render/actors';
+import { Background } from '../render/background';
+import { BulletPool } from '../render/pools';
+import { SceneRig } from '../render/renderer';
+import { Vfx } from '../render/vfx';
+import { currentMission, startMission } from '../sim/director';
+import { tryPurchase } from '../sim/economy';
+import { STEP, stepSim } from '../sim/sim';
+import {
+  addPlayer, createWorld, refreshPlayerStats, type World,
+} from '../sim/world';
+import { Hud } from '../ui/hud';
+import { Screens } from '../ui/screens';
+import { ShopView } from '../ui/shop';
+import { InputManager } from './input';
+
+export type GameState = 'title' | 'playing' | 'paused' | 'shop' | 'gameover';
+
+/** Never let a slow frame trigger a death-spiral of catch-up steps. */
+const MAX_STEPS_PER_FRAME = 5;
+
+export class Game {
+  private world: World;
+  private input = new InputManager();
+  private audio = new AudioEngine();
+  private rig: SceneRig;
+  private vfx: Vfx;
+  private actors: ActorView;
+  private bullets: BulletPool;
+  private background: Background | null = null;
+  private hud: Hud;
+  private shop: ShopView;
+  private screens: Screens;
+
+  private state: GameState = 'title';
+  private acc = 0;
+  private last = 0;
+  /** Pause beat after a run-ending moment so explosions can land. */
+  private transitionT = 0;
+
+  constructor(container: HTMLElement) {
+    this.world = createWorld();
+    this.rig = new SceneRig(container);
+    this.vfx = new Vfx(this.rig.scene);
+    this.actors = new ActorView(this.rig.scene);
+    this.bullets = new BulletPool(this.rig.scene);
+    this.hud = new Hud(container);
+    this.shop = new ShopView(container, {
+      onBuy: (i) => this.buy(i),
+      onContinue: () => this.launchNext(),
+    });
+    this.screens = new Screens(container);
+    this.hud.setVisible(false);
+    this.screens.showTitle();
+
+    this.input.attach();
+    // Audio can only start from a user gesture.
+    const unlock = () => this.audio.unlock();
+    window.addEventListener('pointerdown', unlock, { once: true });
+    window.addEventListener('keydown', unlock, { once: true });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && this.state === 'playing') this.setPaused(true);
+    });
+  }
+
+  start(): void {
+    this.last = performance.now();
+    requestAnimationFrame(this.frame);
+  }
+
+  // ------------------------------------------------------------- loop
+
+  private frame = (now: number): void => {
+    requestAnimationFrame(this.frame);
+    const realDt = Math.min(0.1, (now - this.last) / 1000);
+    this.last = now;
+
+    if (this.input.mute()) {
+      const muted = this.audio.toggleMute();
+      this.hud.showMessage(muted ? 'MUTED' : 'SOUND ON', 1);
+    }
+
+    switch (this.state) {
+      case 'title':
+        if (this.input.confirm()) this.beginRun();
+        break;
+      case 'playing':
+        this.stepPlaying(realDt);
+        break;
+      case 'paused':
+        if (this.input.confirm() || this.input.pause()) this.setPaused(false);
+        break;
+      case 'shop':
+        this.stepShop();
+        break;
+      case 'gameover':
+        if (this.input.confirm()) this.retry();
+        break;
+    }
+
+    this.syncPresentation(realDt);
+    this.input.endFrame();
+  };
+
+  private stepPlaying(realDt: number): void {
+    if (this.input.pause()) {
+      this.setPaused(true);
+      return;
+    }
+
+    if (this.world.hitStop > 0) {
+      // Hit-stop: freeze the sim, keep rendering the frozen moment.
+      this.world.hitStop = Math.max(0, this.world.hitStop - realDt);
+    } else {
+      this.acc += realDt;
+      const inputs = { p1: this.input.state('p1') };
+      let steps = 0;
+      while (this.acc >= STEP && steps < MAX_STEPS_PER_FRAME) {
+        stepSim(this.world, STEP, inputs);
+        this.acc -= STEP;
+        steps++;
+        if (this.world.hitStop > 0) break; // big moment landed mid-batch
+      }
+      if (steps >= MAX_STEPS_PER_FRAME) this.acc = 0;
+    }
+
+    this.drainEvents();
+
+    if (this.world.over !== 'none') {
+      this.transitionT += realDt;
+      const delay = this.world.over === 'mission_complete' ? 1.6 : 1.2;
+      if (this.transitionT >= delay) {
+        this.transitionT = 0;
+        if (this.world.over === 'mission_complete') this.openShop();
+        else this.showGameOver();
+      }
+    }
+  }
+
+  private drainEvents(): void {
+    const events = this.world.events;
+    if (events.length === 0) return;
+    this.vfx.handleEvents(events);
+
+    // Throttle: at high fire rates every event would be audio mud.
+    let hits = 0;
+    let enemyShots = 0;
+    let playerShots = 0;
+    for (const ev of events) {
+      switch (ev.t) {
+        case 'shot':
+          if (ev.owner === 'player' && playerShots++ < 3) this.audio.shot(ev.weaponId, ev.owner);
+          else if (ev.owner === 'enemy' && enemyShots++ < 1) this.audio.shot(ev.weaponId, ev.owner);
+          break;
+        case 'hit':
+          if (hits++ === 0) this.audio.hit();
+          break;
+        case 'kill':
+          this.audio.explosion(ev.scale);
+          break;
+        case 'propBreak':
+          this.audio.explosion(0.6);
+          break;
+        case 'playerHurt':
+          this.audio.playerHurt();
+          break;
+        case 'playerDown':
+          this.audio.explosion(2.2);
+          break;
+        case 'bossPhase':
+          this.audio.bossPhase();
+          this.audio.setBossMode(true);
+          break;
+        case 'bossDown':
+          this.audio.explosion(3);
+          break;
+        case 'pickup':
+          this.audio.pickup(ev.kind);
+          break;
+        case 'missionComplete':
+        case 'gameOver':
+          break;
+      }
+    }
+    events.length = 0;
+  }
+
+  // ------------------------------------------------------- state moves
+
+  private beginRun(): void {
+    this.audio.unlock();
+    this.world = createWorld((Math.random() * 0x7fffffff) | 0);
+    addPlayer(this.world, 'p1', 'raptor');
+    this.enterMission();
+  }
+
+  private enterMission(): void {
+    startMission(this.world);
+    this.actors.reset();
+    this.acc = 0;
+    this.transitionT = 0;
+
+    const mission = currentMission(this.world);
+    const biome = content.biomes.get(mission.biome);
+    if (!biome) throw new Error(`[game] unknown biome "${mission.biome}"`);
+    this.background?.dispose(this.rig.scene);
+    this.background = new Background(this.rig.scene, biome);
+    this.rig.applyBiome(biome);
+
+    this.state = 'playing';
+    this.screens.hideAll();
+    this.hud.setVisible(true);
+    this.hud.showMessage(`${mission.name.toUpperCase()} — SECTOR ${this.world.run.sector}`, 2.5);
+    this.audio.startMusic(biome);
+    this.audio.setBossMode(false);
+  }
+
+  private setPaused(on: boolean): void {
+    if (on && this.state === 'playing') {
+      this.state = 'paused';
+      this.screens.showPause(true);
+    } else if (!on && this.state === 'paused') {
+      this.state = 'playing';
+      this.screens.showPause(false);
+      this.last = performance.now(); // don't lump the pause into dt
+      this.acc = 0;
+    }
+  }
+
+  private openShop(): void {
+    this.state = 'shop';
+    this.audio.stopMusic();
+    this.hud.setVisible(false);
+    this.shop.open(this.world);
+  }
+
+  private stepShop(): void {
+    this.shop.refresh(this.world);
+    const digit = this.input.digit();
+    if (digit !== null) this.buy(digit - 1);
+    if (this.input.confirm()) this.launchNext();
+  }
+
+  /** Apply upgrade index i from the registry list. */
+  private buy(index: number): void {
+    const ups = content.allUpgrades;
+    if (index < 0 || index >= ups.length) return;
+    const def = ups[index];
+    const level = this.world.run.upgradeLevels[def.id] ?? 0;
+    const result = tryPurchase(this.world.run.credits, def, level);
+    if (result.reason !== 'ok') {
+      this.audio.denied();
+      return;
+    }
+    this.world.run.credits = result.credits;
+    this.world.run.upgradeLevels[def.id] = result.level;
+    this.audio.ui();
+
+    if (def.kind === 'weapon' && def.weapon) {
+      if (!this.world.run.ownedWeapons.includes(def.weapon)) {
+        this.world.run.ownedWeapons.push(def.weapon);
+      }
+      for (const p of this.world.players) {
+        if (!p.weapons.includes(def.weapon)) {
+          p.weapons.push(def.weapon);
+          p.cooldowns[def.weapon] = 0;
+        }
+      }
+    } else {
+      refreshPlayerStats(this.world);
+    }
+    this.shop.open(this.world); // re-render cards/pips
+  }
+
+  private launchNext(): void {
+    this.world.run.missionIndex++;
+    const missionCount = [...content.missions.values()].length;
+    this.world.run.sector = Math.floor(this.world.run.missionIndex / missionCount) + 1;
+    this.shop.close();
+    this.enterMission();
+  }
+
+  private retry(): void {
+    // Upgrades, credits and score survive; the sortie restarts fresh.
+    this.enterMission();
+  }
+
+  private showGameOver(): void {
+    this.state = 'gameover';
+    this.audio.stopMusic();
+    this.hud.setVisible(false);
+    this.screens.showGameOver(this.world);
+  }
+
+  // ------------------------------------------------------ presentation
+
+  private syncPresentation(realDt: number): void {
+    this.background?.update(realDt);
+    this.vfx.update(realDt);
+    this.actors.sync(this.world, realDt);
+    this.bullets.sync(this.world.bullets, this.world.eBullets);
+    const shake = this.vfx.shakeOffset();
+    this.rig.setShake(shake.x, shake.y, shake.z);
+    this.rig.render();
+    if (this.state === 'playing' || this.state === 'paused') {
+      this.hud.update(this.world, realDt);
+    }
+  }
+}

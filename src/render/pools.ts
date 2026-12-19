@@ -20,7 +20,6 @@ const _e = new THREE.Euler();
 /** All bullets (player + enemy) in one instanced draw call. */
 export class BulletPool {
   readonly mesh: THREE.InstancedMesh;
-  private used = 0;
 
   constructor(scene: THREE.Scene) {
     const geo = new THREE.SphereGeometry(1, 8, 6);
@@ -31,19 +30,22 @@ export class BulletPool {
     scene.add(this.mesh);
   }
 
-  sync(bullets: readonly Bullet[]): void {
-    this.used = Math.min(bullets.length, BULLET_CAP);
-    for (let i = 0; i < this.used; i++) {
-      const b = bullets[i];
+  sync(player: readonly Bullet[], enemy: readonly Bullet[]): void {
+    let i = 0;
+    const put = (b: Bullet): void => {
+      if (i >= BULLET_CAP) return;
       _v.set(b.x, BULLET_Y, b.z);
       _s.setScalar(b.size * 1.6);
       _m.compose(_v, _q.identity(), _s);
       this.mesh.setMatrixAt(i, _m);
       this.mesh.setColorAt(i, _c.set(b.color));
-    }
+      i++;
+    };
+    for (const b of player) put(b);
+    for (const b of enemy) put(b);
     // Park unused instances at zero scale.
     _s.setScalar(0);
-    for (let i = this.used; i < BULLET_CAP; i++) {
+    for (; i < BULLET_CAP; i++) {
       _m.compose(_v.set(0, -999, 0), _q.identity(), _s);
       this.mesh.setMatrixAt(i, _m);
     }

@@ -6,6 +6,23 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-19
+
+### Added — playable vertical slice
+- Game orchestrator (`game/game.ts`): fixed-timestep 60 Hz loop decoupled
+  from rendering, hit-stop freezing, state machine
+  (title → mission → shop → next sortie / game over), auto-pause on tab
+  blur, per-frame event draining with audio throttling.
+- Per-player input (`game/input.ts`): bindings keyed by `player_id`,
+  edge-triggered global actions, co-op-ready structure.
+- Procedural Web Audio (`audio/audio.ts`): synth SFX per weapon kind,
+  explosion/pickup/hurt recipes, lookahead-scheduled generative music
+  (biome tempo/root, boss mode opens the filter).
+- DOM UI: HUD (hull/score/credits/weapons/boss bar/messages/vignette),
+  between-mission refit shop (click + 1..9 hotkeys), title/pause/game-over
+  screens, stylesheet.
+- `main.ts` boot; production build verified (bundle ~184 kB gzip).
+
 ## [0.4.0] - 2026-12-19
 
 ### Added

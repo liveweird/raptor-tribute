@@ -1,0 +1,81 @@
+/**
+ * Between-mission refit shop. Rendered from the upgrade registry;
+ * purchase math lives in sim/economy.ts, this only presents it.
+ */
+import { content } from '../content/registry';
+import { tryPurchase, upgradeCost } from '../sim/economy';
+import type { World } from '../sim/world';
+
+export interface ShopCallbacks {
+  /** index into content.allUpgrades */
+  onBuy(index: number): void;
+  onContinue(): void;
+}
+
+export class ShopView {
+  private root: HTMLElement;
+  private creditsEl: HTMLElement;
+  private grid: HTMLElement;
+  private cb: ShopCallbacks;
+
+  constructor(parent: HTMLElement, cb: ShopCallbacks) {
+    this.cb = cb;
+    this.root = document.createElement('div');
+    this.root.className = 'shop hidden';
+    this.root.innerHTML = `
+      <div class="shop-panel">
+        <h2>REFIT — CINDER HANGAR</h2>
+        <p class="shop-credits">&#9672; <span>0</span></p>
+        <div class="shop-grid"></div>
+        <button class="shop-launch">LAUNCH NEXT SORTIE — ENTER</button>
+      </div>`;
+    parent.appendChild(this.root);
+    this.creditsEl = this.root.querySelector('.shop-credits span')!;
+    this.grid = this.root.querySelector('.shop-grid')!;
+    this.root.querySelector('.shop-launch')!.addEventListener('click', () => this.cb.onContinue());
+  }
+
+  open(world: World): void {
+    this.grid.innerHTML = '';
+    content.allUpgrades.forEach((u, i) => {
+      const level = world.run.upgradeLevels[u.id] ?? 0;
+      const card = document.createElement('div');
+      card.className = 'shop-card';
+      card.dataset.index = String(i);
+      const pips = Array.from({ length: u.maxLevel }, (_, l) =>
+        `<span class="pip${l < level ? ' on' : ''}"></span>`).join('');
+      card.innerHTML = `
+        <div class="shop-card-top"><b>${i + 1}. ${u.name}</b><span class="shop-cost"></span></div>
+        <p>${u.desc}</p>
+        <div class="pips">${pips}</div>`;
+      card.addEventListener('click', () => this.cb.onBuy(i));
+      this.grid.appendChild(card);
+    });
+    this.refresh(world);
+    this.root.classList.remove('hidden');
+  }
+
+  refresh(world: World): void {
+    this.creditsEl.textContent = world.run.credits.toLocaleString('en-US');
+    for (const card of Array.from(this.grid.children) as HTMLElement[]) {
+      const i = Number(card.dataset.index);
+      const u = content.allUpgrades[i];
+      const level = world.run.upgradeLevels[u.id] ?? 0;
+      const costEl = card.querySelector('.shop-cost')!;
+      const r = tryPurchase(world.run.credits, u, level);
+      if (r.reason === 'maxed') {
+        costEl.textContent = 'MAX';
+        card.classList.add('maxed');
+        card.classList.remove('afford');
+      } else {
+        costEl.textContent = `◈ ${upgradeCost(u, level).toLocaleString('en-US')}`;
+        card.classList.toggle('maxed', false);
+        card.classList.toggle('afford', r.reason === 'ok');
+      }
+    }
+  }
+
+  close(): void {
+    this.root.classList.add('hidden');
+  }
+}

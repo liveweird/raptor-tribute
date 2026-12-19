@@ -1,0 +1,94 @@
+/**
+ * Minimal HUD: hull, score/credits, weapon list, boss bar, transient
+ * messages and a low-hull vignette. Pure DOM over the sim state.
+ */
+import type { World } from '../sim/world';
+import { content } from '../content/registry';
+
+export class Hud {
+  private root: HTMLElement;
+  private hullFill: HTMLElement;
+  private hullBar: HTMLElement;
+  private score: HTMLElement;
+  private credits: HTMLElement;
+  private weapons: HTMLElement;
+  private bossWrap: HTMLElement;
+  private bossName: HTMLElement;
+  private bossFill: HTMLElement;
+  private message: HTMLElement;
+  private vignette: HTMLElement;
+  private messageTtl = 0;
+
+  constructor(parent: HTMLElement) {
+    this.root = document.createElement('div');
+    this.root.className = 'hud';
+    this.root.innerHTML = `
+      <div class="hud-corner hud-tl">
+        <div class="hud-label">HULL</div>
+        <div class="bar hull-bar"><div class="fill"></div></div>
+      </div>
+      <div class="hud-corner hud-tr">
+        <div class="hud-score">0</div>
+        <div class="hud-credits">&#9672; 0</div>
+      </div>
+      <div class="hud-boss">
+        <div class="hud-boss-name"></div>
+        <div class="bar boss-bar"><div class="fill"></div></div>
+      </div>
+      <div class="hud-corner hud-bl"><div class="hud-weapons"></div></div>
+      <div class="hud-message"></div>
+      <div class="hud-vignette"></div>`;
+    parent.appendChild(this.root);
+
+    this.hullFill = this.root.querySelector('.hull-bar .fill')!;
+    this.hullBar = this.root.querySelector('.hull-bar')!;
+    this.score = this.root.querySelector('.hud-score')!;
+    this.credits = this.root.querySelector('.hud-credits')!;
+    this.weapons = this.root.querySelector('.hud-weapons')!;
+    this.bossWrap = this.root.querySelector('.hud-boss')!;
+    this.bossName = this.root.querySelector('.hud-boss-name')!;
+    this.bossFill = this.root.querySelector('.boss-bar .fill')!;
+    this.message = this.root.querySelector('.hud-message')!;
+    this.vignette = this.root.querySelector('.hud-vignette')!;
+  }
+
+  showMessage(text: string, seconds: number): void {
+    this.message.textContent = text;
+    this.message.classList.add('show');
+    this.messageTtl = seconds;
+  }
+
+  setVisible(on: boolean): void {
+    this.root.style.display = on ? '' : 'none';
+  }
+
+  update(world: World, dt: number): void {
+    const p = world.players[0];
+    if (p) {
+      const frac = Math.max(0, p.hull / p.maxHull);
+      this.hullFill.style.width = `${frac * 100}%`;
+      this.hullBar.classList.toggle('low', frac < 0.3);
+      this.vignette.classList.toggle('on', frac < 0.3 && p.alive);
+      const names = p.weapons
+        .map((id) => content.weapons.get(id)?.name ?? id)
+        .join(' · ');
+      if (this.weapons.textContent !== names) this.weapons.textContent = names;
+    }
+    this.score.textContent = world.run.score.toLocaleString('en-US');
+    this.credits.innerHTML = `&#9672; ${world.run.credits.toLocaleString('en-US')}`;
+
+    const boss = world.boss;
+    if (boss && !boss.dead) {
+      this.bossWrap.classList.add('show');
+      this.bossName.textContent = `${boss.def.name} — PHASE ${boss.phaseIndex + 1}`;
+      this.bossFill.style.width = `${Math.max(0, (boss.hp / boss.maxHp) * 100)}%`;
+    } else {
+      this.bossWrap.classList.remove('show');
+    }
+
+    if (this.messageTtl > 0) {
+      this.messageTtl -= dt;
+      if (this.messageTtl <= 0) this.message.classList.remove('show');
+    }
+  }
+}
