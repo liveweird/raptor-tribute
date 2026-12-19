@@ -19,6 +19,7 @@ import { Vfx } from '../render/vfx';
 import { currentMission, startMission } from '../sim/director';
 import { applyDraft, rollDraftOptions } from '../sim/drafts';
 import { tryPurchase } from '../sim/economy';
+import { ReplayRecorder, replayMission, type ReplayData } from '../sim/replay';
 import { STEP, stepSim } from '../sim/sim';
 import { addPlayer, createWorld, refreshPlayerStats, type World } from '../sim/world';
 import { Hud } from '../ui/hud';
@@ -30,6 +31,9 @@ export type GameState = 'title' | 'playing' | 'paused' | 'shop' | 'draft' | 'gam
 
 /** Never let a slow frame trigger a death-spiral of catch-up steps. */
 const MAX_STEPS_PER_FRAME = 5;
+
+/** localStorage key for the most recent finished mission replay. */
+const REPLAY_KEY = 'raptor.replay.v1';
 
 export class Game {
   private world: World;
@@ -52,6 +56,10 @@ export class Game {
   private transitionT = 0;
   /** Title-screen difficulty choice; Pilot until changed. */
   private difficultyId = 'pilot';
+  /** Trace of the mission in flight (bug-report fodder). */
+  private recorder: ReplayRecorder | null = null;
+  /** Seed of the run in flight; replays are keyed to it. */
+  private replaySeed = 0;
 
   constructor(container: HTMLElement) {
     this.world = createWorld();
@@ -91,6 +99,8 @@ export class Game {
     const realDt = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
 
+    this.input.pollPads();
+
     if (this.input.mute()) {
       const muted = this.audio.toggleMute();
       this.hud.showMessage(muted ? 'MUTED' : 'SOUND ON', 1);
@@ -113,6 +123,7 @@ export class Game {
           this.audio.ui();
         }
         if (this.input.confirm()) this.beginRun();
+        if (this.input.verify()) this.verifyReplay();
         break;
       }
       case 'playing':
@@ -153,7 +164,8 @@ export class Game {
         stepSim(this.world, STEP, inputs);
         this.acc -= STEP;
         steps++;
-        if (this.world.hitStop > 0) break; // big moment landed mid-batch
+        this.recorder?.capture(inputs);
+        if (this.world.hitStop > 0 || this.world.over !== 'none') break; // big moment landed
       }
       if (steps >= MAX_STEPS_PER_FRAME) this.acc = 0;
     }
@@ -171,9 +183,47 @@ export class Game {
       const delay = this.world.over === 'mission_complete' ? 1.6 : 1.2;
       if (this.transitionT >= delay) {
         this.transitionT = 0;
+        this.saveReplay();
         if (this.world.over === 'mission_complete') this.openShop();
         else this.showGameOver();
       }
+    }
+  }
+
+  /** Persist the finished mission's trace for bug reports (best-effort). */
+  private saveReplay(): void {
+    if (!this.recorder) return;
+    try {
+      localStorage.setItem(REPLAY_KEY, JSON.stringify(this.recorder.data()));
+    } catch {
+      /* storage unavailable — replays are a convenience, never fatal */
+    }
+    this.recorder = null;
+  }
+
+  /** Title-screen R: re-simulate the stored replay and compare hashes. */
+  private verifyReplay(): void {
+    let data: ReplayData | null = null;
+    try {
+      const raw = localStorage.getItem(REPLAY_KEY);
+      if (raw) data = JSON.parse(raw) as ReplayData;
+    } catch {
+      /* corrupt or unavailable */
+    }
+    if (!data || data.version !== 1) {
+      this.screens.showNotice('NO REPLAY ON RECORD');
+      return;
+    }
+    try {
+      const result = replayMission(data);
+      this.audio.ui();
+      this.screens.showNotice(
+        result.ok
+          ? `REPLAY VERIFIED — SEED ${data.seed} · ${data.steps} STEPS`
+          : `REPLAY MISMATCH — SEED ${data.seed} · ${data.steps} STEPS`,
+      );
+    } catch {
+      this.screens.showNotice('REPLAY CORRUPT');
     }
   }
 
@@ -247,12 +297,15 @@ export class Game {
 
   private beginRun(): void {
     this.audio.unlock();
-    this.world = createWorld((Math.random() * 0x7fffffff) | 0, this.difficultyId);
+    this.replaySeed = (Math.random() * 0x7fffffff) | 0;
+    this.world = createWorld(this.replaySeed, this.difficultyId);
     addPlayer(this.world, 'p1', 'raptor');
     this.enterMission();
   }
 
   private enterMission(): void {
+    // Trace this mission from its very first RNG draw onward.
+    this.recorder = ReplayRecorder.begin(this.world, this.replaySeed, this.world.difficulty.id);
     startMission(this.world);
     this.actors.reset();
     this.acc = 0;
@@ -368,6 +421,7 @@ export class Game {
       return;
     }
     applyDraft(this.world, id);
+    this.recorder?.noteDraft(id);
     this.audio.ui();
     if (this.world.run.draftPending > 0) {
       // Another level-up is waiting — offer a fresh hand.
@@ -403,9 +457,13 @@ export class Game {
   private syncPresentation(realDt: number): void {
     this.background?.update(realDt);
     this.vfx.update(realDt);
-    this.actors.sync(this.world, realDt);
-    this.bullets.sync(this.world.bullets, this.world.eBullets, this.world.time);
-    this.healthbars.sync(this.world);
+    // Fraction between the last two fixed steps: the renderers lerp every
+    // mover's previous position toward its current one, so motion stays
+    // smooth on displays that don't run at exactly 60 Hz.
+    const alpha = Math.min(1, this.acc / STEP);
+    this.actors.sync(this.world, realDt, alpha);
+    this.bullets.sync(this.world.bullets, this.world.eBullets, this.world.time, alpha);
+    this.healthbars.sync(this.world, alpha);
     const shake = this.vfx.shakeOffset();
     this.rig.setShake(shake.x, shake.y, shake.z);
     this.rig.render();

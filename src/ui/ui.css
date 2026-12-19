@@ -492,3 +492,9 @@
   opacity: 0.75;
   letter-spacing: 1px;
 }
+.notice {
+  margin: 18px 0 0;
+  font-size: 12px;
+  letter-spacing: 2px;
+  color: #7efad9;
+}

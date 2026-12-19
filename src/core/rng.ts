@@ -5,6 +5,10 @@ export interface RNG {
   int(min: number, max: number): number;
   chance(p: number): boolean;
   pick<T>(arr: readonly T[]): T;
+  /** Internal stream state — serializable so a replay can resume mid-run. */
+  state(): number;
+  /** Jump the stream back to a previously captured state. */
+  restore(state: number): void;
 }
 
 export function makeRng(seed = 1337): RNG {
@@ -22,5 +26,9 @@ export function makeRng(seed = 1337): RNG {
     int: (min, max) => Math.floor(min + next() * (max - min + 1)),
     chance: (p) => next() < p,
     pick: (arr) => arr[Math.floor(next() * arr.length)],
+    state: () => s >>> 0,
+    restore: (v) => {
+      s = v >>> 0;
+    },
   };
 }

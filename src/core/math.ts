@@ -8,6 +8,12 @@ export interface Vec2 {
 export const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
+/** Render interpolation: blend a previous-tick position toward the
+ *  current one. `prev` is undefined for entities born this tick — they
+ *  simply appear at their current position. */
+export const interpPos = (prev: number | undefined, cur: number, alpha: number): number =>
+  prev === undefined ? cur : prev + (cur - prev) * alpha;
+
 /** Smooth damping that is framerate-independent (k = responsiveness per second). */
 export const damp = (a: number, b: number, k: number, dt: number) =>
   lerp(a, b, 1 - Math.exp(-k * dt));

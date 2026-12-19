@@ -4,6 +4,7 @@
  * Pure presentation — reads sim `hp`/`hpBar` state, never writes it.
  */
 import * as THREE from 'three';
+import { interpPos } from '../core/math';
 import type { World } from '../sim/world';
 
 const BAR_CAP = 96;
@@ -53,7 +54,9 @@ export class HealthBars {
     }
   }
 
-  sync(world: World): void {
+  /** `alpha` interpolates bar anchors between fixed steps, so bars ride
+   *  smoothly over moving entities. */
+  sync(world: World, alpha = 1): void {
     const q = this.camera.quaternion; // billboard toward the camera
     let used = 0;
     const drawBar = (
@@ -73,26 +76,47 @@ export class HealthBars {
       bar.fill.scale.set(Math.max(0.001, w * frac), BAR_H * 0.55, 1);
       bar.fill.position.x = -(w * (1 - frac)) / 2;
       bar.fillMat.color.setHSL(frac * 0.33, 0.95, 0.55); // red (low) → green (high)
-      const alpha = Math.min(1, hpBar / FADE_WINDOW);
-      bar.bgMat.opacity = 0.72 * alpha;
-      bar.fillMat.opacity = alpha;
+      const fade = Math.min(1, hpBar / FADE_WINDOW);
+      bar.bgMat.opacity = 0.72 * fade;
+      bar.fillMat.opacity = fade;
       bar.group.visible = true;
       bar.group.position.set(x, 1.35 + radius * 0.35, z);
       bar.group.quaternion.copy(q);
     };
     for (const e of world.enemies) {
       if (e.dead) continue;
-      drawBar(e.x, e.z, e.hp, e.maxHp, e.hpBar, e.def.radius);
+      drawBar(
+        interpPos(e.px, e.x, alpha),
+        interpPos(e.pz, e.z, alpha),
+        e.hp,
+        e.maxHp,
+        e.hpBar,
+        e.def.radius,
+      );
       // Segmented mobs bar their pieces, not the (hidden) body.
       for (const s of e.segments) {
         if (s.dead) continue;
-        drawBar(s.x, s.z, s.hp, s.maxHp, s.hpBar, s.def.radius);
+        drawBar(
+          interpPos(s.px, s.x, alpha),
+          interpPos(s.pz, s.z, alpha),
+          s.hp,
+          s.maxHp,
+          s.hpBar,
+          s.def.radius,
+        );
       }
     }
     // Destructible cover shows the same energy bar once it has been hit.
     for (const pr of world.props) {
       if (pr.dead) continue;
-      drawBar(pr.x, pr.z, pr.hp, pr.maxHp, pr.hpBar, pr.def.radius);
+      drawBar(
+        interpPos(pr.px, pr.x, alpha),
+        interpPos(pr.pz, pr.z, alpha),
+        pr.hp,
+        pr.maxHp,
+        pr.hpBar,
+        pr.def.radius,
+      );
     }
     for (let i = used; i < this.bars.length; i++) this.bars[i].group.visible = false;
   }

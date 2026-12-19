@@ -112,6 +112,10 @@ export interface Bullet {
   hit: number[];
   color: string;
   size: number;
+  /** Position at the previous tick boundary — the renderer lerps px→x
+   *  between fixed steps. Snapshotted by stepSim; unset until first step. */
+  px?: number;
+  pz?: number;
   dead: boolean;
 }
 
@@ -135,6 +139,9 @@ export interface SegmentState {
   dist: number;
   x: number;
   z: number;
+  /** Previous-tick position for render interpolation (see Bullet). */
+  px?: number;
+  pz?: number;
   flash: number;
   /** Seconds until the segment's overhead bar fades; refreshed on hit. */
   hpBar: number;
@@ -148,6 +155,9 @@ export interface EnemyEntity {
   def: Enemy;
   x: number;
   z: number;
+  /** Previous-tick position for render interpolation (see Bullet). */
+  px?: number;
+  pz?: number;
   /** Pattern anchor (spawn point). */
   baseX: number;
   baseZ: number;
@@ -187,6 +197,9 @@ export interface BossEntity {
   def: Boss;
   x: number;
   z: number;
+  /** Previous-tick position for render interpolation (see Bullet). */
+  px?: number;
+  pz?: number;
   baseX: number;
   baseZ: number;
   t: number;
@@ -211,6 +224,9 @@ export interface PropEntity {
   def: Prop;
   x: number;
   z: number;
+  /** Previous-tick position for render interpolation (see Bullet). */
+  px?: number;
+  pz?: number;
   hp: number;
   maxHp: number;
   flash: number;
@@ -224,6 +240,9 @@ export interface PickupEntity {
   kind: 'credit' | 'repair' | 'shield' | 'xp' | 'speed' | 'powerup' | 'weapon';
   x: number;
   z: number;
+  /** Previous-tick position for render interpolation (see Bullet). */
+  px?: number;
+  pz?: number;
   vx: number;
   vz: number;
   value: number;
@@ -241,6 +260,9 @@ export interface PlayerEntity {
   ship: Ship;
   x: number;
   z: number;
+  /** Previous-tick position for render interpolation (see Bullet). */
+  px?: number;
+  pz?: number;
   vx: number;
   vz: number;
   hull: number;

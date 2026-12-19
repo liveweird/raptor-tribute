@@ -6,6 +6,36 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-20
+
+### Added
+
+- Render-interpolated fixed timestep: the sim still ticks at a hard 60 Hz,
+  but every mover now carries its previous-tick position and the renderer
+  lerps it toward the current one between steps — motion stays smooth on
+  displays that don't run at exactly 60 Hz (120/144 Hz no longer judder).
+- Deterministic replays: each mission is traced as a compact, attachable
+  record — seed, run-state snapshot, RNG stream position, RLE-encoded
+  per-seat inputs, mid-mission draft picks and any out-of-band spawns.
+  Press **R** on the title screen to re-simulate the stored replay headless
+  and verify it by world hash. A bug report is now "paste the JSON, replay,
+  compare hashes."
+- Gamepad support via the Gamepad API, mapped into the same per-seat input
+  structure as the keyboard: left stick / d-pad to move, A / right trigger /
+  right bumper to fire, left bumper / left trigger for alternate fire, X for
+  power-ups, Start to confirm and Select to pause.
+- Object-pool stress test: 1k bullets and 500 particles are integrated and
+  render-synced headless, and a saturated field is proven deterministic.
+- CI hardening: `lint` and `format:check` now gate every push alongside
+  typecheck / test / build, and a new smoke job boots the built bundle in
+  headless Chrome on the runner and asserts a clean boot-and-play.
+
+### Changed
+
+- TypeScript is aliased to the TS 6 compat package so typescript-eslint has
+  an API to bind (TS 7 ships none yet); `@typescript/native` keeps the 7.x
+  `tsc` binary. Pure tooling — no runtime or sim change.
+
 ## [0.13.0] - 2026-12-19
 
 ### Added

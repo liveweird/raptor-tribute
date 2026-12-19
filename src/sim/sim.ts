@@ -11,9 +11,49 @@ import type { InputState, World } from './world';
 /** Fixed simulation frequency. */
 export const STEP = 1 / 60;
 
+/** Remember every mover's position before the tick, so the renderer can
+ *  interpolate px→x between steps (smooth motion at any refresh rate).
+ *  Entities spawned this tick keep px unset and simply snap into place. */
+function snapshotPrev(world: World): void {
+  for (const b of world.bullets) {
+    b.px = b.x;
+    b.pz = b.z;
+  }
+  for (const b of world.eBullets) {
+    b.px = b.x;
+    b.pz = b.z;
+  }
+  for (const e of world.enemies) {
+    e.px = e.x;
+    e.pz = e.z;
+    for (const s of e.segments) {
+      s.px = s.x;
+      s.pz = s.z;
+    }
+  }
+  const boss = world.boss;
+  if (boss) {
+    boss.px = boss.x;
+    boss.pz = boss.z;
+  }
+  for (const p of world.props) {
+    p.px = p.x;
+    p.pz = p.z;
+  }
+  for (const k of world.pickups) {
+    k.px = k.x;
+    k.pz = k.z;
+  }
+  for (const p of world.players) {
+    p.px = p.x;
+    p.pz = p.z;
+  }
+}
+
 export function stepSim(world: World, dt: number, inputs: Record<string, InputState>): void {
   if (world.over !== 'none') return;
 
+  snapshotPrev(world);
   world.time += dt;
   directorUpdate(world, dt);
   stepProps(world, dt);

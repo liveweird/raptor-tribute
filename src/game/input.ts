@@ -1,8 +1,9 @@
 /**
- * Input: keyboard → per-player InputState snapshots.
+ * Input: keyboard + gamepad → per-player InputState snapshots.
  *
  * Bindings are structured by player_id from day one; local co-op is just
- * another entry in `bindings` plus a second seat in the world.
+ * another entry in `bindings` plus a second seat in the world. Gamepads
+ * map into the very same per-seat structure: seat p1 takes pad 0, p2 pad 1.
  */
 import type { InputState } from '../sim/world';
 
@@ -31,15 +32,68 @@ const GLOBAL = {
   confirm: ['Enter', 'NumpadEnter'],
   pause: ['KeyP', 'Escape'],
   mute: ['KeyM'],
+  verify: ['KeyR'],
 };
 
 const SWALLOW = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
+
+// ------------------------------------------------------------ gamepads
+
+/** Structural view of a Gamepad — testable without the DOM. */
+export interface PadLike {
+  axes: readonly number[];
+  buttons: ReadonlyArray<{ pressed: boolean }>;
+}
+
+/** Standard-layout buttons: face A/B/X/Y, shoulders, triggers, start/select. */
+export const PAD_BUTTONS = {
+  /** A / Cross, right trigger, right bumper. */
+  fire: [0, 7, 5],
+  /** Left bumper, left trigger — alternate fire is a hold. */
+  alt: [4, 6],
+  /** X — power-up trigger. */
+  power: [2],
+  confirm: [9], // Start / Options
+  pause: [8], // Select / Share
+} as const;
+
+/** Stick deadzone; below this the axis reads as centred. */
+export const PAD_DEADZONE = 0.25;
+
+export const padHeld = (pad: PadLike, indices: readonly number[]): boolean =>
+  indices.some((i) => pad.buttons[i]?.pressed === true);
+
+const padAxis = (pad: PadLike, axis: number): number => {
+  const v = pad.axes[axis] ?? 0;
+  return Math.abs(v) < PAD_DEADZONE ? 0 : v;
+};
+
+/** One pad → the same InputState shape the keyboard produces. */
+export function padState(pad: PadLike): InputState {
+  const ax = padAxis(pad, 0);
+  const ay = padAxis(pad, 1);
+  return {
+    up: ay < -0.5 || padHeld(pad, [12]), // dpad up
+    down: ay > 0.5 || padHeld(pad, [13]),
+    left: ax < -0.5 || padHeld(pad, [14]),
+    right: ax > 0.5 || padHeld(pad, [15]),
+    fire: padHeld(pad, PAD_BUTTONS.fire),
+    alt: padHeld(pad, PAD_BUTTONS.alt),
+    power: padHeld(pad, PAD_BUTTONS.power),
+  };
+}
 
 export class InputManager {
   private down = new Set<string>();
   private pressed = new Set<string>();
   /** player_id → bindings. Co-op adds 'p2' here. */
   private bindings: Record<string, BindingSet> = { p1: P1_BINDINGS };
+  /** Seat → gamepad index. Co-op seats line up with connected pads. */
+  private padSeat: Record<string, number> = { p1: 0, p2: 1 };
+  /** Per-pad previous button states, for edge detection. */
+  private padPrev = new Map<number, boolean[]>();
+  /** Buttons pressed this frame across all pads (edge-triggered globals). */
+  private padEdges = new Set<number>();
 
   attach(): void {
     window.addEventListener('keydown', this.onKeyDown);
@@ -68,11 +122,35 @@ export class InputManager {
     this.down.clear();
   };
 
-  /** Continuous state for one player seat. */
+  /** Poll every connected pad; record press edges. Call once per frame. */
+  pollPads(): void {
+    this.padEdges.clear();
+    const pads = navigator.getGamepads?.() ?? [];
+    for (const gp of pads) {
+      if (!gp) continue;
+      const prev = this.padPrev.get(gp.index) ?? [];
+      gp.buttons.forEach((b, i) => {
+        if (b.pressed && !prev[i]) this.padEdges.add(i);
+      });
+      this.padPrev.set(
+        gp.index,
+        gp.buttons.map((b) => b.pressed),
+      );
+    }
+  }
+
+  private padFor(playerId: string): PadLike | null {
+    const idx = this.padSeat[playerId];
+    if (idx === undefined) return null;
+    const gp = navigator.getGamepads?.()[idx];
+    return gp ?? null;
+  }
+
+  /** Continuous state for one player seat (keyboard OR gamepad). */
   state(playerId: string): InputState {
     const b = this.bindings[playerId] ?? P1_BINDINGS;
     const held = (codes: string[]): boolean => codes.some((c) => this.down.has(c));
-    return {
+    const state: InputState = {
       up: held(b.up),
       down: held(b.down),
       left: held(b.left),
@@ -81,17 +159,33 @@ export class InputManager {
       alt: held(b.alt),
       power: held(b.power),
     };
+    const pad = this.padFor(playerId);
+    if (pad) {
+      const ps = padState(pad);
+      state.up ||= ps.up;
+      state.down ||= ps.down;
+      state.left ||= ps.left;
+      state.right ||= ps.right;
+      state.fire ||= ps.fire;
+      state.alt ||= ps.alt;
+      state.power ||= ps.power;
+    }
+    return state;
   }
 
   /** Edge-triggered global actions (consume-once per frame). */
   confirm(): boolean {
-    return this.consume(GLOBAL.confirm);
+    return this.consume(GLOBAL.confirm) || this.consumePad(PAD_BUTTONS.confirm);
   }
   pause(): boolean {
-    return this.consume(GLOBAL.pause);
+    return this.consume(GLOBAL.pause) || this.consumePad(PAD_BUTTONS.pause);
   }
   mute(): boolean {
     return this.consume(GLOBAL.mute);
+  }
+  /** Title-screen replay verification (R). */
+  verify(): boolean {
+    return this.consume(GLOBAL.verify);
   }
 
   /** Digit keys 1..9 pressed this frame (shop hotkeys), or null. */
@@ -119,8 +213,19 @@ export class InputManager {
     return false;
   }
 
+  private consumePad(indices: readonly number[]): boolean {
+    for (const i of indices) {
+      if (this.padEdges.has(i)) {
+        this.padEdges.delete(i);
+        return true;
+      }
+    }
+    return false;
+  }
+
   /** Call once per frame after all consumers have polled. */
   endFrame(): void {
     this.pressed.clear();
+    this.padEdges.clear();
   }
 }

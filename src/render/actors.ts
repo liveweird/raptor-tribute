@@ -4,6 +4,7 @@
  */
 import * as THREE from 'three';
 import { content } from '../content/registry';
+import { interpPos } from '../core/math';
 import type { World } from '../sim/world';
 import { buildActorVisual, yawForAngle, type ActorVisual } from './ships';
 
@@ -154,19 +155,23 @@ export class ActorView {
     }
   }
 
-  sync(world: World, dt: number): void {
+  /** `alpha` is the fraction between the last two fixed steps; positions
+   *  are interpolated px→x so motion stays smooth at any refresh rate. */
+  sync(world: World, dt: number, alpha = 1): void {
     this.t += dt;
     const seen = new Set<number>();
 
     // Players: face up-field, bank into strafe, blink while invulnerable.
     for (const [i, p] of world.players.entries()) {
+      const px = interpPos(p.px, p.x, alpha);
+      const pz = interpPos(p.pz, p.z, alpha);
       let visual = this.playerViews.get(p.id);
       if (!visual) {
         visual = this.acquire('interceptor', '#aebfd0');
         this.playerViews.set(p.id, visual);
       }
       visual.group.visible = p.alive && !(p.invuln > 0 && Math.floor(this.t * 14) % 2 === 0);
-      visual.group.position.set(p.x, SHIP_Y, p.z);
+      visual.group.position.set(px, SHIP_Y, pz);
       visual.group.rotation.set(0, 0, -p.bank);
       this.calm(visual);
       if (p.flash > 0) {
@@ -178,7 +183,7 @@ export class ActorView {
         field.mesh.visible = p.alive && p.shieldT > 0;
         if (field.mesh.visible) {
           const pulse = 1 + 0.06 * Math.sin(this.t * 7);
-          field.mesh.position.set(p.x, SHIP_Y, p.z);
+          field.mesh.position.set(px, SHIP_Y, pz);
           field.mesh.scale.setScalar(p.ship.radius * 2.2 * pulse);
           field.mat.opacity = 0.14 + 0.1 * (0.5 + 0.5 * Math.sin(this.t * 9));
           field.mesh.rotation.y = this.t * 0.8;
@@ -222,8 +227,8 @@ export class ActorView {
       world.enemies,
       (e) => e.def.mesh,
       (e) => (e.freezeT > 0 ? ICE : e.def.color),
-      (e) => e.x,
-      (e) => e.z,
+      (e) => interpPos(e.px, e.x, alpha),
+      (e) => interpPos(e.pz, e.z, alpha),
       (e) => yawForAngle(e.aimAngle),
       (e) => e.flash,
     );
@@ -233,8 +238,8 @@ export class ActorView {
       world.enemies.flatMap((e) => e.segments.filter((s) => !s.dead)),
       (s) => s.def.mesh,
       (s) => s.color,
-      (s) => s.x,
-      (s) => s.z,
+      (s) => interpPos(s.px, s.x, alpha),
+      (s) => interpPos(s.pz, s.z, alpha),
       () => 0,
       (s) => s.flash,
       SHIP_Y,
@@ -247,8 +252,8 @@ export class ActorView {
         [b],
         () => b.def.mesh,
         () => b.def.color,
-        () => b.x,
-        () => b.z,
+        () => interpPos(b.px, b.x, alpha),
+        () => interpPos(b.pz, b.z, alpha),
         () => yawForAngle(b.aimAngle),
         () => b.flash,
       );
@@ -258,8 +263,8 @@ export class ActorView {
       world.props,
       (p) => p.def.mesh,
       (p) => p.def.color,
-      (p) => p.x,
-      (p) => p.z,
+      (p) => interpPos(p.px, p.x, alpha),
+      (p) => interpPos(p.pz, p.z, alpha),
       () => 0,
       (p) => p.flash,
       0,
@@ -286,8 +291,8 @@ export class ActorView {
         k.kind === 'powerup' && k.powerUpId
           ? (content.powerUps.get(k.powerUpId)?.color ?? '#ffffff')
           : '#ffffff',
-      (k) => k.x,
-      (k) => k.z,
+      (k) => interpPos(k.px, k.x, alpha),
+      (k) => interpPos(k.pz, k.z, alpha),
       () => this.t * 2.4,
       () => 0,
       0.55,
@@ -306,22 +311,24 @@ export class ActorView {
       }
     }
 
-    this.syncShields(world);
-    this.syncBeams(world);
-    this.syncDrones(world);
+    this.syncShields(world, alpha);
+    this.syncBeams(world, alpha);
+    this.syncDrones(world, alpha);
   }
 
   /** Companion drones: orbiting octahedra, one per drafted tier. */
-  private syncDrones(world: World): void {
+  private syncDrones(world: World, alpha: number): void {
     let used = 0;
     for (const p of world.players) {
       if (!p.alive) continue;
+      const px = interpPos(p.px, p.x, alpha);
+      const pz = interpPos(p.pz, p.z, alpha);
       const n = p.stats.companions;
       for (let i = 0; i < n && used < DRONE_CAP; i++) {
         const a = this.t * 2.6 + (i / Math.max(1, n)) * Math.PI * 2;
         const m = this.drones[used++];
         m.visible = true;
-        m.position.set(p.x + Math.cos(a) * 1.15, SHIP_Y + 0.1, p.z + Math.sin(a) * 1.15);
+        m.position.set(px + Math.cos(a) * 1.15, SHIP_Y + 0.1, pz + Math.sin(a) * 1.15);
         m.rotation.y = this.t * 4;
       }
     }
@@ -329,24 +336,26 @@ export class ActorView {
   }
 
   /** Sustained beams: glowing corridors from each ship to the top edge. */
-  private syncBeams(world: World): void {
+  private syncBeams(world: World, alpha: number): void {
     let used = 0;
     const top = world.bounds.minZ - 2;
     for (const p of world.players) {
       if (!p.alive || !p.beam || used >= BEAM_CAP) continue;
       const s = this.beams[used++];
-      const length = Math.max(0.5, p.z - top);
+      const px = interpPos(p.px, p.x, alpha);
+      const pz = interpPos(p.pz, p.z, alpha);
+      const length = Math.max(0.5, pz - top);
       s.mat.color.set(p.beam.color);
       s.mat.opacity = 0.42 + 0.14 * Math.sin(this.t * 26);
       s.mesh.visible = true;
-      s.mesh.position.set(p.x, SHIP_Y + 0.05, p.z - length / 2);
+      s.mesh.position.set(px, SHIP_Y + 0.05, pz - length / 2);
       s.mesh.scale.set(p.beam.halfWidth * 2, length, 1);
     }
     for (let i = used; i < BEAM_CAP; i++) this.beams[i].mesh.visible = false;
   }
 
   /** Armor telegraph: pulsing shells over entities that currently ricochet. */
-  private syncShields(world: World): void {
+  private syncShields(world: World, alpha: number): void {
     let used = 0;
     const place = (x: number, z: number, radius: number): void => {
       if (used >= SHIELD_CAP) return;
@@ -360,10 +369,12 @@ export class ActorView {
       s.mesh.rotation.x = this.t * 0.7;
     };
     for (const e of world.enemies) {
-      if (!e.dead && e.armor > 0) place(e.x, e.z, e.def.radius);
+      if (!e.dead && e.armor > 0)
+        place(interpPos(e.px, e.x, alpha), interpPos(e.pz, e.z, alpha), e.def.radius);
     }
     const boss = world.boss;
-    if (boss && !boss.dead && boss.armor > 0) place(boss.x, boss.z, boss.def.radius);
+    if (boss && !boss.dead && boss.armor > 0)
+      place(interpPos(boss.px, boss.x, alpha), interpPos(boss.pz, boss.z, alpha), boss.def.radius);
     for (let i = used; i < SHIELD_CAP; i++) this.shields[i].mesh.visible = false;
   }
 

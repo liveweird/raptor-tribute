@@ -4,6 +4,7 @@
  */
 import * as THREE from 'three';
 import { content } from '../content/registry';
+import { interpPos } from '../core/math';
 import type { Bullet } from '../sim/world';
 
 const BULLET_CAP = 640;
@@ -34,19 +35,20 @@ export class BulletPool {
 
   /**
    * `t` is world time, used for mine pulsing and torpedo shimmer.
+   * `alpha` interpolates each round's px→x between fixed steps.
    * Behavior-specific rules: mines pulse, waves render as a sweeping arc,
    * torpedoes shimmer and dissolve at the end of their flight.
    */
-  sync(player: readonly Bullet[], enemy: readonly Bullet[], t = 0): void {
+  sync(player: readonly Bullet[], enemy: readonly Bullet[], t = 0, alpha = 1): void {
     let i = 0;
     const behavior = (b: Bullet): string =>
       b.owner === 'player' ? (content.weapons.get(b.weaponId)?.behavior ?? 'standard') : 'standard';
 
-    const putWave = (b: Bullet): void => {
+    const putWave = (b: Bullet, bx: number, bz: number): void => {
       for (let k = 0; k < WAVE_SEGMENTS; k++) {
         if (i >= BULLET_CAP) return;
         const frac = k / (WAVE_SEGMENTS - 1) - 0.5;
-        _v.set(b.x + frac * 2 * b.radius, BULLET_Y, b.z - (1 - Math.abs(frac) * 2) * 0.55);
+        _v.set(bx + frac * 2 * b.radius, BULLET_Y, bz - (1 - Math.abs(frac) * 2) * 0.55);
         _s.setScalar(b.size * 0.24);
         _m.compose(_v, _q.identity(), _s);
         this.mesh.setMatrixAt(i, _m);
@@ -57,19 +59,21 @@ export class BulletPool {
 
     const put = (b: Bullet): void => {
       const beh = behavior(b);
+      const bx = interpPos(b.px, b.x, alpha);
+      const bz = interpPos(b.pz, b.z, alpha);
       if (beh === 'wave') {
-        putWave(b);
+        putWave(b, bx, bz);
         return;
       }
       if (i >= BULLET_CAP) return;
       let scale = b.size * 1.6;
       if (beh === 'mine') {
-        scale *= 0.78 + 0.3 * Math.sin(t * 9 + b.x * 2.3); // arming pulse
+        scale *= 0.78 + 0.3 * Math.sin(t * 9 + bx * 2.3); // arming pulse
       } else if (beh === 'torpedo') {
         const fade = Math.min(1, b.life * 2.2); // vanish at end of flight
         scale *= (0.82 + 0.22 * Math.sin(t * 15)) * (0.3 + 0.7 * fade);
       }
-      _v.set(b.x, BULLET_Y, b.z);
+      _v.set(bx, BULLET_Y, bz);
       _s.setScalar(scale);
       _m.compose(_v, _q.identity(), _s);
       this.mesh.setMatrixAt(i, _m);

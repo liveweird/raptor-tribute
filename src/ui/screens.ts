@@ -12,6 +12,8 @@ export class Screens {
   private over: HTMLElement;
   private draft: HTMLElement;
   private diffRow: HTMLElement;
+  private notice: HTMLElement;
+  private noticeTimer: number | undefined;
 
   constructor(parent: HTMLElement) {
     this.title = document.createElement('div');
@@ -22,15 +24,18 @@ export class Screens {
       <div class="diff-row"></div>
       <p class="press">PRESS <b>ENTER</b> TO LAUNCH</p>
       <div class="controls">
-        <span>MOVE — WASD / arrows</span>
+        <span>MOVE — WASD / arrows / stick</span>
         <span>GUNS — AUTOFIRE</span>
-        <span>POWER-UPS — SPACE</span>
-        <span>ALT FIRE — K (hold)</span>
+        <span>POWER-UPS — SPACE / X</span>
+        <span>ALT FIRE — K (hold) / LB</span>
         <span>DIFFICULTY — ← → / 1-3</span>
-        <span>PAUSE — P</span>
+        <span>PAUSE — P / START</span>
         <span>MUTE — M</span>
-      </div>`;
+        <span>REPLAY CHECK — R</span>
+      </div>
+      <p class="notice hidden"></p>`;
     this.diffRow = this.title.querySelector('.diff-row')!;
+    this.notice = this.title.querySelector('.notice')!;
     parent.appendChild(this.title);
     this.setDifficulty('pilot');
 
@@ -52,6 +57,14 @@ export class Screens {
 
   showTitle(): void {
     this.title.classList.remove('hidden');
+  }
+
+  /** Transient one-liner on the title screen (replay verification etc.). */
+  showNotice(text: string): void {
+    this.notice.textContent = text;
+    this.notice.classList.remove('hidden');
+    window.clearTimeout(this.noticeTimer);
+    this.noticeTimer = window.setTimeout(() => this.notice.classList.add('hidden'), 4000);
   }
 
   /** Highlight the chosen difficulty on the title selector row. */
