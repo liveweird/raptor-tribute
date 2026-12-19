@@ -1,0 +1,21 @@
+# Everything runs in here — the host only sees source files.
+#
+#   docker compose run --rm dev npm install   # one-time: populate volume
+#   docker compose up dev                     # play: http://localhost:5173
+#   docker compose run --rm dev npm test      # one-shot commands
+name: raptor-tribute
+
+services:
+  dev:
+    build: .
+    volumes:
+      - .:/workspace
+      - node_modules:/workspace/node_modules
+    environment:
+      - CHOKIDAR_USEPOLLING=1
+    ports:
+      - "5173:5173"
+    stdin_open: true # keep tty for interactive runs
+
+volumes:
+  node_modules:

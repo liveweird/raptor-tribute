@@ -1,0 +1,27 @@
+# Backlog
+
+Persistent parking lot so nothing gets forgotten. Tags: `[next]` `[todo]` `[new]` `[parked]` `[blocked]`.
+
+Agent-added items are always `[new]`; only the owner promotes or parks them.
+Done items get removed (history lives in CHANGELOG / git tags).
+
+## Fun milestones
+
+- [new] More biomes (ice ring, toxic hive, void sector) with distinct palettes, scroll speed, props, music mood.
+- [new] Wild weapons pool: railgun pierce, orbiting drones, flak, boomerang plasma, laser bounce off walls.
+- [new] Local 2-player co-op: second input binding set, shared camera, friendly fire off, split credits wallet.
+- [new] Boss variety: at least 3 distinct multi-phase bosses with unique splines and attack cadences.
+- [new] Meta progression: persistent hangar between runs (ship choice, starting loadout), challenge modes.
+- [new] Combo/chain scoring multiplier with on-screen feedback (Raptor-style kill chains).
+
+## Tech
+
+- [new] Render-interpolated fixed timestep (smooth motion at refresh rates ≠ 60 Hz).
+- [new] Object-pool stress test: 1k bullets / 500 particles headless smoke.
+- [new] ESLint + Prettier with CI gate.
+- [new] Replay/ghost: record inputs per seed, deterministic re-simulation for bug reports.
+- [new] Gamepad support via Gamepad API mapped into the same per-player input structure.
+
+## Parked
+
+- [parked] (empty — owner parks items here)
