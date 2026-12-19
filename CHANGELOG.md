@@ -6,6 +6,19 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-19
+
+### Added
+- Headless verification: production bundle boots in headless Chrome with
+  zero JS errors — WebGL context, bloom chain, HUD/shop/screens all mount
+  and render frames (manual smoke; CI automation is backlog'd).
+- `RT_PORT` override for the compose dev-server mapping.
+
+### Notes
+- Vertical slice complete: 1 biome (Cinder Reach), 1 ship + 7 shop upgrades,
+  3 enemy types, 1 three-phase boss, destructible cover, bloom/lighting
+  VFX, minimal HUD. See ROADMAP.md for next milestones.
+
 ## [0.5.0] - 2026-12-19
 
 ### Added — playable vertical slice

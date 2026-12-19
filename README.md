@@ -18,6 +18,8 @@ docker compose run --rm dev npm install   # one-time: populate the volume
 docker compose up dev                     # play → http://localhost:5173
 ```
 
+Port 5173 busy? `RT_PORT=5199 docker compose up dev`.
+
 One-shot commands (tests, typecheck, build):
 
 ```sh
