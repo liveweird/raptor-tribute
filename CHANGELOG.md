@@ -6,6 +6,20 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-19
+
+### Added
+- Three.js presentation layer (`src/render/`), strictly read-only over sim:
+  - scene rig: ACES tone mapping, UnrealBloom post chain, camera shake hook
+  - procedural mesh factory (interceptor, 3 enemy hulls, boss, props,
+    pickups) — zero binary assets
+  - instanced pools: bullets (one draw call), 2k additive sparks, 320
+    tumbling debris chunks with gravity + ground bounce
+  - scrolling biome background: procedural ground texture, recycled
+    instanced scenery, parallax ember layer
+  - event-driven VFX: dynamic point-light pool, shockwave rings,
+    trauma-based screen shake, hit flashes
+
 ## [0.3.0] - 2026-12-19
 
 ### Added

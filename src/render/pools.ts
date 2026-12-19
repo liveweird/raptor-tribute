@@ -1,0 +1,231 @@
+/**
+ * Instanced effect pools: bullets, sparks and debris.
+ * Fixed capacities, ring-buffer allocation, zero per-frame GC.
+ */
+import * as THREE from 'three';
+import type { Bullet } from '../sim/world';
+
+const BULLET_CAP = 640;
+const PARTICLE_CAP = 2048;
+const DEBRIS_CAP = 320;
+const BULLET_Y = 0.55;
+
+const _m = new THREE.Matrix4();
+const _q = new THREE.Quaternion();
+const _v = new THREE.Vector3();
+const _s = new THREE.Vector3();
+const _c = new THREE.Color();
+const _e = new THREE.Euler();
+
+/** All bullets (player + enemy) in one instanced draw call. */
+export class BulletPool {
+  readonly mesh: THREE.InstancedMesh;
+  private used = 0;
+
+  constructor(scene: THREE.Scene) {
+    const geo = new THREE.SphereGeometry(1, 8, 6);
+    const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
+    this.mesh = new THREE.InstancedMesh(geo, mat, BULLET_CAP);
+    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.mesh.frustumCulled = false;
+    scene.add(this.mesh);
+  }
+
+  sync(bullets: readonly Bullet[]): void {
+    this.used = Math.min(bullets.length, BULLET_CAP);
+    for (let i = 0; i < this.used; i++) {
+      const b = bullets[i];
+      _v.set(b.x, BULLET_Y, b.z);
+      _s.setScalar(b.size * 1.6);
+      _m.compose(_v, _q.identity(), _s);
+      this.mesh.setMatrixAt(i, _m);
+      this.mesh.setColorAt(i, _c.set(b.color));
+    }
+    // Park unused instances at zero scale.
+    _s.setScalar(0);
+    for (let i = this.used; i < BULLET_CAP; i++) {
+      _m.compose(_v.set(0, -999, 0), _q.identity(), _s);
+      this.mesh.setMatrixAt(i, _m);
+    }
+    this.mesh.instanceMatrix.needsUpdate = true;
+    if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+  }
+}
+
+/** Additive spark/ember particles (CPU-integrated, fade to black). */
+export class ParticleSystem {
+  readonly points: THREE.Points;
+  private pos: Float32Array;
+  private col: Float32Array;
+  private vel: Float32Array;
+  private life: Float32Array;
+  private maxLife: Float32Array;
+  private base: Float32Array;
+  private cursor = 0;
+
+  constructor(scene: THREE.Scene) {
+    this.pos = new Float32Array(PARTICLE_CAP * 3);
+    this.col = new Float32Array(PARTICLE_CAP * 3);
+    this.vel = new Float32Array(PARTICLE_CAP * 3);
+    this.life = new Float32Array(PARTICLE_CAP);
+    this.maxLife = new Float32Array(PARTICLE_CAP);
+    this.base = new Float32Array(PARTICLE_CAP * 3);
+    this.pos.fill(-999);
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(this.col, 3));
+    const mat = new THREE.PointsMaterial({
+      size: 0.22,
+      vertexColors: true,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    this.points = new THREE.Points(geo, mat);
+    this.points.frustumCulled = false;
+    scene.add(this.points);
+  }
+
+  burst(
+    x: number, y: number, z: number,
+    count: number, color: string,
+    speed: number, life: number,
+    upBias = 0.35,
+  ): void {
+    _c.set(color);
+    for (let n = 0; n < count; n++) {
+      const i = this.cursor;
+      this.cursor = (this.cursor + 1) % PARTICLE_CAP;
+      const a = Math.random() * Math.PI * 2;
+      const el = (Math.random() - 0.5 + upBias) * Math.PI * 0.5;
+      const v = speed * (0.4 + Math.random() * 0.8);
+      this.pos[i * 3] = x;
+      this.pos[i * 3 + 1] = y;
+      this.pos[i * 3 + 2] = z;
+      this.vel[i * 3] = Math.cos(a) * Math.cos(el) * v;
+      this.vel[i * 3 + 1] = Math.sin(el) * v;
+      this.vel[i * 3 + 2] = Math.sin(a) * Math.cos(el) * v;
+      this.life[i] = this.maxLife[i] = life * (0.6 + Math.random() * 0.6);
+      this.base[i * 3] = _c.r;
+      this.base[i * 3 + 1] = _c.g;
+      this.base[i * 3 + 2] = _c.b;
+    }
+  }
+
+  update(dt: number): void {
+    const drag = Math.exp(-2.2 * dt);
+    for (let i = 0; i < PARTICLE_CAP; i++) {
+      if (this.life[i] <= 0) continue;
+      this.life[i] -= dt;
+      const k = i * 3;
+      if (this.life[i] <= 0) {
+        this.pos[k + 1] = -999;
+        this.col[k] = this.col[k + 1] = this.col[k + 2] = 0;
+        continue;
+      }
+      this.vel[k] *= drag;
+      this.vel[k + 1] = this.vel[k + 1] * drag - 6 * dt;
+      this.vel[k + 2] *= drag;
+      this.pos[k] += this.vel[k] * dt;
+      this.pos[k + 1] += this.vel[k + 1] * dt;
+      this.pos[k + 2] += this.vel[k + 2] * dt;
+      const f = this.life[i] / this.maxLife[i];
+      this.col[k] = this.base[k] * f;
+      this.col[k + 1] = this.base[k + 1] * f;
+      this.col[k + 2] = this.base[k + 2] * f;
+    }
+    const geo = this.points.geometry;
+    geo.attributes.position.needsUpdate = true;
+    geo.attributes.color.needsUpdate = true;
+  }
+}
+
+/** Tumbling debris chunks with cheap gravity + ground bounce. */
+export class DebrisPool {
+  readonly mesh: THREE.InstancedMesh;
+  private px = new Float32Array(DEBRIS_CAP);
+  private py = new Float32Array(DEBRIS_CAP);
+  private pz = new Float32Array(DEBRIS_CAP);
+  private vx = new Float32Array(DEBRIS_CAP);
+  private vy = new Float32Array(DEBRIS_CAP);
+  private vz = new Float32Array(DEBRIS_CAP);
+  private rx = new Float32Array(DEBRIS_CAP);
+  private ry = new Float32Array(DEBRIS_CAP);
+  private rz = new Float32Array(DEBRIS_CAP);
+  private ax = new Float32Array(DEBRIS_CAP);
+  private ay = new Float32Array(DEBRIS_CAP);
+  private az = new Float32Array(DEBRIS_CAP);
+  private life = new Float32Array(DEBRIS_CAP);
+  private maxLife = new Float32Array(DEBRIS_CAP);
+  private scale = new Float32Array(DEBRIS_CAP);
+  private cursor = 0;
+
+  constructor(scene: THREE.Scene) {
+    const geo = new THREE.TetrahedronGeometry(0.24, 0);
+    const mat = new THREE.MeshStandardMaterial({
+      color: 0xffffff, flatShading: true, roughness: 0.9, metalness: 0.1,
+    });
+    this.mesh = new THREE.InstancedMesh(geo, mat, DEBRIS_CAP);
+    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.mesh.frustumCulled = false;
+    scene.add(this.mesh);
+    _s.setScalar(0);
+    _m.compose(_v.set(0, -999, 0), _q.identity(), _s);
+    for (let i = 0; i < DEBRIS_CAP; i++) this.mesh.setMatrixAt(i, _m);
+  }
+
+  burst(x: number, z: number, color: string, count: number, power: number, size = 1): void {
+    for (let n = 0; n < count; n++) {
+      const i = this.cursor;
+      this.cursor = (this.cursor + 1) % DEBRIS_CAP;
+      const a = Math.random() * Math.PI * 2;
+      const v = power * (0.5 + Math.random());
+      this.px[i] = x; this.py[i] = 0.5; this.pz[i] = z;
+      this.vx[i] = Math.cos(a) * v;
+      this.vy[i] = 3 + Math.random() * 5;
+      this.vz[i] = Math.sin(a) * v;
+      this.rx[i] = Math.random() * 6; this.ry[i] = Math.random() * 6; this.rz[i] = Math.random() * 6;
+      this.ax[i] = (Math.random() - 0.5) * 12;
+      this.ay[i] = (Math.random() - 0.5) * 12;
+      this.az[i] = (Math.random() - 0.5) * 12;
+      this.life[i] = this.maxLife[i] = 1.4 + Math.random() * 1.2;
+      this.scale[i] = size * (0.6 + Math.random() * 0.9);
+      this.mesh.setColorAt(i, _c.set(color));
+    }
+    if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+  }
+
+  update(dt: number): void {
+    for (let i = 0; i < DEBRIS_CAP; i++) {
+      if (this.life[i] <= 0) continue;
+      this.life[i] -= dt;
+      if (this.life[i] <= 0) {
+        _s.setScalar(0);
+        _m.compose(_v.set(0, -999, 0), _q.identity(), _s);
+        this.mesh.setMatrixAt(i, _m);
+        continue;
+      }
+      this.vy[i] -= 16 * dt;
+      this.px[i] += this.vx[i] * dt;
+      this.py[i] += this.vy[i] * dt;
+      this.pz[i] += this.vz[i] * dt;
+      if (this.py[i] < 0.14 && this.vy[i] < 0) {
+        this.py[i] = 0.14;
+        this.vy[i] *= -0.42;
+        this.vx[i] *= 0.7;
+        this.vz[i] *= 0.7;
+      }
+      this.rx[i] += this.ax[i] * dt;
+      this.ry[i] += this.ay[i] * dt;
+      this.rz[i] += this.az[i] * dt;
+      const fade = Math.min(1, this.life[i] / (this.maxLife[i] * 0.35));
+      _q.setFromEuler(_e.set(this.rx[i], this.ry[i], this.rz[i]));
+      _s.setScalar(this.scale[i] * fade);
+      _m.compose(_v.set(this.px[i], this.py[i], this.pz[i]), _q, _s);
+      this.mesh.setMatrixAt(i, _m);
+    }
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
+}

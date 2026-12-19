@@ -1,0 +1,164 @@
+/**
+ * Scrolling background: procedural ground texture, recycled instanced
+ * scenery and a drifting ember/dust layer. All presentation — the sim
+ * never sees any of this.
+ */
+import * as THREE from 'three';
+import type { Biome } from '../content/schemas';
+
+const GROUND_W = 90;
+const GROUND_H = 320;
+const TILE = 10; // world units per texture repeat
+const DECOR_SPAN = 110; // recycling window depth
+const EMBER_COUNT = 260;
+
+function groundTexture(biome: Biome): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = biome.palette.ground;
+  ctx.fillRect(0, 0, 256, 256);
+  // Speckle + strata so the scroll reads as motion.
+  for (let i = 0; i < 900; i++) {
+    const x = Math.random() * 256;
+    const y = Math.random() * 256;
+    const r = Math.random() * 2.2 + 0.4;
+    ctx.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.16)';
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.strokeStyle = 'rgba(255,255,255,0.03)';
+  for (let i = 0; i < 7; i++) {
+    ctx.beginPath();
+    const y = Math.random() * 256;
+    ctx.moveTo(0, y);
+    ctx.bezierCurveTo(85, y + 14, 170, y - 14, 256, y + 6);
+    ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(GROUND_W / TILE, GROUND_H / TILE);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function decorGeometry(kind: Biome['decorKind']): THREE.BufferGeometry {
+  switch (kind) {
+    case 'dune': return new THREE.SphereGeometry(1, 7, 5);
+    case 'crystal': return new THREE.OctahedronGeometry(1, 0);
+    case 'wreck': return new THREE.BoxGeometry(1.6, 0.7, 1);
+    default: return new THREE.DodecahedronGeometry(1, 0);
+  }
+}
+
+const _m = new THREE.Matrix4();
+const _q = new THREE.Quaternion();
+const _up = new THREE.Vector3(0, 1, 0);
+const _pos = new THREE.Vector3();
+const _scl = new THREE.Vector3();
+
+export class Background {
+  private ground: THREE.Mesh;
+  private tex: THREE.CanvasTexture;
+  private decor: THREE.InstancedMesh;
+  private decorState: { x: number; z: number; s: number; rot: number }[] = [];
+  private embers: THREE.Points;
+  private emberPos: Float32Array;
+  private biome: Biome;
+
+  constructor(scene: THREE.Scene, biome: Biome) {
+    this.biome = biome;
+
+    this.tex = groundTexture(biome);
+    this.ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(GROUND_W, GROUND_H),
+      new THREE.MeshStandardMaterial({ map: this.tex, roughness: 1, metalness: 0 }),
+    );
+    this.ground.rotation.x = -Math.PI / 2;
+    this.ground.position.z = -40; // centered on the long scroll span
+    scene.add(this.ground);
+
+    this.decor = new THREE.InstancedMesh(
+      decorGeometry(biome.decorKind),
+      new THREE.MeshStandardMaterial({
+        color: biome.palette.prop, flatShading: true, roughness: 0.95, metalness: 0.05,
+      }),
+      biome.decorCount,
+    );
+    this.decor.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.decor.frustumCulled = false;
+    for (let i = 0; i < biome.decorCount; i++) {
+      this.decorState.push({
+        x: THREE.MathUtils.randFloat(-GROUND_W / 2 + 3, GROUND_W / 2 - 3),
+        z: THREE.MathUtils.randFloat(-DECOR_SPAN / 2, DECOR_SPAN / 2),
+        s: THREE.MathUtils.randFloat(0.5, 2.4),
+        rot: Math.random() * Math.PI * 2,
+      });
+    }
+    scene.add(this.decor);
+
+    this.emberPos = new Float32Array(EMBER_COUNT * 3);
+    for (let i = 0; i < EMBER_COUNT; i++) {
+      this.emberPos[i * 3] = THREE.MathUtils.randFloat(-30, 30);
+      this.emberPos[i * 3 + 1] = THREE.MathUtils.randFloat(0.4, 7);
+      this.emberPos[i * 3 + 2] = THREE.MathUtils.randFloat(-60, 25);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(this.emberPos, 3));
+    this.embers = new THREE.Points(geo, new THREE.PointsMaterial({
+      color: biome.palette.accent,
+      size: 0.16,
+      transparent: true,
+      opacity: 0.8,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    }));
+    this.embers.frustumCulled = false;
+    scene.add(this.embers);
+  }
+
+  update(dt: number): void {
+    const speed = this.biome.scrollSpeed;
+
+    // Ground streams toward +z (past the player). UV v runs toward -z,
+    // so raising offset.y moves painted features down-field.
+    this.tex.offset.y += (speed * dt) / TILE;
+
+    // Scenery recycling.
+    for (let i = 0; i < this.decorState.length; i++) {
+      const d = this.decorState[i];
+      d.z += speed * dt;
+      if (d.z > DECOR_SPAN / 2 + 15) {
+        d.z -= DECOR_SPAN;
+        d.x = THREE.MathUtils.randFloat(-GROUND_W / 2 + 3, GROUND_W / 2 - 3);
+        d.s = THREE.MathUtils.randFloat(0.5, 2.4);
+      }
+      _q.setFromAxisAngle(_up, d.rot);
+      _pos.set(d.x, d.s * 0.3, d.z - 40);
+      _scl.set(d.s, d.s * 0.7, d.s);
+      _m.compose(_pos, _q, _scl);
+      this.decor.setMatrixAt(i, _m);
+    }
+    this.decor.instanceMatrix.needsUpdate = true;
+
+    // Embers drift a touch faster than the ground for parallax.
+    for (let i = 0; i < EMBER_COUNT; i++) {
+      this.emberPos[i * 3 + 2] += speed * 1.25 * dt;
+      if (this.emberPos[i * 3 + 2] > 25) {
+        this.emberPos[i * 3 + 2] -= 85;
+        this.emberPos[i * 3] = THREE.MathUtils.randFloat(-30, 30);
+      }
+    }
+    this.embers.geometry.attributes.position.needsUpdate = true;
+  }
+
+  dispose(scene: THREE.Scene): void {
+    scene.remove(this.ground, this.decor, this.embers);
+    this.ground.geometry.dispose();
+    this.tex.dispose();
+    this.decor.geometry.dispose();
+    this.embers.geometry.dispose();
+  }
+}
