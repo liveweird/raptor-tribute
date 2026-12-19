@@ -11,6 +11,7 @@ export class Screens {
   private pause: HTMLElement;
   private over: HTMLElement;
   private draft: HTMLElement;
+  private diffRow: HTMLElement;
 
   constructor(parent: HTMLElement) {
     this.title = document.createElement('div');
@@ -18,15 +19,19 @@ export class Screens {
     this.title.innerHTML = `
       <h1>RAPTOR<br/>TRIBUTE</h1>
       <p class="tag">a vertical-slice tribute to Raptor &amp; Tyrian</p>
+      <div class="diff-row"></div>
       <p class="press">PRESS <b>ENTER</b> TO LAUNCH</p>
       <div class="controls">
         <span>MOVE — WASD / arrows</span>
         <span>GUNS — AUTOFIRE</span>
-        <span>BOMB — B</span>
+        <span>POWER-UPS — SPACE</span>
+        <span>DIFFICULTY — ← → / 1-3</span>
         <span>PAUSE — P</span>
         <span>MUTE — M</span>
       </div>`;
+    this.diffRow = this.title.querySelector('.diff-row')!;
     parent.appendChild(this.title);
+    this.setDifficulty('pilot');
 
     this.pause = document.createElement('div');
     this.pause.className = 'screen pause hidden';
@@ -46,6 +51,16 @@ export class Screens {
 
   showTitle(): void {
     this.title.classList.remove('hidden');
+  }
+
+  /** Highlight the chosen difficulty on the title selector row. */
+  setDifficulty(id: string): void {
+    const chips = content.allDifficulties.map((d, i) => {
+      const sel = d.id === id ? ' selected' : '';
+      return `<span class="diff-chip${sel}" title="${d.name}">
+        <b>${i + 1}</b> ${d.name.toUpperCase()}</span>`;
+    }).join('');
+    this.diffRow.innerHTML = chips;
   }
 
   hideAll(): void {

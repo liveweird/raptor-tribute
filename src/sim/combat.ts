@@ -13,10 +13,10 @@ import type {
   SegmentState, World,
 } from './world';
 import {
-  BOMB_CAP, EXPLOSIVE_RADIUS, FUEL_BLAST_DAMAGE, FUEL_BLAST_RADIUS,
+  EXPLOSIVE_RADIUS, FUEL_BLAST_DAMAGE, FUEL_BLAST_RADIUS,
   FREEZE_DURATION, HP_BAR_DURATION, INTERCEPT_CD, MAGNET_BASE, POISON_DURATION,
-  SHIELD_REGEN_DELAY, SHIELD_DURATION, SPEED_DURATION, WEAPON_DROP_CHANCE,
-  equipBonusWeapon,
+  POWERUP_CAP, SHIELD_PICKUP, SHIELD_REGEN_DELAY, SPEED_DURATION,
+  WEAPON_DROP_CHANCE, XP_PICKUP, equipBonusWeapon, shieldCap,
 } from './world';
 import { grantXp } from './drafts';
 import { steerHoming } from './weapons';
@@ -66,6 +66,8 @@ export function stepBullets(world: World, dt: number): void {
 
 export function hurtPlayer(world: World, p: PlayerEntity, damage: number): void {
   if (!p.alive || p.invuln > 0) return;
+  // Everything that hurts a player is enemy-sourced: difficulty scales it.
+  damage *= world.difficulty.damage;
   if (p.shieldT > 0) {
     // Shield bubble: total absorption, the hull is untouched.
     world.events.push({ t: 'shieldHit', x: p.x, z: p.z });
@@ -201,7 +203,10 @@ export function damageBoss(world: World, boss: BossEntity, damage: number): numb
 
 // ----------------------------------------------------------------- loot
 
-function spawnPickup(world: World, kind: PickupEntity['kind'], x: number, z: number, value: number): void {
+function spawnPickup(
+  world: World, kind: PickupEntity['kind'], x: number, z: number, value: number,
+  powerUpId?: string,
+): void {
   const a = world.rng.range(0, Math.PI * 2);
   const s = world.rng.range(1.5, 4);
   world.pickups.push({
@@ -210,21 +215,23 @@ function spawnPickup(world: World, kind: PickupEntity['kind'], x: number, z: num
     vx: Math.cos(a) * s,
     vz: Math.sin(a) * s,
     value,
+    powerUpId,
     t: 0,
     dead: false,
   });
 }
 
-/** Kills always drop their credit purse; extra drops roll per-table. */
+/** Kills always drop their credit purse; extra drops roll per-table.
+ *  Drop odds scale with the difficulty's drop multiplier. */
 function dropLoot(world: World, x: number, z: number, credits: [number, number], drops: readonly Drop[]): void {
   const purse = world.rng.int(credits[0], credits[1]);
   if (purse > 0) spawnPickup(world, 'credit', x, z, purse);
   for (const d of drops) {
-    if (!world.rng.chance(d.chance)) continue;
+    if (!world.rng.chance(d.chance * world.difficulty.drops)) continue;
     const value = d.kind === 'repair' ? REPAIR_VALUE
       : d.kind === 'credit' ? Math.max(1, Math.round(purse / 2))
-        : 0; // power-up pickups carry no value
-    spawnPickup(world, d.kind, x, z, value);
+        : 0; // power-up/xp pickups carry no value
+    spawnPickup(world, d.kind, x, z, value, d.powerUp);
   }
   maybeDropWeapon(world, x, z);
 }
@@ -235,7 +242,7 @@ function dropLoot(world: World, x: number, z: number, credits: [number, number],
  */
 function maybeDropWeapon(world: World, x: number, z: number): void {
   if (world.run.unlockedWeapons.length === 0) return;
-  if (!world.rng.chance(WEAPON_DROP_CHANCE)) return;
+  if (!world.rng.chance(WEAPON_DROP_CHANCE * world.difficulty.drops)) return;
   const p = world.players.find((pl) => pl.alive);
   if (!p) return;
   const equipped = new Set(p.weapons);
@@ -297,13 +304,22 @@ export function stepPickups(world: World, dt: number): void {
           p.hull = Math.min(p.maxHull, p.hull + pk.value);
           break;
         case 'shield':
-          p.shieldT = SHIELD_DURATION;
+          // Shield cell: tops up the Aegis pool (capped at the drafted
+          // max, or the flat cell allowance without the draft).
+          p.shield = Math.min(shieldCap(p), p.shield + SHIELD_PICKUP);
+          break;
+        case 'xp':
+          grantXp(world, XP_PICKUP);
           break;
         case 'speed':
           p.speedT = SPEED_DURATION;
           break;
-        case 'bomb':
-          p.bombs = Math.min(BOMB_CAP, p.bombs + 1);
+        case 'powerup':
+          // One charge of the carried power-up type.
+          if (pk.powerUpId) {
+            const carried = p.powerups[pk.powerUpId] ?? 0;
+            p.powerups[pk.powerUpId] = Math.min(POWERUP_CAP, carried + 1);
+          }
           break;
         case 'weapon':
           // One bonus slot: the drop replaces any previous bonus weapon.

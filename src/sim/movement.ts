@@ -100,11 +100,16 @@ export function sampleSpline(pattern: SplinePattern, dist: number, out: SplineSa
   if (!Number.isFinite(out.angle)) out.angle = 0;
 }
 
-const nearestPlayerAngle = (world: World, x: number, z: number): number => {
-  let best = Math.PI / 2; // straight "down-field" default
+/**
+ * Angle to the nearest valid target, or null when there is none — every
+ * living player is cloaked. Aimed guns hold fire and chargers lose steer
+ * in that case; straight patterns never ask.
+ */
+const nearestPlayerAngle = (world: World, x: number, z: number): number | null => {
+  let best: number | null = null;
   let bestD = Infinity;
   for (const p of world.players) {
-    if (!p.alive) continue;
+    if (!p.alive || p.cloakT > 0) continue; // cloaked: off the sensors
     const d = (p.x - x) ** 2 + (p.z - z) ** 2;
     if (d < bestD) {
       bestD = d;
@@ -155,17 +160,21 @@ export function movePatterned(
           mover.aimAngle = Math.PI / 2;
         } else {
           mover.charging = true;
-          const a = nearestPlayerAngle(world, mover.x, mover.z);
+          // Cloaked target: commit straight down-field instead.
+          const a = nearestPlayerAngle(world, mover.x, mover.z) ?? Math.PI / 2;
           mover.cvx = Math.cos(a) * speed * 1.6;
           mover.cvz = Math.sin(a) * speed * 1.6;
         }
       }
       if (mover.charging) {
-        // Homing dash: steer toward the nearest player, capped.
+        // Homing dash: steer toward the nearest player, capped. A cloaked
+        // target is lost — the dash keeps its last heading.
         const a = nearestPlayerAngle(world, mover.x, mover.z);
         const cap = speed * 3.2;
-        mover.cvx += Math.cos(a) * pattern.accel * dt;
-        mover.cvz += Math.sin(a) * pattern.accel * dt;
+        if (a !== null) {
+          mover.cvx += Math.cos(a) * pattern.accel * dt;
+          mover.cvz += Math.sin(a) * pattern.accel * dt;
+        }
         const v = Math.hypot(mover.cvx, mover.cvz);
         if (v > cap) {
           mover.cvx *= cap / v;

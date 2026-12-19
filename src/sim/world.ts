@@ -9,7 +9,7 @@ import type { RNG } from '../core/rng';
 import { makeRng } from '../core/rng';
 import { content } from '../content/registry';
 import type {
-  Boss, Enemy, MovePattern, Prop, Segment, Ship,
+  Boss, Difficulty, Enemy, MovePattern, Prop, Segment, Ship,
 } from '../content/schemas';
 import type { DirectorState } from './director';
 import { computeStats, type PlayerStats } from './economy';
@@ -22,8 +22,8 @@ export interface InputState {
   right: boolean;
   fire: boolean;
   alt: boolean;
-  /** One-time-use bomb detonation. */
-  bomb: boolean;
+  /** Power-up trigger (held snapshot; the sim edges it per seat). */
+  power: boolean;
 }
 
 export interface Bounds { minX: number; maxX: number; minZ: number; maxZ: number }
@@ -35,16 +35,19 @@ export const PLAY_BOUNDS: Bounds = { minX: -13, maxX: 13, minZ: -24, maxZ: 11 };
 export const HP_BAR_DURATION = 3;
 /** Boss phase-transition armor window (seconds of ricochet-only hits). */
 export const PHASE_INVULN = 0.9;
-/** Shield bubble: seconds of total damage absorption. */
-export const SHIELD_DURATION = 5;
 /** Speed boost: seconds and multiplier. */
 export const SPEED_DURATION = 6;
 export const SPEED_MULT = 1.45;
-/** Bombs: carried cap, inter-detonation cooldown, damage dealt. */
-export const BOMB_CAP = 3;
+/** Power-ups: carried cap per charge type. */
+export const POWERUP_CAP = 3;
+/** Bombs: inter-detonation cooldown, damage dealt. */
 export const BOMB_CD = 0.6;
 export const BOMB_DAMAGE = 150;
 export const BOMB_BOSS_DAMAGE = 80;
+/** Shield cell pickup: pool points gained (capped at the Aegis max). */
+export const SHIELD_PICKUP = 30;
+/** XP pickup: draft XP granted per cell. */
+export const XP_PICKUP = 100;
 /** Shield pool: seconds without being hit before regen resumes. */
 export const SHIELD_REGEN_DELAY = 3;
 /** Companion drones: seconds between missile salvos. */
@@ -192,12 +195,14 @@ export interface PropEntity {
 
 export interface PickupEntity {
   id: number;
-  kind: 'credit' | 'repair' | 'shield' | 'speed' | 'bomb' | 'weapon';
+  kind: 'credit' | 'repair' | 'shield' | 'xp' | 'speed' | 'powerup' | 'weapon';
   x: number; z: number;
   vx: number; vz: number;
   value: number;
   /** For 'weapon' pickups: the gun id this drop equips. */
   weaponId?: string;
+  /** For 'powerup' pickups: the charge this drop carries. */
+  powerUpId?: string;
   t: number;
   dead: boolean;
 }
@@ -222,12 +227,18 @@ export interface PlayerEntity {
   beam: { color: string; halfWidth: number } | null;
   /** Accumulator for beam damage ticks (beams chunk, not per-frame). */
   beamTick: number;
-  /** Seconds of remaining shield bubble (total damage absorption). */
+  /** Seconds of remaining Aegis Field (total damage absorption). */
   shieldT: number;
   /** Seconds of remaining speed boost. */
   speedT: number;
-  /** Carried one-time-use bombs. */
-  bombs: number;
+  /** Seconds of remaining Prism Lance (temporary sustained beam). */
+  rayT: number;
+  /** Seconds of remaining Cloaking Suite (enemies hold aimed fire). */
+  cloakT: number;
+  /** Carried power-up charges, keyed by power-up id. */
+  powerups: Record<string, number>;
+  /** Power key held state, for per-seat edge detection. */
+  powerHeld: boolean;
   /** Inter-detonation cooldown. */
   bombCd: number;
   /** Regenerating shield pool (Aegis Matrix draft); 0 without the draft. */
@@ -251,7 +262,8 @@ export type GameEvent =
     }
   | { t: 'kill'; x: number; z: number; kind: 'enemy' | 'boss' | 'prop' | 'bullet'; color: string; scale: number }
   | { t: 'propBreak'; x: number; z: number; color: string }
-  | { t: 'pickup'; x: number; z: number; kind: 'credit' | 'repair' | 'shield' | 'speed' | 'bomb' | 'weapon'; value: number }
+  | { t: 'pickup'; x: number; z: number; kind: 'credit' | 'repair' | 'shield' | 'xp' | 'speed' | 'powerup' | 'weapon'; value: number }
+  | { t: 'powerUp'; x: number; z: number; powerUpId: string }
   | { t: 'blast'; x: number; z: number; radius: number; color: string }
   | { t: 'shieldHit'; x: number; z: number }
   | { t: 'bomb'; x: number; z: number }
@@ -285,6 +297,8 @@ export interface World {
   time: number;
   rng: RNG;
   bounds: Bounds;
+  /** Difficulty knobs applied across the sim (title-screen choice). */
+  difficulty: Difficulty;
   players: PlayerEntity[];
   enemies: EnemyEntity[];
   /** Player-owned bullets. */
@@ -304,11 +318,14 @@ export interface World {
   nextId: number;
 }
 
-export function createWorld(seed = 1337): World {
+export function createWorld(seed = 1337, difficultyId = 'pilot'): World {
+  const difficulty = content.difficulties.get(difficultyId);
+  if (!difficulty) throw new Error(`[sim] unknown difficulty "${difficultyId}"`);
   return {
     time: 0,
     rng: makeRng(seed),
     bounds: { ...PLAY_BOUNDS },
+    difficulty,
     players: [],
     enemies: [],
     bullets: [],
@@ -363,7 +380,10 @@ export function addPlayer(world: World, playerId: string, shipId: string): Playe
     beamTick: 0,
     shieldT: 0,
     speedT: 0,
-    bombs: 0,
+    rayT: 0,
+    cloakT: 0,
+    powerups: {},
+    powerHeld: false,
     bombCd: 0,
     shield: 0,
     shieldDelay: 0,
@@ -372,6 +392,13 @@ export function addPlayer(world: World, playerId: string, shipId: string): Playe
   world.players.push(player);
   return player;
 }
+
+/**
+ * Effective shield-pool cap: the drafted Aegis max, or — without the
+ * draft — the flat shield-cell allowance scavenged pickups carry.
+ */
+export const shieldCap = (p: PlayerEntity): number =>
+  p.stats.shieldMax > 0 ? p.stats.shieldMax : SHIELD_PICKUP;
 
 /** Re-derive player stats after an upgrade purchase (mid-run safe). */
 export function refreshPlayerStats(world: World): void {
@@ -385,7 +412,7 @@ export function refreshPlayerStats(world: World): void {
     p.hull = Math.min(p.hull, p.maxHull);
     // Growing the shield pool tops the pool up by the same delta.
     if (p.stats.shieldMax > prevShieldMax) p.shield += p.stats.shieldMax - prevShieldMax;
-    p.shield = Math.min(p.shield, p.stats.shieldMax);
+    p.shield = Math.min(p.shield, shieldCap(p));
   }
 }
 

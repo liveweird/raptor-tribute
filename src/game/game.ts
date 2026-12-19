@@ -52,6 +52,8 @@ export class Game {
   private last = 0;
   /** Pause beat after a run-ending moment so explosions can land. */
   private transitionT = 0;
+  /** Title-screen difficulty choice; Pilot until changed. */
+  private difficultyId = 'pilot';
 
   constructor(container: HTMLElement) {
     this.world = createWorld();
@@ -97,9 +99,24 @@ export class Game {
     }
 
     switch (this.state) {
-      case 'title':
+      case 'title': {
+        const dir = this.input.arrow();
+        if (dir !== 0) {
+          const ids = content.allDifficulties.map((d) => d.id);
+          const i = ids.indexOf(this.difficultyId);
+          this.difficultyId = ids[(i + dir + ids.length) % ids.length];
+          this.screens.setDifficulty(this.difficultyId);
+          this.audio.ui();
+        }
+        const digit = this.input.digit();
+        if (digit !== null && digit <= content.allDifficulties.length) {
+          this.difficultyId = content.allDifficulties[digit - 1].id;
+          this.screens.setDifficulty(this.difficultyId);
+          this.audio.ui();
+        }
         if (this.input.confirm()) this.beginRun();
         break;
+      }
       case 'playing':
         this.stepPlaying(realDt);
         break;
@@ -192,6 +209,9 @@ export class Game {
         case 'bomb':
           this.audio.bombDetonate();
           break;
+        case 'powerUp':
+          this.audio.powerActivate(ev.powerUpId);
+          break;
         case 'kill':
           this.audio.explosion(ev.scale);
           break;
@@ -229,7 +249,7 @@ export class Game {
 
   private beginRun(): void {
     this.audio.unlock();
-    this.world = createWorld((Math.random() * 0x7fffffff) | 0);
+    this.world = createWorld((Math.random() * 0x7fffffff) | 0, this.difficultyId);
     addPlayer(this.world, 'p1', 'raptor');
     this.enterMission();
   }
@@ -250,7 +270,9 @@ export class Game {
     this.state = 'playing';
     this.screens.hideAll();
     this.hud.setVisible(true);
-    this.hud.showMessage(`${mission.name.toUpperCase()} — SECTOR ${this.world.run.sector}`, 2.5);
+    const diff = content.difficulties.get(this.world.difficulty.id);
+    const diffTag = diff ? ` — ${diff.name.toUpperCase()}` : '';
+    this.hud.showMessage(`${mission.name.toUpperCase()} — SECTOR ${this.world.run.sector}${diffTag}`, 2.5);
     this.audio.startMusic(biome);
     this.audio.setBossMode(false);
   }

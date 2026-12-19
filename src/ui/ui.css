@@ -43,11 +43,23 @@
   width: 12px; height: 12px; border-radius: 50%;
   opacity: 0.16; border: 1px solid rgba(255, 255, 255, 0.4);
 }
-.buff.shield { background: #48dbfb; }
+.buff.field { background: #48dbfb; }
+.buff.cloak { background: #a29bfe; }
+.buff.ray { background: #ff3b6b; }
 .buff.speed { background: #fbc531; }
-.buff.shield.on { opacity: 1; box-shadow: 0 0 9px #48dbfb; }
+.buff.field.on { opacity: 1; box-shadow: 0 0 9px #48dbfb; }
+.buff.cloak.on { opacity: 1; box-shadow: 0 0 9px #a29bfe; }
+.buff.ray.on { opacity: 1; box-shadow: 0 0 9px #ff3b6b; }
 .buff.speed.on { opacity: 1; box-shadow: 0 0 9px #fbc531; }
-.bombs { color: #ff4d4d; letter-spacing: 3px; font-size: 12px; }
+.hud-powerups { display: flex; gap: 6px; margin-top: 7px; }
+.pu {
+  font-size: 11px; letter-spacing: 1px; padding: 1px 5px;
+  border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 4px;
+  color: #ffd166;
+}
+.pu.empty { opacity: 0.25; }
+.shield-bar { margin-top: 4px; height: 5px; }
+.shield-bar .fill { background: linear-gradient(90deg, #48dbfb, #9be9ff); }
 
 .hud-xp { display: flex; gap: 8px; align-items: center; margin-top: 7px; }
 .hud-xp-level { font-size: 11px; letter-spacing: 2px; color: #7efad9; }
@@ -216,6 +228,21 @@
 .draft-tier { margin: 0 0 8px; font-size: 11px; letter-spacing: 2px; color: #7efad9; }
 .draft-desc { margin: 0; font-size: 12px; opacity: 0.8; line-height: 1.45; }
 .tag { margin: 0; opacity: 0.7; letter-spacing: 2px; }
+.diff-row { display: flex; gap: 12px; justify-content: center; margin-top: 18px; }
+.diff-chip {
+  padding: 5px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 6px;
+  font-size: 12px;
+  letter-spacing: 2px;
+  opacity: 0.55;
+}
+.diff-chip b { color: #7efad9; margin-right: 6px; }
+.diff-chip.selected {
+  opacity: 1;
+  border-color: #7efad9;
+  box-shadow: 0 0 14px rgba(126, 250, 217, 0.35);
+}
 .press { margin: 14px 0 0; letter-spacing: 3px; animation: blink 1.4s steps(2) infinite; }
 @keyframes blink { 50% { opacity: 0.35; } }
 .stat { margin: 2px; letter-spacing: 2px; }

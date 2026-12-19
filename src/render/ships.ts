@@ -213,12 +213,19 @@ export function buildActorVisual(kind: string, color: string): ActorVisual {
       g.add(cone);
       break;
     }
-    case 'bomb': {
-      // Dark sphere with a hot fuse band — unmistakably a bomb.
-      g.add(mesh(new THREE.IcosahedronGeometry(0.26, 1), std('#576574', { roughness: 0.6 })));
-      const band = mesh(new THREE.TorusGeometry(0.27, 0.05, 8, 20), glow('#ff4d4d', 2.6));
+    case 'xp': {
+      // Draft-XP cell: a small violet data-crystal.
+      g.add(mesh(new THREE.OctahedronGeometry(0.24, 0), glow('#a29bfe', 2.6)));
+      break;
+    }
+    case 'powerup': {
+      // Charge canister: dark shell with a hot band tinted per power-up.
+      g.add(mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.42, 8), std('#576574', { roughness: 0.6 })));
+      const band = mesh(new THREE.TorusGeometry(0.21, 0.05, 8, 20), glow(color, 2.6));
       band.rotation.x = Math.PI / 2;
       g.add(band);
+      const cap = mesh(new THREE.IcosahedronGeometry(0.1, 0), glow(color, 2.8), 0, 0.26, 0);
+      g.add(cap);
       break;
     }
     case 'weapon': {

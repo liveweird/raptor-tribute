@@ -3,6 +3,7 @@
  * Reads simulation state only — never writes to it.
  */
 import * as THREE from 'three';
+import { content } from '../content/registry';
 import type { World } from '../sim/world';
 import { buildActorVisual, yawForAngle, type ActorVisual } from './ships';
 
@@ -35,6 +36,8 @@ export class ActorView {
   private playerViews = new Map<string, ActorVisual>();
   /** Translucent shells shown while an entity's armor is up. */
   private shields: ShieldSlot[] = [];
+  /** Aegis Field bubbles — one per player seat (force-field super-shield). */
+  private fields: ShieldSlot[] = [];
   /** Sustained-beam corridors, one per player seat. */
   private beams: BeamSlot[] = [];
   /** Orbiting companion drones (Missile Drones draft). */
@@ -75,6 +78,20 @@ export class ActorView {
       mesh.visible = false;
       scene.add(mesh);
       this.drones.push(mesh);
+    }
+    // Force-field bubbles: roomy spheres around the fighter while the
+    // Aegis Field power-up burns.
+    const fieldGeo = new THREE.SphereGeometry(1, 20, 14);
+    for (let i = 0; i < 4; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0x48dbfb, transparent: true, opacity: 0.18,
+        blending: THREE.AdditiveBlending, depthWrite: false,
+        side: THREE.DoubleSide, toneMapped: false,
+      });
+      const mesh = new THREE.Mesh(fieldGeo, mat);
+      mesh.visible = false;
+      scene.add(mesh);
+      this.fields.push({ mesh, mat });
     }
   }
 
@@ -121,7 +138,7 @@ export class ActorView {
     const seen = new Set<number>();
 
     // Players: face up-field, bank into strafe, blink while invulnerable.
-    for (const p of world.players) {
+    for (const [i, p] of world.players.entries()) {
       let visual = this.playerViews.get(p.id);
       if (!visual) {
         visual = this.acquire('interceptor', '#aebfd0');
@@ -134,6 +151,21 @@ export class ActorView {
       if (p.flash > 0) {
         for (const mat of visual.flashMats) mat.emissiveIntensity += p.flash * 7;
       }
+      // Aegis Field: a pulsing force-field bubble around the fighter.
+      const field = this.fields[i];
+      if (field) {
+        field.mesh.visible = p.alive && p.shieldT > 0;
+        if (field.mesh.visible) {
+          const pulse = 1 + 0.06 * Math.sin(this.t * 7);
+          field.mesh.position.set(p.x, SHIP_Y, p.z);
+          field.mesh.scale.setScalar(p.ship.radius * 2.2 * pulse);
+          field.mat.opacity = 0.14 + 0.1 * (0.5 + 0.5 * Math.sin(this.t * 9));
+          field.mesh.rotation.y = this.t * 0.8;
+        }
+      }
+    }
+    for (let i = world.players.length; i < this.fields.length; i++) {
+      this.fields[i].mesh.visible = false;
     }
 
     const track = <T extends { id: number }>(
@@ -207,7 +239,10 @@ export class ActorView {
     }
 
     track(world.pickups,
-      (k) => k.kind, () => '#ffffff',
+      (k) => k.kind,
+      (k) => (k.kind === 'powerup' && k.powerUpId
+        ? content.powerUps.get(k.powerUpId)?.color ?? '#ffffff'
+        : '#ffffff'),
       (k) => k.x, (k) => k.z,
       () => this.t * 2.4, () => 0,
       0.55);
@@ -293,6 +328,7 @@ export class ActorView {
     for (const visual of this.playerViews.values()) this.release({ key: 'interceptor|#aebfd0', visual });
     this.playerViews.clear();
     for (const s of this.shields) s.mesh.visible = false;
+    for (const s of this.fields) s.mesh.visible = false;
     for (const s of this.beams) s.mesh.visible = false;
     for (const d of this.drones) d.visible = false;
   }

@@ -6,6 +6,44 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-19
+
+### Added
+- Power-up system: collectable charges for four triggerable systems —
+  Aegis Field (a force-field bubble that absorbs all damage for 5s),
+  Concussion Bomb (instant detonation, enemy fire swept), Cloaking Suite
+  (4s: enemies hold their aimed fire and missiles lose their seeker lock)
+  and Prism Lance (a 6s sustained laser corridor). Charges cap at three
+  per type; the power key (Space) looses the highest-priority charge the
+  ship carries — field → bomb → cloak → ray.
+- New pickup kinds: XP cells (+100 draft XP) and power-up canisters with
+  a hot band tinted per system. Enemy drop tables rebalanced around them
+  (sidewinder/sentry drop cloaks, warden/centipede drop fields,
+  hellstorm/lancer drop lances, hornet keeps dropping bombs).
+- Difficulty levels chosen on the title screen (← → or 1–3): Recruit,
+  Pilot and Ace. Each knob-set governs enemy speed and fire rate, damage
+  taken from enemies, wave density, aimed-shot accuracy, homing-missile
+  seeker sharpness and drop frequency. The chosen difficulty rides along
+  on the mission briefing.
+- HUD: an Aegis shield-pool bar over the hull bar, buff indicators for
+  field/cloak/ray/overdrive, and power-up charge pips in activation
+  priority order.
+- A pulsing force-field bubble around the fighter while Aegis Field
+  burns, per-system activation sounds, and a shockwave ring in the
+  system's colour when a charge is loosed.
+
+### Changed
+- Bombs are now power-up charges: the B key is gone (the fire binding
+  moved to J — guns were always autofire), and the old bomb pickup kind
+  is replaced by power-up canisters.
+- The shield pickup no longer raises a bubble: it tops up the Aegis
+  pool, capped at the drafted max — or a flat 30-point scrap allowance
+  without the draft (which does not regenerate).
+- Shields split into two types: the auto-regenerating Aegis pool is
+  "extra HP" (damage soaks the pool first, then the hull; the Aegis
+  Matrix draft scales it), while the old bubble mechanic survives only
+  as the Aegis Field power-up.
+
 ## [0.11.0] - 2026-12-19
 
 ### Added

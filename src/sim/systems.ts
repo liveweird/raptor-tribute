@@ -10,7 +10,7 @@ import { spawnRing, spawnVolley } from './weapons';
 import type { BossPhase, Weapon } from '../content/schemas';
 import type { BossEntity, EnemyEntity, InputState, PlayerEntity, World } from './world';
 import {
-  BOMB_BOSS_DAMAGE, BOMB_CAP, BOMB_CD, BOMB_DAMAGE, COMPANION_RATE, ENGINE_SLOW,
+  BOMB_BOSS_DAMAGE, BOMB_CD, BOMB_DAMAGE, COMPANION_RATE, ENGINE_SLOW,
   ERRATIC_JITTER, PHASE_INVULN, POISON_TICK, SPEED_MULT,
 } from './world';
 
@@ -23,7 +23,7 @@ const BURST_GAP = 0.13;
 /** Beam damage chunks land this often (seconds) — keeps events sane. */
 const BEAM_TICK = 0.1;
 
-const NO_INPUT: InputState = { up: false, down: false, left: false, right: false, fire: false, alt: false, bomb: false };
+const NO_INPUT: InputState = { up: false, down: false, left: false, right: false, fire: false, alt: false, power: false };
 
 export function stepPlayers(world: World, dt: number, inputs: Record<string, InputState>): void {
   const b = world.bounds;
@@ -45,10 +45,14 @@ export function stepPlayers(world: World, dt: number, inputs: Record<string, Inp
     p.flash = Math.max(0, p.flash - dt);
     p.shieldT = Math.max(0, p.shieldT - dt);
     p.speedT = Math.max(0, p.speedT - dt);
+    p.rayT = Math.max(0, p.rayT - dt);
+    p.cloakT = Math.max(0, p.cloakT - dt);
     p.bombCd = Math.max(0, p.bombCd - dt);
 
-    // Bomb: one-time-use field clearer on the bomb key.
-    if (inp.bomb && p.bombs > 0 && p.bombCd <= 0) detonateBomb(world, p);
+    // Power key (edge-triggered per seat): looses the highest-priority
+    // charge the ship carries — field → bomb → cloak → ray.
+    if (inp.power && !p.powerHeld) activatePowerUp(world, p);
+    p.powerHeld = inp.power;
 
     // Guns: autofire — cooldowns are the only gate, no trigger needed.
     // Beam weapons bypass cooldowns entirely: sustained corridors.
@@ -74,6 +78,15 @@ export function stepPlayers(world: World, dt: number, inputs: Record<string, Inp
         pierceLeft: wid === 'vulcan' ? p.stats.vulcanPierce : undefined,
       });
       p.cooldowns[wid] = 1 / (weapon.fireRate * p.stats.fireRateMult);
+    }
+
+    // Prism Lance power-up: a temporary sustained corridor while it burns.
+    if (p.rayT > 0) {
+      const ray = content.weapons.get('ray');
+      if (ray) {
+        stepBeam(world, p, ray, dt);
+        p.beam ??= { color: ray.color, halfWidth: ray.size };
+      }
     }
 
     // Companion drones: periodic homing salvos from orbit.
@@ -129,9 +142,33 @@ function stepBeam(world: World, p: PlayerEntity, weapon: Weapon, dt: number): vo
   }
 }
 
-/** Detonate a carried bomb: heavy damage everywhere, enemy fire swept. */
+/**
+ * Power key: spend the highest-priority charge the ship carries (registry
+ * order: field → bomb → cloak → ray). A bomb on cooldown is skipped, not
+ * wasted — the next charge gets the press.
+ */
+export function activatePowerUp(world: World, p: PlayerEntity): boolean {
+  for (const pu of content.allPowerUps) {
+    const carried = p.powerups[pu.id] ?? 0;
+    if (carried <= 0) continue;
+    if (pu.id === 'bomb' && p.bombCd > 0) continue;
+    p.powerups[pu.id] = carried - 1;
+    if (pu.id === 'bomb') {
+      detonateBomb(world, p);
+    } else {
+      if (pu.id === 'ray') p.rayT = pu.duration;
+      else if (pu.id === 'field') p.shieldT = pu.duration;
+      else if (pu.id === 'cloak') p.cloakT = pu.duration;
+      world.events.push({ t: 'powerUp', x: p.x, z: p.z, powerUpId: pu.id });
+    }
+    return true;
+  }
+  return false;
+}
+
+/** Detonate a carried bomb: heavy damage everywhere, enemy fire swept.
+ *  The charge itself is spent by activatePowerUp. */
 function detonateBomb(world: World, p: PlayerEntity): void {
-  p.bombs = Math.min(BOMB_CAP, p.bombs) - 1;
   p.bombCd = BOMB_CD;
   world.events.push({ t: 'bomb', x: p.x, z: p.z });
   for (const e of world.enemies) {
@@ -148,12 +185,29 @@ function detonateBomb(world: World, p: PlayerEntity): void {
   world.hitStop = Math.max(world.hitStop, 0.25);
 }
 
-function fireEnemyVolley(world: World, e: EnemyEntity): void {
-  if (!e.def.weapon || !e.def.fireRate) return;
+/** Angular spread added to aimed shots (difficulty knob); 0 = laser-true. */
+function aimJitter(world: World): number {
+  const aim = world.difficulty.aim;
+  return aim > 0 ? world.rng.range(-aim, aim) : 0;
+}
+
+/**
+ * Loose one enemy volley. Returns false when the shot was held — an aimed
+ * gun with no living target (everyone cloaked) keeps its volley loaded
+ * instead of firing into empty space.
+ */
+function fireEnemyVolley(world: World, e: EnemyEntity): boolean {
+  if (!e.def.weapon || !e.def.fireRate) return false;
   const weapon = content.weapons.get(e.def.weapon);
-  if (!weapon) return;
-  const angle = e.def.aimed ? nearestPlayerAngle(world, e.x, e.z) : e.aimAngle;
+  if (!weapon) return false;
+  let angle = e.aimAngle;
+  if (e.def.aimed) {
+    const a = nearestPlayerAngle(world, e.x, e.z);
+    if (a === null) return false; // cloaked: hold fire
+    angle = a + aimJitter(world);
+  }
   spawnVolley(world, { x: e.x, z: e.z, angle, weapon, owner: 'enemy' });
+  return true;
 }
 
 export function stepEnemies(world: World, dt: number): void {
@@ -183,7 +237,7 @@ export function stepEnemies(world: World, dt: number): void {
       e.freezeT -= dt;
     } else {
       e.t += dt;
-      movePatterned(e, e.def.pattern, mobSpeed(e), dt, world);
+      movePatterned(e, e.def.pattern, mobSpeed(e) * world.difficulty.speed, dt, world);
       if (e.segments.some((s) => s.def.role === 'radar' && s.dead)) {
         e.x += world.rng.range(-1, 1) * ERRATIC_JITTER * dt;
         e.z += world.rng.range(-1, 1) * ERRATIC_JITTER * dt;
@@ -200,19 +254,17 @@ export function stepEnemies(world: World, dt: number): void {
     if (e.def.weapon && e.def.fireRate) {
       if (e.burstQueue > 0) {
         e.burstTimer -= dt;
-        if (e.burstTimer <= 0) {
-          fireEnemyVolley(world, e);
+        if (e.burstTimer <= 0 && fireEnemyVolley(world, e)) {
           e.burstQueue--;
           e.burstTimer = BURST_GAP;
         }
       } else {
         e.fireTimer -= dt;
         const onScreen = e.z > b.minZ - 1 && e.z < b.maxZ;
-        if (e.fireTimer <= 0 && onScreen) {
-          fireEnemyVolley(world, e);
+        if (e.fireTimer <= 0 && onScreen && fireEnemyVolley(world, e)) {
           e.burstQueue = e.def.burst - 1;
           e.burstTimer = BURST_GAP;
-          e.fireTimer = 1 / e.def.fireRate;
+          e.fireTimer = 1 / (e.def.fireRate * world.difficulty.fireRate);
         }
       }
     }
@@ -247,11 +299,14 @@ function stepSegments(world: World, e: EnemyEntity, dt: number): void {
       s.fireTimer -= dt;
       if (s.fireTimer <= 0) {
         const weapon = content.weapons.get(s.def.weapon);
-        if (weapon) {
-          const angle = nearestPlayerAngle(world, s.x, s.z);
-          spawnVolley(world, { x: s.x, z: s.z, angle, weapon, owner: 'enemy' });
+        const angle = nearestPlayerAngle(world, s.x, s.z);
+        // Cloaked: the pod keeps its volley loaded instead of firing wide.
+        if (weapon && angle !== null) {
+          spawnVolley(world, {
+            x: s.x, z: s.z, angle: angle + aimJitter(world), weapon, owner: 'enemy',
+          });
+          s.fireTimer = 1 / (s.def.fireRate * world.difficulty.fireRate);
         }
-        s.fireTimer = 1 / s.def.fireRate;
       }
     }
   }
@@ -310,27 +365,32 @@ export function stepBoss(world: World, dt: number): void {
   if (!weapon) return;
   if (boss.burstQueue > 0) {
     boss.burstTimer -= dt;
-    if (boss.burstTimer <= 0) {
-      fireBossVolley(world, boss, phase, weapon);
+    if (boss.burstTimer <= 0 && fireBossVolley(world, boss, phase, weapon)) {
       boss.burstQueue--;
       boss.burstTimer = BURST_GAP;
     }
   } else {
     boss.fireTimer -= dt;
-    if (boss.fireTimer <= 0) {
-      fireBossVolley(world, boss, phase, weapon);
+    if (boss.fireTimer <= 0 && fireBossVolley(world, boss, phase, weapon)) {
       boss.burstQueue = phase.burst - 1;
       boss.burstTimer = BURST_GAP;
-      boss.fireTimer = 1 / phase.fireRate;
+      boss.fireTimer = 1 / (phase.fireRate * world.difficulty.fireRate);
     }
   }
 }
 
-function fireBossVolley(world: World, boss: BossEntity, phase: BossPhase, weapon: Weapon): void {
-  const angle = phase.aimed ? nearestPlayerAngle(world, boss.x, boss.z) : boss.aimAngle;
+/** Returns false when an aimed phase is held (everyone cloaked). */
+function fireBossVolley(world: World, boss: BossEntity, phase: BossPhase, weapon: Weapon): boolean {
+  let angle = boss.aimAngle;
+  if (phase.aimed) {
+    const a = nearestPlayerAngle(world, boss.x, boss.z);
+    if (a === null) return false; // cloaked: hold the volley
+    angle = a + aimJitter(world);
+  }
   spawnVolley(world, { x: boss.x, z: boss.z, angle, weapon, owner: 'enemy' });
   if (phase.ring > 0) {
     boss.ringOffset += 0.35;
     spawnRing(world, boss.x, boss.z, phase.ring, boss.ringOffset, weapon, 'enemy');
   }
+  return true;
 }

@@ -13,7 +13,7 @@ export interface BindingSet {
   right: string[];
   fire: string[];
   alt: string[];
-  bomb: string[];
+  power: string[];
 }
 
 export const P1_BINDINGS: BindingSet = {
@@ -21,9 +21,10 @@ export const P1_BINDINGS: BindingSet = {
   down: ['KeyS', 'ArrowDown'],
   left: ['KeyA', 'ArrowLeft'],
   right: ['KeyD', 'ArrowRight'],
-  fire: ['Space', 'KeyJ'],
+  // Guns are autofire; the fire binding exists for future trigger guns.
+  fire: ['KeyJ'],
   alt: ['KeyK', 'ShiftLeft'],
-  bomb: ['KeyB'],
+  power: ['Space'],
 };
 
 const GLOBAL = {
@@ -78,7 +79,7 @@ export class InputManager {
       right: held(b.right),
       fire: held(b.fire),
       alt: held(b.alt),
-      bomb: held(b.bomb),
+      power: held(b.power),
     };
   }
 
@@ -93,6 +94,13 @@ export class InputManager {
       if (this.pressed.has(`Digit${d}`)) return d;
     }
     return null;
+  }
+
+  /** Left/right arrow pressed this frame (-1 / 1), or 0. */
+  arrow(): -1 | 0 | 1 {
+    if (this.pressed.has('ArrowLeft') || this.pressed.has('KeyA')) return -1;
+    if (this.pressed.has('ArrowRight') || this.pressed.has('KeyD')) return 1;
+    return 0;
   }
 
   private consume(codes: string[]): boolean {

@@ -4,6 +4,7 @@
  * hit-stop request the sim already set on the world.
  */
 import * as THREE from 'three';
+import { content } from '../content/registry';
 import type { GameEvent } from '../sim/world';
 import { DebrisPool, ParticleSystem } from './pools';
 
@@ -186,8 +187,17 @@ export class Vfx {
         case 'pickup': {
           const color = ev.kind === 'credit' ? '#ffc94d'
             : ev.kind === 'weapon' ? '#7df9ff'
-              : '#6dff8f';
+              : ev.kind === 'xp' ? '#a29bfe'
+                : ev.kind === 'powerup' ? '#ffd166'
+                  : '#6dff8f';
           this.particles.burst(ev.x, 0.6, ev.z, 6, color, 4, 0.28, 0.3);
+          break;
+        }
+        case 'powerUp': {
+          // A power-up charge loosed: a quick ring in the system's colour.
+          const color = content.powerUps.get(ev.powerUpId)?.color ?? '#ffffff';
+          this.shockwave(ev.x, ev.z, color, 7, 0.3, 0.5, 0.7);
+          this.particles.burst(ev.x, 0.6, ev.z, 10, color, 5, 0.25, 0.35);
           break;
         }
         case 'missionComplete':

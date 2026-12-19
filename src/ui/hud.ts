@@ -3,6 +3,7 @@
  * messages and a low-hull vignette. Pure DOM over the sim state.
  */
 import type { World } from '../sim/world';
+import { shieldCap } from '../sim/world';
 import { content } from '../content/registry';
 import { xpNeeded } from '../sim/drafts';
 
@@ -10,12 +11,16 @@ export class Hud {
   private root: HTMLElement;
   private hullFill: HTMLElement;
   private hullBar: HTMLElement;
+  private shieldBar: HTMLElement;
+  private shieldFill: HTMLElement;
   private score: HTMLElement;
   private credits: HTMLElement;
   private weapons: HTMLElement;
-  private buffShield: HTMLElement;
+  private buffField: HTMLElement;
+  private buffCloak: HTMLElement;
+  private buffRay: HTMLElement;
   private buffSpeed: HTMLElement;
-  private buffBombs: HTMLElement;
+  private powerUps: HTMLElement;
   private xpLevel: HTMLElement;
   private xpFill: HTMLElement;
   private bossWrap: HTMLElement;
@@ -32,11 +37,14 @@ export class Hud {
       <div class="hud-corner hud-tl">
         <div class="hud-label">HULL</div>
         <div class="bar hull-bar"><div class="fill"></div></div>
+        <div class="bar shield-bar"><div class="fill"></div></div>
         <div class="hud-buffs">
-          <span class="buff shield" title="Shield bubble"></span>
+          <span class="buff field" title="Aegis Field — force field"></span>
+          <span class="buff cloak" title="Cloaking Suite"></span>
+          <span class="buff ray" title="Prism Lance"></span>
           <span class="buff speed" title="Overdrive"></span>
-          <span class="bombs" title="Bombs"></span>
         </div>
+        <div class="hud-powerups" title="Power-up charges — SPACE looses the highest priority"></div>
         <div class="hud-xp">
           <span class="hud-xp-level">LV 1</span>
           <div class="bar xp-bar"><div class="fill"></div></div>
@@ -57,12 +65,16 @@ export class Hud {
 
     this.hullFill = this.root.querySelector('.hull-bar .fill')!;
     this.hullBar = this.root.querySelector('.hull-bar')!;
+    this.shieldBar = this.root.querySelector('.shield-bar')!;
+    this.shieldFill = this.root.querySelector('.shield-bar .fill')!;
     this.score = this.root.querySelector('.hud-score')!;
     this.credits = this.root.querySelector('.hud-credits')!;
     this.weapons = this.root.querySelector('.hud-weapons')!;
-    this.buffShield = this.root.querySelector('.buff.shield')!;
+    this.buffField = this.root.querySelector('.buff.field')!;
+    this.buffCloak = this.root.querySelector('.buff.cloak')!;
+    this.buffRay = this.root.querySelector('.buff.ray')!;
     this.buffSpeed = this.root.querySelector('.buff.speed')!;
-    this.buffBombs = this.root.querySelector('.bombs')!;
+    this.powerUps = this.root.querySelector('.hud-powerups')!;
     this.xpLevel = this.root.querySelector('.hud-xp-level')!;
     this.xpFill = this.root.querySelector('.xp-bar .fill')!;
     this.bossWrap = this.root.querySelector('.hud-boss')!;
@@ -89,15 +101,26 @@ export class Hud {
       this.hullFill.style.width = `${frac * 100}%`;
       this.hullBar.classList.toggle('low', frac < 0.3);
       this.vignette.classList.toggle('on', frac < 0.3 && p.alive);
+      // Aegis pool: the regenerating "extra HP" strip over the hull bar.
+      const cap = shieldCap(p);
+      const hasPool = p.stats.shieldMax > 0 || p.shield > 0;
+      this.shieldBar.style.display = hasPool ? '' : 'none';
+      this.shieldFill.style.width = `${hasPool && cap > 0 ? Math.min(1, p.shield / cap) * 100 : 0}%`;
       const names = p.weapons
         .map((id) => content.weapons.get(id)?.name ?? id)
         .join(' · ');
       if (this.weapons.textContent !== names) this.weapons.textContent = names;
-      // Power-up indicators: bubble/overdrive lit while active, bomb pips.
-      this.buffShield.classList.toggle('on', p.shieldT > 0);
+      // Buff indicators lit while their system burns.
+      this.buffField.classList.toggle('on', p.shieldT > 0);
+      this.buffCloak.classList.toggle('on', p.cloakT > 0);
+      this.buffRay.classList.toggle('on', p.rayT > 0);
       this.buffSpeed.classList.toggle('on', p.speedT > 0);
-      const pips = '●'.repeat(p.bombs) || '—';
-      if (this.buffBombs.textContent !== pips) this.buffBombs.textContent = pips;
+      // Carried power-up charges, in activation-priority order.
+      const pips = content.allPowerUps.map((pu) => {
+        const n = p.powerups[pu.id] ?? 0;
+        return `<span class="pu${n > 0 ? '' : ' empty'}" title="${pu.name}">${pu.name[0]}${n}</span>`;
+      }).join('');
+      if (this.powerUps.innerHTML !== pips) this.powerUps.innerHTML = pips;
       // Rogue-lite progress: level + XP toward the next draft.
       const lvText = `LV ${world.run.xpLevel}`;
       if (this.xpLevel.textContent !== lvText) this.xpLevel.textContent = lvText;

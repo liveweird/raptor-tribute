@@ -30,6 +30,8 @@ export const ENEMIES: Enemy[] = [
     drops: [
       { kind: 'credit', chance: 0.2 },
       { kind: 'speed', chance: 0.1 },
+      { kind: 'xp', chance: 0.08 },
+      { kind: 'powerup', powerUp: 'cloak', chance: 0.06 },
     ],
   },
   {
@@ -44,6 +46,7 @@ export const ENEMIES: Enemy[] = [
     drops: [
       { kind: 'credit', chance: 0.25 },
       { kind: 'shield', chance: 0.14 },
+      { kind: 'powerup', powerUp: 'cloak', chance: 0.08 },
     ],
   },
   {
@@ -63,7 +66,7 @@ export const ENEMIES: Enemy[] = [
     drops: [
       { kind: 'credit', chance: 0.5 },
       { kind: 'repair', chance: 0.25 },
-      { kind: 'bomb', chance: 0.2 },
+      { kind: 'powerup', powerUp: 'bomb', chance: 0.2 },
     ],
   },
   {
@@ -81,6 +84,7 @@ export const ENEMIES: Enemy[] = [
       { kind: 'repair', chance: 0.2 },
       { kind: 'shield', chance: 0.15 },
       { kind: 'speed', chance: 0.1 },
+      { kind: 'powerup', powerUp: 'field', chance: 0.1 },
     ],
   },
   {
@@ -95,6 +99,8 @@ export const ENEMIES: Enemy[] = [
     drops: [
       { kind: 'credit', chance: 0.25 },
       { kind: 'repair', chance: 0.12 },
+      { kind: 'xp', chance: 0.08 },
+      { kind: 'powerup', powerUp: 'ray', chance: 0.12 },
     ],
   },
   {
@@ -108,6 +114,7 @@ export const ENEMIES: Enemy[] = [
     drops: [
       { kind: 'credit', chance: 0.2 },
       { kind: 'speed', chance: 0.08 },
+      { kind: 'powerup', powerUp: 'bomb', chance: 0.1 },
     ],
   },
   {
@@ -121,6 +128,8 @@ export const ENEMIES: Enemy[] = [
     drops: [
       { kind: 'credit', chance: 0.3 },
       { kind: 'shield', chance: 0.1 },
+      { kind: 'xp', chance: 0.08 },
+      { kind: 'powerup', powerUp: 'ray', chance: 0.1 },
     ],
   },
   {
@@ -142,7 +151,8 @@ export const ENEMIES: Enemy[] = [
     drops: [
       { kind: 'credit', chance: 0.5 },
       { kind: 'repair', chance: 0.2 },
-      { kind: 'bomb', chance: 0.15 },
+      { kind: 'powerup', powerUp: 'bomb', chance: 0.15 },
+      { kind: 'powerup', powerUp: 'field', chance: 0.1 },
     ],
   },
 ].map((e) => EnemySchema.parse(e));

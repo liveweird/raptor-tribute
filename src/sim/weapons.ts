@@ -85,7 +85,8 @@ function homingTarget(world: World, b: Bullet): { x: number; z: number } | null 
   let best: { x: number; z: number } | null = null;
   let bestD = Infinity;
   for (const p of world.players) {
-    if (!p.alive) continue;
+    // Cloaked ships are off the missile seekers.
+    if (!p.alive || p.cloakT > 0) continue;
     const d = (p.x - b.x) ** 2 + (p.z - b.z) ** 2;
     if (d < bestD) { bestD = d; best = p; }
   }
@@ -103,7 +104,9 @@ export function steerHoming(b: Bullet, world: World, dt: number): void {
   let d = (want - cur) % (Math.PI * 2);
   if (d > Math.PI) d -= Math.PI * 2;
   if (d < -Math.PI) d += Math.PI * 2;
-  const turn = Math.max(-b.homing * dt, Math.min(b.homing * dt, d));
+  // Difficulty sharpens or blunts the seeker.
+  const turnCap = b.homing * world.difficulty.homing * dt;
+  const turn = Math.max(-turnCap, Math.min(turnCap, d));
   const a = cur + turn;
   b.vx = Math.cos(a) * speed;
   b.vz = Math.sin(a) * speed;

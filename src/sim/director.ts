@@ -78,14 +78,16 @@ function spawnWave(world: World, wave: Wave, scale: number): void {
   for (const s of wave.spawns) {
     const def = content.enemies.get(s.enemy);
     if (!def) continue; // registry-validated; belt and braces
-    for (let i = 0; i < s.count; i++) {
+    // Difficulty thickens or thins the wave.
+    const count = Math.max(1, Math.round(s.count * world.difficulty.spawns));
+    for (let i = 0; i < count; i++) {
       let x: number;
       switch (s.formation) {
         case 'line':
-          x = b.minX + 2 + ((i + 0.5) / s.count) * (width - 4);
+          x = b.minX + 2 + ((i + 0.5) / count) * (width - 4);
           break;
         case 'vee':
-          x = clamp((i - (s.count - 1) / 2) * 2.4, b.minX + 1.5, b.maxX - 1.5);
+          x = clamp((i - (count - 1) / 2) * 2.4, b.minX + 1.5, b.maxX - 1.5);
           break;
         default:
           x = world.rng.range(b.minX + 1.5, b.maxX - 1.5);
@@ -218,7 +220,9 @@ export function startMission(world: World): void {
     p.beamTick = 0;
     p.shieldT = 0; // temporary buffs do not carry between missions
     p.speedT = 0;
-    p.bombCd = 0; // carried bombs survive the sortie break
+    p.rayT = 0;
+    p.cloakT = 0;
+    p.bombCd = 0; // carried power-up charges survive the sortie break
   });
 }
 

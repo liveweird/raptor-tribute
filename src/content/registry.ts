@@ -10,15 +10,17 @@ import {
   BIOMES, biomeById,
 } from './data/biomes';
 import { BOSSES, bossById } from './data/bosses';
+import { DIFFICULTIES, difficultyById } from './data/difficulties';
 import { DRAFTS, draftById } from './data/drafts';
 import { ENEMIES, enemyById } from './data/enemies';
 import { MISSIONS, missionById } from './data/missions';
+import { POWERUPS, powerUpById } from './data/powerups';
 import { PROPS, propById } from './data/props';
 import { SHIPS, shipById } from './data/ships';
 import { UPGRADES, upgradeById } from './data/upgrades';
 import { WEAPONS, weaponById } from './data/weapons';
 import type {
-  Biome, Boss, Draft, Enemy, Mission, Prop, Ship, Upgrade, Weapon,
+  Biome, Boss, Difficulty, Draft, Enemy, Mission, PowerUp, Prop, Ship, Upgrade, Weapon,
 } from './schemas';
 
 export interface Content {
@@ -32,10 +34,16 @@ export interface Content {
   missions: ReadonlyMap<string, Mission>;
   /** Rogue-lite draft pool (pick-1-of-3 on XP level-up). */
   drafts: ReadonlyMap<string, Draft>;
+  /** Triggerable power-ups; array order is the Space-key activation priority. */
+  powerUps: ReadonlyMap<string, PowerUp>;
+  /** Difficulty levels; array order is the title-screen selector order. */
+  difficulties: ReadonlyMap<string, Difficulty>;
   /** Flat lists, handy for iteration/spawning. */
   allUpgrades: readonly Upgrade[];
   allEnemies: readonly Enemy[];
   allDrafts: readonly Draft[];
+  allPowerUps: readonly PowerUp[];
+  allDifficulties: readonly Difficulty[];
 }
 
 function fail(what: string, detail: string): never {
@@ -66,6 +74,8 @@ function validateCrossReferences(): void {
   uniqueIds('upgrade', UPGRADES.map((u) => u.id));
   uniqueIds('mission', MISSIONS.map((m) => m.id));
   uniqueIds('draft', DRAFTS.map((d) => d.id));
+  uniqueIds('powerup', POWERUPS.map((p) => p.id));
+  uniqueIds('difficulty', DIFFICULTIES.map((d) => d.id));
 
   for (const s of SHIPS) {
     for (const w of s.defaultWeapons) requireRef('ship', `defaultWeapons of ${s.id}`, w, weaponById);
@@ -75,6 +85,9 @@ function validateCrossReferences(): void {
     if (e.weapon && e.fireRate === undefined) fail('enemy', `${e.id} has a weapon but no fireRate`);
     for (const s of e.segments) {
       requireRef('enemy', `segment weapon of ${e.id}`, s.weapon, weaponById);
+    }
+    for (const d of e.drops) {
+      requireRef('enemy', `powerup drop of ${e.id}`, d.powerUp, powerUpById);
     }
   }
   for (const b of BOSSES) {
@@ -123,7 +136,11 @@ export const content: Content = {
   upgrades: upgradeById,
   missions: missionById,
   drafts: draftById,
+  powerUps: powerUpById,
+  difficulties: difficultyById,
   allUpgrades: UPGRADES,
   allEnemies: ENEMIES,
   allDrafts: DRAFTS,
+  allPowerUps: POWERUPS,
+  allDifficulties: DIFFICULTIES,
 };

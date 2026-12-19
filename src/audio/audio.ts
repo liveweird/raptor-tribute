@@ -142,7 +142,7 @@ export class AudioEngine {
     if (scale > 1.6) this.noise(t + 0.06, dur, 0.14, 'lowpass', 500, 60);
   }
 
-  pickup(kind: 'credit' | 'repair' | 'shield' | 'speed' | 'bomb' | 'weapon'): void {
+  pickup(kind: 'credit' | 'repair' | 'shield' | 'xp' | 'speed' | 'powerup' | 'weapon'): void {
     if (!this.ctx) return;
     const t = this.now;
     switch (kind) {
@@ -157,19 +157,47 @@ export class AudioEngine {
         this.tone('sine', 440, 880, t, 0.16, 0.1);
         this.tone('triangle', 660, 1320, t + 0.05, 0.14, 0.07);
         break;
+      case 'xp':
+        // Quick bright blip — knowledge acquired.
+        this.tone('triangle', 880, 1320, t, 0.08, 0.08);
+        break;
       case 'speed':
         this.tone('square', 500, 1000, t, 0.09, 0.07);
         this.tone('square', 750, 1500, t + 0.07, 0.09, 0.07);
         break;
-      case 'bomb':
-        this.tone('sine', 220, 110, t, 0.14, 0.12);
-        this.noise(t, 0.06, 0.08, 'highpass', 2000, 2000);
+      case 'powerup':
+        this.tone('square', 392, 523, t, 0.09, 0.08);
+        this.tone('square', 523, 784, t + 0.08, 0.1, 0.08);
         break;
       case 'weapon':
         // Rising three-note arpeggio — a gun acquired.
         this.tone('square', 523, 523, t, 0.07, 0.08);
         this.tone('square', 659, 659, t + 0.07, 0.07, 0.08);
         this.tone('square', 880, 880, t + 0.14, 0.1, 0.09);
+        break;
+    }
+  }
+
+  /** A power-up charge loosed: one voice per system. */
+  powerActivate(powerUpId: string): void {
+    if (!this.ctx) return;
+    const t = this.now;
+    switch (powerUpId) {
+      case 'field':
+        // Force field spinning up: swelling glassy chord.
+        this.tone('sine', 330, 660, t, 0.25, 0.1);
+        this.tone('sine', 495, 990, t + 0.06, 0.22, 0.08);
+        break;
+      case 'cloak':
+        // Desaturating sweep — the ship slips off the sensors.
+        this.tone('sine', 1200, 300, t, 0.3, 0.08);
+        break;
+      case 'ray':
+        // Prism lance charging: rising sawtooth snap.
+        this.tone('sawtooth', 220, 880, t, 0.18, 0.09);
+        break;
+      default:
+        this.tone('square', 523, 784, t, 0.1, 0.08);
         break;
     }
   }

@@ -152,11 +152,59 @@ export type Segment = z.infer<typeof SegmentSchema>;
 
 // ---------------------------------------------------------------- enemies
 
-export const DropSchema = z.object({
-  kind: z.enum(['credit', 'repair', 'shield', 'speed', 'bomb']),
-  chance: z.number().min(0).max(1),
-});
+export const DropSchema = z
+  .object({
+    kind: z.enum(['credit', 'repair', 'shield', 'xp', 'speed', 'powerup']),
+    chance: z.number().min(0).max(1),
+    /** 'powerup' drops carry one charge of this power-up. */
+    powerUp: Id.optional(),
+  })
+  .refine((d) => d.kind !== 'powerup' || d.powerUp != null, {
+    message: 'powerup drops need a powerUp id',
+  });
 export type Drop = z.infer<typeof DropSchema>;
+
+// --------------------------------------------------------------- power-ups
+
+/**
+ * Triggerable power-ups: collected as charges, loosed with the power key.
+ * `duration` is seconds of effect (0 = instant detonation).
+ */
+export const PowerUpSchema = z.object({
+  id: Id,
+  name: z.string().min(1),
+  desc: z.string().min(1),
+  duration: z.number().min(0),
+  /** Renderer key for the pickup mesh tint. */
+  color: Color,
+});
+export type PowerUp = z.infer<typeof PowerUpSchema>;
+
+// -------------------------------------------------------------- difficulty
+
+/**
+ * Difficulty knobs. Every multiplier is applied by the sim where the
+ * behaviour happens; 1.0 is the baseline (Pilot).
+ */
+export const DifficultySchema = z.object({
+  id: Id,
+  name: z.string().min(1),
+  /** Enemy movement speed multiplier. */
+  speed: z.number().positive(),
+  /** Enemy firing-rate multiplier. */
+  fireRate: z.number().positive(),
+  /** Damage-taken multiplier (everything enemies deal to players). */
+  damage: z.number().positive(),
+  /** Wave enemy-count multiplier. */
+  spawns: z.number().positive(),
+  /** Angular jitter (radians) added to aimed shots; 0 = laser-true. */
+  aim: z.number().min(0),
+  /** Homing-missile turn-rate multiplier. */
+  homing: z.number().positive(),
+  /** Drop-chance multiplier (loot tables and weapon drops). */
+  drops: z.number().positive(),
+});
+export type Difficulty = z.infer<typeof DifficultySchema>;
 
 export const EnemySchema = z.object({
   id: Id,
