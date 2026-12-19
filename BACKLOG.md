@@ -19,7 +19,7 @@ Done items get removed (history lives in CHANGELOG / git tags).
 
 ## Tech
 
-- [new] Headless browser smoke test in CI (playwright/chromium): boot the built bundle, assert no console errors + canvas mounted. (Manually verified with headless Chrome on macOS — add automation.)
+- [new] Wire `npm run smoke` (tools/smoke — headless Chrome over CDP, repo-resident) into CI: boot the built bundle, assert no console errors + canvas mounted + title→playing. Harness exists and passes locally on macOS; add the workflow.
 - [new] Render-interpolated fixed timestep (smooth motion at refresh rates ≠ 60 Hz).
 - [new] Object-pool stress test: 1k bullets / 500 particles headless smoke.
 - [new] ESLint + Prettier with CI gate.

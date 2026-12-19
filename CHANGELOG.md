@@ -6,6 +6,11 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+### Added
+- Repo-resident headless smoke harness (`tools/smoke/smoke.mjs`, `npm run smoke`): builds in
+  Docker, serves `dist/` from Node, drives headless Chrome over CDP and asserts boot,
+  title→playing, the rogue-lite draft pick when one appears, and zero page errors.
+
 ## [0.9.0] - 2026-12-19
 
 ### Added
