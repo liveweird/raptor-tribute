@@ -156,6 +156,23 @@ export class Vfx {
           this.addTrauma(1);
           break;
         }
+        case 'shieldHit': {
+          // Bubble absorbed a hit: glassy blue ripple, no hull shake.
+          this.shockwave(ev.x, ev.z, '#48dbfb', 5, 0.22, 0.5, 0.8);
+          this.particles.burst(ev.x, 0.6, ev.z, 6, '#9be9ff', 5, 0.2, 0.3);
+          this.addTrauma(0.06);
+          break;
+        }
+        case 'bomb': {
+          // One-time-use bomb: white-out flash, huge ring, heavy shake.
+          this.particles.burst(ev.x, 0.7, ev.z, 60, '#ffffff', 13, 0.55);
+          this.particles.burst(ev.x, 0.6, ev.z, 30, '#ffd166', 9, 0.45);
+          this.flashLight(ev.x, ev.z, '#fff3d6', 95, 0.5);
+          this.shockwave(ev.x, ev.z, '#ffffff', 34, 0.6, 1.2, 1);
+          this.shockwave(ev.x, ev.z, '#ffd166', 22, 0.75, 0.6, 0.8);
+          this.addTrauma(1);
+          break;
+        }
         case 'blast': {
           // Mine detonation: expanding ring, flash and a kick of debris.
           this.particles.burst(ev.x, 0.6, ev.z, 26, ev.color, 9, 0.4);

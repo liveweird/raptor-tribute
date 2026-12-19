@@ -12,6 +12,9 @@ export class Hud {
   private score: HTMLElement;
   private credits: HTMLElement;
   private weapons: HTMLElement;
+  private buffShield: HTMLElement;
+  private buffSpeed: HTMLElement;
+  private buffBombs: HTMLElement;
   private bossWrap: HTMLElement;
   private bossName: HTMLElement;
   private bossFill: HTMLElement;
@@ -26,6 +29,11 @@ export class Hud {
       <div class="hud-corner hud-tl">
         <div class="hud-label">HULL</div>
         <div class="bar hull-bar"><div class="fill"></div></div>
+        <div class="hud-buffs">
+          <span class="buff shield" title="Shield bubble"></span>
+          <span class="buff speed" title="Overdrive"></span>
+          <span class="bombs" title="Bombs"></span>
+        </div>
       </div>
       <div class="hud-corner hud-tr">
         <div class="hud-score">0</div>
@@ -45,6 +53,9 @@ export class Hud {
     this.score = this.root.querySelector('.hud-score')!;
     this.credits = this.root.querySelector('.hud-credits')!;
     this.weapons = this.root.querySelector('.hud-weapons')!;
+    this.buffShield = this.root.querySelector('.buff.shield')!;
+    this.buffSpeed = this.root.querySelector('.buff.speed')!;
+    this.buffBombs = this.root.querySelector('.bombs')!;
     this.bossWrap = this.root.querySelector('.hud-boss')!;
     this.bossName = this.root.querySelector('.hud-boss-name')!;
     this.bossFill = this.root.querySelector('.boss-bar .fill')!;
@@ -73,6 +84,11 @@ export class Hud {
         .map((id) => content.weapons.get(id)?.name ?? id)
         .join(' · ');
       if (this.weapons.textContent !== names) this.weapons.textContent = names;
+      // Power-up indicators: bubble/overdrive lit while active, bomb pips.
+      this.buffShield.classList.toggle('on', p.shieldT > 0);
+      this.buffSpeed.classList.toggle('on', p.speedT > 0);
+      const pips = '●'.repeat(p.bombs) || '—';
+      if (this.buffBombs.textContent !== pips) this.buffBombs.textContent = pips;
     }
     this.score.textContent = world.run.score.toLocaleString('en-US');
     this.credits.innerHTML = `&#9672; ${world.run.credits.toLocaleString('en-US')}`;

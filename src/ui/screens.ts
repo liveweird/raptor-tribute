@@ -18,6 +18,7 @@ export class Screens {
       <div class="controls">
         <span>MOVE — WASD / arrows</span>
         <span>GUNS — AUTOFIRE</span>
+        <span>BOMB — B</span>
         <span>PAUSE — P</span>
         <span>MUTE — M</span>
       </div>`;

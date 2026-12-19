@@ -157,6 +157,9 @@ export function startMission(world: World): void {
     p.bank = 0;
     p.beam = null;
     p.beamTick = 0;
+    p.shieldT = 0; // temporary buffs do not carry between missions
+    p.speedT = 0;
+    p.bombCd = 0; // carried bombs survive the sortie break
   });
 }
 

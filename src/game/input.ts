@@ -13,6 +13,7 @@ export interface BindingSet {
   right: string[];
   fire: string[];
   alt: string[];
+  bomb: string[];
 }
 
 export const P1_BINDINGS: BindingSet = {
@@ -22,6 +23,7 @@ export const P1_BINDINGS: BindingSet = {
   right: ['KeyD', 'ArrowRight'],
   fire: ['Space', 'KeyJ'],
   alt: ['KeyK', 'ShiftLeft'],
+  bomb: ['KeyB'],
 };
 
 const GLOBAL = {
@@ -76,6 +78,7 @@ export class InputManager {
       right: held(b.right),
       fire: held(b.fire),
       alt: held(b.alt),
+      bomb: held(b.bomb),
     };
   }
 

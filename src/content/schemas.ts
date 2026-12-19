@@ -112,7 +112,7 @@ export type MovePattern = z.infer<typeof MovePatternSchema>;
 // ---------------------------------------------------------------- enemies
 
 export const DropSchema = z.object({
-  kind: z.enum(['credit', 'repair']),
+  kind: z.enum(['credit', 'repair', 'shield', 'speed', 'bomb']),
   chance: z.number().min(0).max(1),
 });
 export type Drop = z.infer<typeof DropSchema>;

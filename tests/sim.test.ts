@@ -4,9 +4,9 @@ import { hurtPlayer } from '../src/sim/combat';
 import { currentMission, spawnEnemy, startMission } from '../src/sim/director';
 import { STEP, stepSim } from '../src/sim/sim';
 import { spawnVolley } from '../src/sim/weapons';
-import { addPlayer, createWorld, type InputState, type World } from '../src/sim/world';
+import { addPlayer, createWorld, type InputState, type PickupEntity, type World } from '../src/sim/world';
 
-const NO_INPUT: InputState = { up: false, down: false, left: false, right: false, fire: false, alt: false };
+const NO_INPUT: InputState = { up: false, down: false, left: false, right: false, fire: false, alt: false, bomb: false };
 const FIRING: InputState = { ...NO_INPUT, fire: true, right: true };
 
 function tick(world: World, seconds: number, inputs: Record<string, InputState> = {}): void {
@@ -41,6 +41,14 @@ function disarm(world: World): void {
   const p = world.players[0];
   p.weapons.length = 0;
   p.cooldowns = {};
+}
+
+/** A pickup parked at (x, z) — magnetism grabs it on the next tick. */
+function pickupAt(world: World, kind: PickupEntity['kind'], x: number, z: number): void {
+  world.pickups.push({
+    id: world.nextId++, kind, x, z,
+    vx: 0, vz: 0, value: 0, t: 0, dead: false,
+  });
 }
 
 describe('simulation smoke', () => {
@@ -249,5 +257,74 @@ describe('weapons', () => {
     const before = world.bullets.length;
     spawnVolley(world, { ...fire, weapon: ray });
     expect(world.bullets.length).toBe(before);
+  });
+});
+
+describe('power-ups', () => {
+  it('the shield pickup bubbles the player and absorbs hits', () => {
+    const world = freshWorld();
+    disarm(world);
+    const p = world.players[0];
+    pickupAt(world, 'shield', p.x, p.z);
+    tick(world, STEP);
+    expect(p.shieldT).toBeGreaterThan(0);
+    p.invuln = 0; // spawn protection would mask the bubble
+    const hull = p.hull;
+    hurtPlayer(world, p, 30);
+    expect(p.hull).toBe(hull); // the bubble ate it whole
+    expect(hasEvent(world, 'shieldHit')).toBe(true);
+  });
+
+  it('the speed pickup lights the overdrive timer', () => {
+    const world = freshWorld();
+    disarm(world);
+    const p = world.players[0];
+    pickupAt(world, 'speed', p.x, p.z);
+    tick(world, STEP);
+    expect(p.speedT).toBeGreaterThan(0);
+  });
+
+  it('a bomb clears the field, sweeps enemy fire and is consumed', () => {
+    const world = freshWorld();
+    disarm(world);
+    const p = world.players[0];
+    p.bombs = 1;
+    const def = content.enemies.get('wasp')!;
+    spawnEnemy(world, def, -4, -6, 1);
+    spawnEnemy(world, def, 4, -6, 1);
+    world.eBullets.push({
+      x: p.x, z: p.z - 3, vx: 0, vz: 6,
+      damage: 10, radius: 0.2, life: 5,
+      owner: 'enemy', weaponId: 'pulse', pierce: false, homing: 0,
+      hit: [], color: '#ff6b6b', size: 0.16, dead: false,
+    });
+    tick(world, STEP, { p1: { ...NO_INPUT, bomb: true } });
+    expect(p.bombs).toBe(0); // one-time use
+    expect(world.enemies.length).toBe(0); // 150 damage erased the wasps
+    expect(world.eBullets.length).toBe(0); // enemy fire swept
+    expect(world.run.score).toBeGreaterThanOrEqual(200);
+    expect(hasEvent(world, 'bomb')).toBe(true);
+  });
+
+  it('carried bombs cap at three', () => {
+    const world = freshWorld();
+    disarm(world);
+    const p = world.players[0];
+    for (let i = 0; i < 5; i++) pickupAt(world, 'bomb', p.x + i * 0.01, p.z);
+    tick(world, STEP);
+    expect(p.bombs).toBe(3);
+  });
+
+  it('a held bomb cannot chain-detonate every tick', () => {
+    const world = freshWorld();
+    disarm(world);
+    const p = world.players[0];
+    p.bombs = 2;
+    const held = { ...NO_INPUT, bomb: true };
+    tick(world, STEP, { p1: held });
+    expect(p.bombs).toBe(1);
+    expect(p.bombCd).toBeGreaterThan(0);
+    tick(world, STEP, { p1: held }); // cooldown holds the second bomb
+    expect(p.bombs).toBe(1);
   });
 });

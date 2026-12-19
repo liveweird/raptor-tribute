@@ -160,6 +160,7 @@ export class Game {
     // Throttle: at high fire rates every event would be audio mud.
     let hits = 0;
     let ricochets = 0;
+    let shieldHits = 0;
     let enemyShots = 0;
     let playerShots = 0;
     for (const ev of events) {
@@ -174,6 +175,12 @@ export class Game {
           } else if (hits++ === 0) {
             this.audio.hit();
           }
+          break;
+        case 'shieldHit':
+          if (shieldHits++ === 0) this.audio.shieldHit();
+          break;
+        case 'bomb':
+          this.audio.bombDetonate();
           break;
         case 'kill':
           this.audio.explosion(ev.scale);

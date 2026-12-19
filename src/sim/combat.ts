@@ -8,8 +8,12 @@
 import { circlesOverlap } from '../core/math';
 import { content } from '../content/registry';
 import type { Drop } from '../content/schemas';
-import type { BossEntity, Bullet, EnemyEntity, PlayerEntity, PropEntity, World } from './world';
-import { HP_BAR_DURATION } from './world';
+import type {
+  BossEntity, Bullet, EnemyEntity, PickupEntity, PlayerEntity, PropEntity, World,
+} from './world';
+import {
+  BOMB_CAP, HP_BAR_DURATION, SHIELD_DURATION, SPEED_DURATION,
+} from './world';
 import { steerHoming } from './weapons';
 
 const INVULN_ON_HIT = 0.7;
@@ -57,6 +61,11 @@ export function stepBullets(world: World, dt: number): void {
 
 export function hurtPlayer(world: World, p: PlayerEntity, damage: number): void {
   if (!p.alive || p.invuln > 0) return;
+  if (p.shieldT > 0) {
+    // Shield bubble: total absorption, the hull is untouched.
+    world.events.push({ t: 'shieldHit', x: p.x, z: p.z });
+    return;
+  }
   p.hull -= damage;
   p.flash = 0.25;
   p.invuln = INVULN_ON_HIT;
@@ -99,7 +108,9 @@ export function damageProp(world: World, p: PropEntity, damage: number): number 
   world.events.push({ t: 'kill', x: p.x, z: p.z, kind: 'prop', color: p.def.color, scale: p.def.radius });
   for (const d of p.def.drops) {
     if (!world.rng.chance(d.chance)) continue;
-    const value = d.kind === 'repair' ? REPAIR_VALUE : world.rng.int(3, 9);
+    const value = d.kind === 'repair' ? REPAIR_VALUE
+      : d.kind === 'credit' ? world.rng.int(3, 9)
+        : 0; // power-up pickups carry no value
     spawnPickup(world, d.kind, p.x, p.z, value);
   }
   return damage;
@@ -125,7 +136,7 @@ export function damageBoss(world: World, boss: BossEntity, damage: number): numb
 
 // ----------------------------------------------------------------- loot
 
-function spawnPickup(world: World, kind: 'credit' | 'repair', x: number, z: number, value: number): void {
+function spawnPickup(world: World, kind: PickupEntity['kind'], x: number, z: number, value: number): void {
   const a = world.rng.range(0, Math.PI * 2);
   const s = world.rng.range(1.5, 4);
   world.pickups.push({
@@ -145,7 +156,9 @@ function dropLoot(world: World, x: number, z: number, credits: [number, number],
   if (purse > 0) spawnPickup(world, 'credit', x, z, purse);
   for (const d of drops) {
     if (!world.rng.chance(d.chance)) continue;
-    const value = d.kind === 'repair' ? REPAIR_VALUE : Math.max(1, Math.round(purse / 2));
+    const value = d.kind === 'repair' ? REPAIR_VALUE
+      : d.kind === 'credit' ? Math.max(1, Math.round(purse / 2))
+        : 0; // power-up pickups carry no value
     spawnPickup(world, d.kind, x, z, value);
   }
 }
@@ -180,8 +193,23 @@ export function stepPickups(world: World, dt: number): void {
       if (!p.alive) continue;
       if (!circlesOverlap(pk, 0.5, p, p.ship.radius + 0.6)) continue;
       pk.dead = true;
-      if (pk.kind === 'credit') world.run.credits += pk.value;
-      else p.hull = Math.min(p.maxHull, p.hull + pk.value);
+      switch (pk.kind) {
+        case 'credit':
+          world.run.credits += pk.value;
+          break;
+        case 'repair':
+          p.hull = Math.min(p.maxHull, p.hull + pk.value);
+          break;
+        case 'shield':
+          p.shieldT = SHIELD_DURATION;
+          break;
+        case 'speed':
+          p.speedT = SPEED_DURATION;
+          break;
+        case 'bomb':
+          p.bombs = Math.min(BOMB_CAP, p.bombs + 1);
+          break;
+      }
       world.events.push({ t: 'pickup', x: pk.x, z: pk.z, kind: pk.kind, value: pk.value });
       break;
     }

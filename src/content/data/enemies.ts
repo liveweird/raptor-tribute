@@ -27,7 +27,10 @@ export const ENEMIES: Enemy[] = [
     pattern: { kind: 'sine', amp: 4.2, freq: 2.1, phase: 0 },
     weapon: 'spit', fireRate: 1.3, aimed: true,
     mesh: 'fighter', color: '#c792ea',
-    drops: [{ kind: 'credit', chance: 0.2 }],
+    drops: [
+      { kind: 'credit', chance: 0.2 },
+      { kind: 'speed', chance: 0.1 },
+    ],
   },
   {
     // Patrol robot: orbits its anchor while drifting down-field,
@@ -38,7 +41,10 @@ export const ENEMIES: Enemy[] = [
     pattern: { kind: 'orbit', radius: 2.6, omega: 1.7, phase: 0 },
     weapon: 'spit', fireRate: 1.1, aimed: true,
     mesh: 'robot', color: '#e1b12c',
-    drops: [{ kind: 'credit', chance: 0.25 }],
+    drops: [
+      { kind: 'credit', chance: 0.25 },
+      { kind: 'shield', chance: 0.14 },
+    ],
   },
   {
     // Slow spline-hovering turret platform. Heavy, shoots fans,
@@ -57,6 +63,7 @@ export const ENEMIES: Enemy[] = [
     drops: [
       { kind: 'credit', chance: 0.5 },
       { kind: 'repair', chance: 0.25 },
+      { kind: 'bomb', chance: 0.2 },
     ],
   },
   {
@@ -72,6 +79,8 @@ export const ENEMIES: Enemy[] = [
     drops: [
       { kind: 'credit', chance: 0.5 },
       { kind: 'repair', chance: 0.2 },
+      { kind: 'shield', chance: 0.15 },
+      { kind: 'speed', chance: 0.1 },
     ],
   },
 ].map((e) => EnemySchema.parse(e));

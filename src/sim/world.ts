@@ -22,6 +22,8 @@ export interface InputState {
   right: boolean;
   fire: boolean;
   alt: boolean;
+  /** One-time-use bomb detonation. */
+  bomb: boolean;
 }
 
 export interface Bounds { minX: number; maxX: number; minZ: number; maxZ: number }
@@ -33,6 +35,16 @@ export const PLAY_BOUNDS: Bounds = { minX: -13, maxX: 13, minZ: -24, maxZ: 11 };
 export const HP_BAR_DURATION = 3;
 /** Boss phase-transition armor window (seconds of ricochet-only hits). */
 export const PHASE_INVULN = 0.9;
+/** Shield bubble: seconds of total damage absorption. */
+export const SHIELD_DURATION = 5;
+/** Speed boost: seconds and multiplier. */
+export const SPEED_DURATION = 6;
+export const SPEED_MULT = 1.45;
+/** Bombs: carried cap, inter-detonation cooldown, damage dealt. */
+export const BOMB_CAP = 3;
+export const BOMB_CD = 0.6;
+export const BOMB_DAMAGE = 150;
+export const BOMB_BOSS_DAMAGE = 80;
 
 export interface Bullet {
   x: number; z: number;
@@ -116,7 +128,7 @@ export interface PropEntity {
 
 export interface PickupEntity {
   id: number;
-  kind: 'credit' | 'repair';
+  kind: 'credit' | 'repair' | 'shield' | 'speed' | 'bomb';
   x: number; z: number;
   vx: number; vz: number;
   value: number;
@@ -144,6 +156,14 @@ export interface PlayerEntity {
   beam: { color: string; halfWidth: number } | null;
   /** Accumulator for beam damage ticks (beams chunk, not per-frame). */
   beamTick: number;
+  /** Seconds of remaining shield bubble (total damage absorption). */
+  shieldT: number;
+  /** Seconds of remaining speed boost. */
+  speedT: number;
+  /** Carried one-time-use bombs. */
+  bombs: number;
+  /** Inter-detonation cooldown. */
+  bombCd: number;
 }
 
 export type GameEvent =
@@ -159,8 +179,10 @@ export type GameEvent =
     }
   | { t: 'kill'; x: number; z: number; kind: 'enemy' | 'boss' | 'prop'; color: string; scale: number }
   | { t: 'propBreak'; x: number; z: number; color: string }
-  | { t: 'pickup'; x: number; z: number; kind: 'credit' | 'repair'; value: number }
+  | { t: 'pickup'; x: number; z: number; kind: 'credit' | 'repair' | 'shield' | 'speed' | 'bomb'; value: number }
   | { t: 'blast'; x: number; z: number; radius: number; color: string }
+  | { t: 'shieldHit'; x: number; z: number }
+  | { t: 'bomb'; x: number; z: number }
   | { t: 'playerHurt'; x: number; z: number }
   | { t: 'playerDown'; x: number; z: number }
   | { t: 'bossPhase'; index: number; x: number; z: number }
@@ -255,6 +277,10 @@ export function addPlayer(world: World, playerId: string, shipId: string): Playe
     bank: 0,
     beam: null,
     beamTick: 0,
+    shieldT: 0,
+    speedT: 0,
+    bombs: 0,
+    bombCd: 0,
   };
   world.players.push(player);
   return player;

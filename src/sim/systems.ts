@@ -9,7 +9,9 @@ import { movePatterned, nearestPlayerAngle, sampleSpline } from './movement';
 import { spawnRing, spawnVolley } from './weapons';
 import type { BossPhase, Weapon } from '../content/schemas';
 import type { BossEntity, EnemyEntity, InputState, PlayerEntity, World } from './world';
-import { PHASE_INVULN } from './world';
+import {
+  BOMB_BOSS_DAMAGE, BOMB_CAP, BOMB_CD, BOMB_DAMAGE, PHASE_INVULN, SPEED_MULT,
+} from './world';
 
 /** Damping responsiveness for player movement — high = razor snappy. */
 const PLAYER_K = 16;
@@ -17,7 +19,7 @@ const BURST_GAP = 0.13;
 /** Beam damage chunks land this often (seconds) — keeps events sane. */
 const BEAM_TICK = 0.1;
 
-const NO_INPUT: InputState = { up: false, down: false, left: false, right: false, fire: false, alt: false };
+const NO_INPUT: InputState = { up: false, down: false, left: false, right: false, fire: false, alt: false, bomb: false };
 
 export function stepPlayers(world: World, dt: number, inputs: Record<string, InputState>): void {
   const b = world.bounds;
@@ -29,14 +31,20 @@ export function stepPlayers(world: World, dt: number, inputs: Record<string, Inp
     const len = Math.hypot(ix, iz);
     if (len > 0) { ix /= len; iz /= len; }
 
-    p.vx = damp(p.vx, ix * p.stats.speed, PLAYER_K, dt);
-    p.vz = damp(p.vz, iz * p.stats.speed, PLAYER_K, dt);
+    p.vx = damp(p.vx, ix * p.stats.speed * (p.speedT > 0 ? SPEED_MULT : 1), PLAYER_K, dt);
+    p.vz = damp(p.vz, iz * p.stats.speed * (p.speedT > 0 ? SPEED_MULT : 1), PLAYER_K, dt);
     const r = p.ship.radius;
     p.x = clamp(p.x + p.vx * dt, b.minX + r, b.maxX - r);
     p.z = clamp(p.z + p.vz * dt, b.minZ + 2, b.maxZ - r);
     p.bank = damp(p.bank, ix * 0.45, 10, dt);
     p.invuln = Math.max(0, p.invuln - dt);
     p.flash = Math.max(0, p.flash - dt);
+    p.shieldT = Math.max(0, p.shieldT - dt);
+    p.speedT = Math.max(0, p.speedT - dt);
+    p.bombCd = Math.max(0, p.bombCd - dt);
+
+    // Bomb: one-time-use field clearer on the bomb key.
+    if (inp.bomb && p.bombs > 0 && p.bombCd <= 0) detonateBomb(world, p);
 
     // Guns: autofire — cooldowns are the only gate, no trigger needed.
     // Beam weapons bypass cooldowns entirely: sustained corridors.
@@ -82,6 +90,25 @@ function stepBeam(world: World, p: PlayerEntity, weapon: Weapon, dt: number): vo
     const dealt = damageBoss(world, boss, chunk);
     world.events.push({ t: 'hit', x: boss.x, z: boss.z, color: weapon.color, target: 'boss', dealt });
   }
+}
+
+/** Detonate a carried bomb: heavy damage everywhere, enemy fire swept. */
+function detonateBomb(world: World, p: PlayerEntity): void {
+  p.bombs = Math.min(BOMB_CAP, p.bombs) - 1;
+  p.bombCd = BOMB_CD;
+  world.events.push({ t: 'bomb', x: p.x, z: p.z });
+  for (const e of world.enemies) {
+    if (e.dead) continue;
+    const dealt = damageEnemy(world, e, BOMB_DAMAGE);
+    world.events.push({ t: 'hit', x: e.x, z: e.z, color: '#ffd166', target: 'enemy', dealt });
+  }
+  const boss = world.boss;
+  if (boss && !boss.dead) {
+    const dealt = damageBoss(world, boss, BOMB_BOSS_DAMAGE);
+    world.events.push({ t: 'hit', x: boss.x, z: boss.z, color: '#ffd166', target: 'boss', dealt });
+  }
+  for (const b of world.eBullets) b.dead = true;
+  world.hitStop = Math.max(world.hitStop, 0.25);
 }
 
 function fireEnemyVolley(world: World, e: EnemyEntity): void {

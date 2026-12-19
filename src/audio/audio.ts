@@ -142,15 +142,47 @@ export class AudioEngine {
     if (scale > 1.6) this.noise(t + 0.06, dur, 0.14, 'lowpass', 500, 60);
   }
 
-  pickup(kind: 'credit' | 'repair'): void {
+  pickup(kind: 'credit' | 'repair' | 'shield' | 'speed' | 'bomb'): void {
     if (!this.ctx) return;
     const t = this.now;
-    if (kind === 'credit') {
-      this.tone('sine', 660, 660, t, 0.05, 0.09);
-      this.tone('sine', 990, 990, t + 0.055, 0.06, 0.09);
-    } else {
-      this.tone('sine', 520, 780, t, 0.12, 0.1);
+    switch (kind) {
+      case 'credit':
+        this.tone('sine', 660, 660, t, 0.05, 0.09);
+        this.tone('sine', 990, 990, t + 0.055, 0.06, 0.09);
+        break;
+      case 'repair':
+        this.tone('sine', 520, 780, t, 0.12, 0.1);
+        break;
+      case 'shield':
+        this.tone('sine', 440, 880, t, 0.16, 0.1);
+        this.tone('triangle', 660, 1320, t + 0.05, 0.14, 0.07);
+        break;
+      case 'speed':
+        this.tone('square', 500, 1000, t, 0.09, 0.07);
+        this.tone('square', 750, 1500, t + 0.07, 0.09, 0.07);
+        break;
+      case 'bomb':
+        this.tone('sine', 220, 110, t, 0.14, 0.12);
+        this.noise(t, 0.06, 0.08, 'highpass', 2000, 2000);
+        break;
     }
+  }
+
+  /** Shield bubble absorbing a hit: bright glassy ping. */
+  shieldHit(): void {
+    if (!this.ctx) return;
+    const t = this.now;
+    this.tone('sine', 1500, 900, t, 0.09, 0.09);
+    this.noise(t, 0.05, 0.05, 'bandpass', 3200, 1800);
+  }
+
+  /** One-time-use bomb: the big one. */
+  bombDetonate(): void {
+    if (!this.ctx) return;
+    const t = this.now;
+    this.noise(t, 0.6, 0.3, 'lowpass', 1400, 60);
+    this.tone('sine', 160, 30, t, 0.55, 0.32);
+    this.tone('sawtooth', 90, 24, t + 0.03, 0.5, 0.16);
   }
 
   playerHurt(): void {

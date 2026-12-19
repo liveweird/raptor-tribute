@@ -200,6 +200,27 @@ export function buildActorVisual(kind: string, color: string): ActorVisual {
       g.add(mesh(new THREE.IcosahedronGeometry(0.26, 0), glow('#6dff8f', 2.4)));
       break;
     }
+    case 'shield': {
+      // Blue ring around a bright core — reads as a bubble at a glance.
+      g.add(mesh(new THREE.TorusGeometry(0.3, 0.07, 8, 20), glow('#48dbfb', 2.2)));
+      g.add(mesh(new THREE.IcosahedronGeometry(0.14, 0), glow('#c9f5ff', 2.8)));
+      break;
+    }
+    case 'speed': {
+      // Yellow forward chevron — the "go fast" shape.
+      const cone = mesh(new THREE.ConeGeometry(0.24, 0.52, 4), glow('#fbc531', 2.4));
+      cone.rotation.x = -Math.PI / 2;
+      g.add(cone);
+      break;
+    }
+    case 'bomb': {
+      // Dark sphere with a hot fuse band — unmistakably a bomb.
+      g.add(mesh(new THREE.IcosahedronGeometry(0.26, 1), std('#576574', { roughness: 0.6 })));
+      const band = mesh(new THREE.TorusGeometry(0.27, 0.05, 8, 20), glow('#ff4d4d', 2.6));
+      band.rotation.x = Math.PI / 2;
+      g.add(band);
+      break;
+    }
     default: {
       // Unknown kind: fallback prism so nothing ever renders invisible.
       g.add(mesh(new THREE.TetrahedronGeometry(0.5, 0), std(color)));
