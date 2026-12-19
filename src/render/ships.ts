@@ -62,8 +62,20 @@ export function buildActorVisual(kind: string, color: string): ActorVisual {
       nose.rotation.x = -Math.PI / 2;
       const wing = mesh(new THREE.BoxGeometry(2.15, 0.07, 0.6), hull, 0, 0.05, 0.3);
       const fin = mesh(new THREE.BoxGeometry(0.08, 0.34, 0.5), hull, 0, 0.22, 0.45);
-      const cockpit = mesh(new THREE.SphereGeometry(0.13, 10, 8), glow('#7df9ff', 1.6), 0, 0.2, -0.25);
-      const engineL = mesh(new THREE.CylinderGeometry(0.09, 0.12, 0.34, 8), glow('#ff9d4d', 2.6), -0.42, 0.06, 0.62);
+      const cockpit = mesh(
+        new THREE.SphereGeometry(0.13, 10, 8),
+        glow('#7df9ff', 1.6),
+        0,
+        0.2,
+        -0.25,
+      );
+      const engineL = mesh(
+        new THREE.CylinderGeometry(0.09, 0.12, 0.34, 8),
+        glow('#ff9d4d', 2.6),
+        -0.42,
+        0.06,
+        0.62,
+      );
       const engineR = engineL.clone();
       engineR.position.x = 0.42;
       engineL.rotation.x = engineR.rotation.x = Math.PI / 2;
@@ -102,8 +114,20 @@ export function buildActorVisual(kind: string, color: string): ActorVisual {
       const finL = mesh(new THREE.BoxGeometry(0.06, 0.28, 0.36), hull, -0.24, 0.2, 0.45);
       const finR = finL.clone();
       finR.position.x = 0.24;
-      const canopy = mesh(new THREE.SphereGeometry(0.11, 10, 8), glow('#7df9ff', 1.6), 0, 0.18, -0.32);
-      const engL = mesh(new THREE.CylinderGeometry(0.08, 0.11, 0.3, 8), glow('#ff9d4d', 2.6), -0.16, 0.06, 0.6);
+      const canopy = mesh(
+        new THREE.SphereGeometry(0.11, 10, 8),
+        glow('#7df9ff', 1.6),
+        0,
+        0.18,
+        -0.32,
+      );
+      const engL = mesh(
+        new THREE.CylinderGeometry(0.08, 0.11, 0.3, 8),
+        glow('#ff9d4d', 2.6),
+        -0.16,
+        0.06,
+        0.6,
+      );
       const engR = engL.clone();
       engR.position.x = 0.16;
       engL.rotation.x = engR.rotation.x = Math.PI / 2;
@@ -113,12 +137,30 @@ export function buildActorVisual(kind: string, color: string): ActorVisual {
     case 'turret': {
       // Heavy turret: armored octagonal base + skirt, thick barrel, core.
       const armor = std(color, { metalness: 0.6, roughness: 0.35 });
-      const skirt = mesh(new THREE.CylinderGeometry(0.95, 1.08, 0.16, 8), std('#3d3d46'), 0, 0.06, 0);
+      const skirt = mesh(
+        new THREE.CylinderGeometry(0.95, 1.08, 0.16, 8),
+        std('#3d3d46'),
+        0,
+        0.06,
+        0,
+      );
       const base = mesh(new THREE.CylinderGeometry(0.68, 0.92, 0.4, 8), armor, 0, 0.26, 0);
       const mantlet = mesh(new THREE.BoxGeometry(0.5, 0.38, 0.4), armor, 0, 0.46, -0.18);
-      const barrel = mesh(new THREE.CylinderGeometry(0.13, 0.17, 1.0, 8), std('#57606f'), 0, 0.5, -0.78);
+      const barrel = mesh(
+        new THREE.CylinderGeometry(0.13, 0.17, 1.0, 8),
+        std('#57606f'),
+        0,
+        0.5,
+        -0.78,
+      );
       barrel.rotation.x = -Math.PI / 2;
-      const muzzle = mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.16, 8), glow(color, 1.8), 0, 0.5, -1.24);
+      const muzzle = mesh(
+        new THREE.CylinderGeometry(0.2, 0.2, 0.16, 8),
+        glow(color, 1.8),
+        0,
+        0.5,
+        -1.24,
+      );
       muzzle.rotation.x = -Math.PI / 2;
       const core = mesh(new THREE.SphereGeometry(0.16, 10, 8), glow(color, 1.8), 0, 0.5, 0.16);
       g.add(skirt, base, mantlet, barrel, muzzle, core);
@@ -128,11 +170,23 @@ export function buildActorVisual(kind: string, color: string): ActorVisual {
       // War mech: broad torso, twin arm cannons, splayed leg pistons.
       const hull = std(color, { metalness: 0.6, roughness: 0.35 });
       const torso = mesh(new THREE.BoxGeometry(0.85, 0.5, 0.9), hull, 0, 0.3, 0);
-      const cockpit = mesh(new THREE.SphereGeometry(0.16, 10, 8), glow('#ff4d4d', 2.2), 0, 0.5, -0.3);
+      const cockpit = mesh(
+        new THREE.SphereGeometry(0.16, 10, 8),
+        glow('#ff4d4d', 2.2),
+        0,
+        0.5,
+        -0.3,
+      );
       const podL = mesh(new THREE.BoxGeometry(0.3, 0.34, 0.55), hull, -0.62, 0.34, -0.05);
       const podR = podL.clone();
       podR.position.x = 0.62;
-      const cannonL = mesh(new THREE.CylinderGeometry(0.09, 0.12, 0.7, 8), std('#57606f'), -0.62, 0.34, -0.55);
+      const cannonL = mesh(
+        new THREE.CylinderGeometry(0.09, 0.12, 0.7, 8),
+        std('#57606f'),
+        -0.62,
+        0.34,
+        -0.55,
+      );
       const cannonR = cannonL.clone();
       cannonR.position.x = 0.62;
       cannonL.rotation.x = cannonR.rotation.x = -Math.PI / 2;
@@ -149,7 +203,13 @@ export function buildActorVisual(kind: string, color: string): ActorVisual {
       const torso = mesh(new THREE.BoxGeometry(0.55, 0.4, 0.6), hull, 0, 0.24, 0);
       const head = mesh(new THREE.SphereGeometry(0.2, 10, 8), hull, 0, 0.5, -0.1);
       const eye = mesh(new THREE.SphereGeometry(0.08, 8, 6), glow('#ff4d4d', 2.6), 0, 0.52, -0.28);
-      const armL = mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.55, 8), std('#57606f'), -0.38, 0.26, -0.2);
+      const armL = mesh(
+        new THREE.CylinderGeometry(0.07, 0.09, 0.55, 8),
+        std('#57606f'),
+        -0.38,
+        0.26,
+        -0.2,
+      );
       const armR = armL.clone();
       armR.position.x = 0.38;
       armL.rotation.x = armR.rotation.x = -Math.PI / 2;
@@ -168,7 +228,13 @@ export function buildActorVisual(kind: string, color: string): ActorVisual {
       const podR = podL.clone();
       podR.position.x = 2.1;
       const strip = mesh(new THREE.BoxGeometry(3.7, 0.1, 0.24), glow('#ff4d6d', 2.4), 0, 0.42, 0);
-      const eng1 = mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.5, 8), glow('#ffa54d', 2.8), -1.1, 0, 1.25);
+      const eng1 = mesh(
+        new THREE.CylinderGeometry(0.22, 0.28, 0.5, 8),
+        glow('#ffa54d', 2.8),
+        -1.1,
+        0,
+        1.25,
+      );
       const eng2 = eng1.clone();
       eng2.position.x = 1.1;
       eng1.rotation.x = eng2.rotation.x = Math.PI / 2;
@@ -187,7 +253,10 @@ export function buildActorVisual(kind: string, color: string): ActorVisual {
       break;
     }
     case 'pillar': {
-      const col = mesh(new THREE.CylinderGeometry(0.5, 0.72, 3.2, 6), std(color, { flatShading: true }));
+      const col = mesh(
+        new THREE.CylinderGeometry(0.5, 0.72, 3.2, 6),
+        std(color, { flatShading: true }),
+      );
       col.position.y = 1.2;
       g.add(col);
       break;
@@ -220,7 +289,9 @@ export function buildActorVisual(kind: string, color: string): ActorVisual {
     }
     case 'powerup': {
       // Charge canister: dark shell with a hot band tinted per power-up.
-      g.add(mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.42, 8), std('#576574', { roughness: 0.6 })));
+      g.add(
+        mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.42, 8), std('#576574', { roughness: 0.6 })),
+      );
       const band = mesh(new THREE.TorusGeometry(0.21, 0.05, 8, 20), glow(color, 2.6));
       band.rotation.x = Math.PI / 2;
       g.add(band);
@@ -234,7 +305,13 @@ export function buildActorVisual(kind: string, color: string): ActorVisual {
       const barrel = mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.3, 6), glow('#ffffff', 1.7));
       barrel.rotation.z = Math.PI / 2;
       barrel.position.set(0.3, 0.02, 0);
-      const grip = mesh(new THREE.BoxGeometry(0.1, 0.16, 0.12), glow('#7df9ff', 1.6), -0.1, -0.12, 0);
+      const grip = mesh(
+        new THREE.BoxGeometry(0.1, 0.16, 0.12),
+        glow('#7df9ff', 1.6),
+        -0.1,
+        -0.12,
+        0,
+      );
       g.add(body, barrel, grip);
       break;
     }

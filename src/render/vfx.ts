@@ -11,8 +11,19 @@ import { DebrisPool, ParticleSystem } from './pools';
 const LIGHT_POOL = 6;
 const RING_POOL = 5;
 
-interface LightSlot { light: THREE.PointLight; ttl: number; max: number; power: number }
-interface RingSlot { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; ttl: number; max: number; alpha: number }
+interface LightSlot {
+  light: THREE.PointLight;
+  ttl: number;
+  max: number;
+  power: number;
+}
+interface RingSlot {
+  mesh: THREE.Mesh;
+  mat: THREE.MeshBasicMaterial;
+  ttl: number;
+  max: number;
+  alpha: number;
+}
 
 export class Vfx {
   private particles: ParticleSystem;
@@ -34,9 +45,13 @@ export class Vfx {
     const ringGeo = new THREE.RingGeometry(0.86, 1, 40);
     for (let i = 0; i < RING_POOL; i++) {
       const mat = new THREE.MeshBasicMaterial({
-        color: 0xffffff, transparent: true, opacity: 0,
-        side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
-        depthWrite: false, toneMapped: false,
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        toneMapped: false,
       });
       const mesh = new THREE.Mesh(ringGeo, mat);
       mesh.rotation.x = -Math.PI / 2;
@@ -59,8 +74,13 @@ export class Vfx {
   }
 
   private shockwave(
-    x: number, z: number, color: string, grow: number, ttl: number,
-    start = 0.6, alpha = 0.95,
+    x: number,
+    z: number,
+    color: string,
+    grow: number,
+    ttl: number,
+    start = 0.6,
+    alpha = 0.95,
   ): void {
     let slot = this.rings[0];
     for (const r of this.rings) if (r.ttl < slot.ttl) slot = r;
@@ -114,7 +134,14 @@ export class Vfx {
           this.particles.burst(ev.x, 0.6, ev.z, Math.round(12 + s * 20), ev.color, 7 + s * 3, 0.5);
           this.particles.burst(ev.x, 0.6, ev.z, 7, '#fff3d6', 4, 0.28, 0.3);
           this.flashLight(ev.x, ev.z, ev.color, 24 + s * 26, 0.3);
-          this.debris.burst(ev.x, ev.z, ev.color, ev.kind === 'boss' ? 26 : Math.round(4 + s * 6), 5 + s * 2, 0.6 + s * 0.4);
+          this.debris.burst(
+            ev.x,
+            ev.z,
+            ev.color,
+            ev.kind === 'boss' ? 26 : Math.round(4 + s * 6),
+            5 + s * 2,
+            0.6 + s * 0.4,
+          );
           this.addTrauma(ev.kind === 'boss' ? 0.9 : 0.1 + s * 0.14);
           if (ev.kind === 'boss') this.shockwave(ev.x, ev.z, ev.color, 16, 0.6);
           break;
@@ -185,11 +212,16 @@ export class Vfx {
           break;
         }
         case 'pickup': {
-          const color = ev.kind === 'credit' ? '#ffc94d'
-            : ev.kind === 'weapon' ? '#7df9ff'
-              : ev.kind === 'xp' ? '#a29bfe'
-                : ev.kind === 'powerup' ? '#ffd166'
-                  : '#6dff8f';
+          const color =
+            ev.kind === 'credit'
+              ? '#ffc94d'
+              : ev.kind === 'weapon'
+                ? '#7df9ff'
+                : ev.kind === 'xp'
+                  ? '#a29bfe'
+                  : ev.kind === 'powerup'
+                    ? '#ffd166'
+                    : '#6dff8f';
           this.particles.burst(ev.x, 0.6, ev.z, 6, color, 4, 0.28, 0.3);
           break;
         }

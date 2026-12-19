@@ -67,10 +67,18 @@ export function computeStats(
     const lvl = levels[u.id] ?? 0;
     if (lvl <= 0) continue;
     switch (u.stat) {
-      case 'hull': maxHull += u.per * lvl; break;
-      case 'speed': speed += u.per * lvl; break;
-      case 'fireRate': fireRateMult += u.per * lvl; break;
-      case 'damage': damageMult += u.per * lvl; break;
+      case 'hull':
+        maxHull += u.per * lvl;
+        break;
+      case 'speed':
+        speed += u.per * lvl;
+        break;
+      case 'fireRate':
+        fireRateMult += u.per * lvl;
+        break;
+      case 'damage':
+        damageMult += u.per * lvl;
+        break;
     }
   }
 
@@ -78,22 +86,38 @@ export function computeStats(
     const lvl = draftLevels[d.id] ?? 0;
     if (lvl <= 0) continue;
     switch (d.stat) {
-      case 'fireRate': fireRateMult += d.per * lvl; break;
-      case 'range': rangeMult += d.per * lvl; break;
-      case 'companions': companions += Math.round(d.per) * lvl; break;
-      case 'hull': maxHull += d.per * lvl; break;
+      case 'fireRate':
+        fireRateMult += d.per * lvl;
+        break;
+      case 'range':
+        rangeMult += d.per * lvl;
+        break;
+      case 'companions':
+        companions += Math.round(d.per) * lvl;
+        break;
+      case 'hull':
+        maxHull += d.per * lvl;
+        break;
       case 'shield':
         shieldMax += d.per * lvl;
         shieldRegen += (d.per2 ?? 0) * lvl;
         break;
-      case 'pierce': vulcanPierce += Math.round(d.per) * lvl; break;
-      case 'magnet': magnet += d.per * lvl; break;
+      case 'pierce':
+        vulcanPierce += Math.round(d.per) * lvl;
+        break;
+      case 'magnet':
+        magnet += d.per * lvl;
+        break;
       case 'poison':
         poisonChance += d.per * lvl;
         poisonDps += (d.per2 ?? 0) * lvl;
         break;
-      case 'explosive': explosive += d.per * lvl; break;
-      case 'freeze': freezeChance += d.per * lvl; break;
+      case 'explosive':
+        explosive += d.per * lvl;
+        break;
+      case 'freeze':
+        freezeChance += d.per * lvl;
+        break;
     }
   }
 

@@ -6,39 +6,53 @@ import { MissionSchema, type Mission } from '../schemas';
  */
 export const MISSIONS: Mission[] = [
   {
-    id: 'cinder_run', name: 'Cinder Run',
-    biome: 'cinder_reach', boss: 'iron_talon',
+    id: 'cinder_run',
+    name: 'Cinder Run',
+    biome: 'cinder_reach',
+    boss: 'iron_talon',
     waves: [
       { at: 2, spawns: [{ enemy: 'wasp', count: 6, formation: 'line' }] },
       { at: 10, spawns: [{ enemy: 'sidewinder', count: 4, formation: 'random' }] },
-      { at: 18, spawns: [
-        { enemy: 'wasp', count: 8, formation: 'vee' },
-        { enemy: 'sidewinder', count: 2, formation: 'random' },
-        { enemy: 'sentry', count: 3, formation: 'random' },
-        { enemy: 'hellstorm', count: 1, formation: 'random' },
-      ] },
-      { at: 28, spawns: [
-        { enemy: 'bulwark', count: 2, formation: 'line' },
-        { enemy: 'warden', count: 1, formation: 'random' },
-        { enemy: 'wasp', count: 5, formation: 'random' },
-        { enemy: 'hornet', count: 2, formation: 'random' },
-      ] },
-      { at: 40, spawns: [
-        { enemy: 'sidewinder', count: 5, formation: 'vee' },
-        { enemy: 'bulwark', count: 1, formation: 'random' },
-        { enemy: 'sentry', count: 3, formation: 'random' },
-        { enemy: 'lancer', count: 1, formation: 'random' },
-      ] },
-      { at: 52, spawns: [
-        { enemy: 'wasp', count: 8, formation: 'random' },
-        { enemy: 'sidewinder', count: 4, formation: 'random' },
-        { enemy: 'bulwark', count: 2, formation: 'random' },
-        { enemy: 'warden', count: 1, formation: 'random' },
-        { enemy: 'sentry', count: 2, formation: 'random' },
-        { enemy: 'hellstorm', count: 2, formation: 'random' },
-        { enemy: 'hornet', count: 1, formation: 'random' },
-        { enemy: 'centipede', count: 1, formation: 'random' },
-      ] },
+      {
+        at: 18,
+        spawns: [
+          { enemy: 'wasp', count: 8, formation: 'vee' },
+          { enemy: 'sidewinder', count: 2, formation: 'random' },
+          { enemy: 'sentry', count: 3, formation: 'random' },
+          { enemy: 'hellstorm', count: 1, formation: 'random' },
+        ],
+      },
+      {
+        at: 28,
+        spawns: [
+          { enemy: 'bulwark', count: 2, formation: 'line' },
+          { enemy: 'warden', count: 1, formation: 'random' },
+          { enemy: 'wasp', count: 5, formation: 'random' },
+          { enemy: 'hornet', count: 2, formation: 'random' },
+        ],
+      },
+      {
+        at: 40,
+        spawns: [
+          { enemy: 'sidewinder', count: 5, formation: 'vee' },
+          { enemy: 'bulwark', count: 1, formation: 'random' },
+          { enemy: 'sentry', count: 3, formation: 'random' },
+          { enemy: 'lancer', count: 1, formation: 'random' },
+        ],
+      },
+      {
+        at: 52,
+        spawns: [
+          { enemy: 'wasp', count: 8, formation: 'random' },
+          { enemy: 'sidewinder', count: 4, formation: 'random' },
+          { enemy: 'bulwark', count: 2, formation: 'random' },
+          { enemy: 'warden', count: 1, formation: 'random' },
+          { enemy: 'sentry', count: 2, formation: 'random' },
+          { enemy: 'hellstorm', count: 2, formation: 'random' },
+          { enemy: 'hornet', count: 1, formation: 'random' },
+          { enemy: 'centipede', count: 1, formation: 'random' },
+        ],
+      },
     ],
   },
 ].map((m) => MissionSchema.parse(m));

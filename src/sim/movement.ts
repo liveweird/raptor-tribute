@@ -11,12 +11,15 @@ import type { World } from './world';
 
 /** The subset of entity state a pattern needs. Enemy + boss both fit. */
 export interface Mover {
-  x: number; z: number;
-  baseX: number; baseZ: number;
+  x: number;
+  z: number;
+  baseX: number;
+  baseZ: number;
   t: number;
   aimAngle: number;
   charging: boolean;
-  cvx: number; cvz: number;
+  cvx: number;
+  cvz: number;
 }
 
 type SplinePattern = Extract<MovePattern, { kind: 'spline' }>;
@@ -51,15 +54,20 @@ function pathData(pattern: SplinePattern): PathData {
 function catmullRom(p0: number, p1: number, p2: number, p3: number, t: number): number {
   const t2 = t * t;
   const t3 = t2 * t;
-  return 0.5 * (
-    2 * p1 +
-    (-p0 + p2) * t +
-    (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 +
-    (-p0 + 3 * p1 - 3 * p2 + p3) * t3
+  return (
+    0.5 *
+    (2 * p1 +
+      (-p0 + p2) * t +
+      (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 +
+      (-p0 + 3 * p1 - 3 * p2 + p3) * t3)
   );
 }
 
-export interface SplineSample { x: number; z: number; angle: number }
+export interface SplineSample {
+  x: number;
+  z: number;
+  angle: number;
+}
 
 /** Sample a spline pattern at `dist` units along the path (local offsets). */
 export function sampleSpline(pattern: SplinePattern, dist: number, out: SplineSample): void {
@@ -209,8 +217,8 @@ export function movePatterned(
       mover.x = mover.baseX + pattern.ampX * Math.sin(pattern.freq * mover.t);
       mover.z = mover.baseZ + pattern.ampZ * Math.sin(2 * pattern.freq * mover.t);
       const dx = pattern.ampX * pattern.freq * Math.cos(pattern.freq * mover.t);
-      const dz = speed * 0.75
-        + pattern.ampZ * 2 * pattern.freq * Math.cos(2 * pattern.freq * mover.t);
+      const dz =
+        speed * 0.75 + pattern.ampZ * 2 * pattern.freq * Math.cos(2 * pattern.freq * mover.t);
       mover.aimAngle = Math.atan2(dz, dx);
       break;
     }

@@ -1,19 +1,46 @@
 import { describe, expect, it } from 'vitest';
 import { content } from '../src/content/registry';
 import { hurtPlayer, damageSegment } from '../src/sim/combat';
-import { currentMission, directorUpdate, spawnBoss, spawnEnemy, startMission } from '../src/sim/director';
+import {
+  currentMission,
+  directorUpdate,
+  spawnBoss,
+  spawnEnemy,
+  startMission,
+} from '../src/sim/director';
 import { applyDraft, grantXp, rollDraftOptions, xpNeeded } from '../src/sim/drafts';
 import { STEP, stepSim } from '../src/sim/sim';
 import { spawnVolley } from '../src/sim/weapons';
 import {
-  addPlayer, createWorld, equipBonusWeapon, refreshPlayerStats,
-  ALT_COOLDOWN, ALT_DURATION, ALT_FIRE_RATE,
-  COMPANION_RATE, HP_BAR_DURATION, MAX_ENEMIES, MAX_PROPS,
-  ROCK_DAMAGE, SHIELD_PICKUP, SHIELD_REGEN_DELAY, XP_PICKUP,
-  type InputState, type PickupEntity, type World,
+  addPlayer,
+  createWorld,
+  equipBonusWeapon,
+  refreshPlayerStats,
+  ALT_COOLDOWN,
+  ALT_DURATION,
+  ALT_FIRE_RATE,
+  COMPANION_RATE,
+  HP_BAR_DURATION,
+  MAX_ENEMIES,
+  MAX_PROPS,
+  ROCK_DAMAGE,
+  SHIELD_PICKUP,
+  SHIELD_REGEN_DELAY,
+  XP_PICKUP,
+  type InputState,
+  type PickupEntity,
+  type World,
 } from '../src/sim/world';
 
-const NO_INPUT: InputState = { up: false, down: false, left: false, right: false, fire: false, alt: false, power: false };
+const NO_INPUT: InputState = {
+  up: false,
+  down: false,
+  left: false,
+  right: false,
+  fire: false,
+  alt: false,
+  power: false,
+};
 const FIRING: InputState = { ...NO_INPUT, fire: true, right: true };
 
 function tick(world: World, seconds: number, inputs: Record<string, InputState> = {}): void {
@@ -32,15 +59,30 @@ const hasEvent = (world: World, t: string) => world.events.some((e) => e.t === t
 
 /** A stationary player bullet parked at (x, z). */
 function bulletAt(
-  world: World, x: number, z: number, damage: number,
+  world: World,
+  x: number,
+  z: number,
+  damage: number,
   opts: { weaponId?: string; life?: number; hp?: number } = {},
 ): void {
   world.bullets.push({
-    x, z, vx: 0, vz: 0,
-    damage, radius: 0.2, life: opts.life ?? 1,
-    owner: 'player', weaponId: opts.weaponId ?? 'vulcan', pierceLeft: 0,
-    hp: opts.hp ?? 1, interceptCd: 0, homing: 0,
-    hit: [], color: '#ffffff', size: 0.1, dead: false,
+    x,
+    z,
+    vx: 0,
+    vz: 0,
+    damage,
+    radius: 0.2,
+    life: opts.life ?? 1,
+    owner: 'player',
+    weaponId: opts.weaponId ?? 'vulcan',
+    pierceLeft: 0,
+    hp: opts.hp ?? 1,
+    interceptCd: 0,
+    homing: 0,
+    hit: [],
+    color: '#ffffff',
+    size: 0.1,
+    dead: false,
   });
 }
 
@@ -53,14 +95,24 @@ function disarm(world: World): void {
 
 /** A pickup parked at (x, z) — magnetism grabs it on the next tick. */
 function pickupAt(
-  world: World, kind: PickupEntity['kind'], x: number, z: number,
+  world: World,
+  kind: PickupEntity['kind'],
+  x: number,
+  z: number,
   opts: { powerUpId?: string; weaponId?: string } = {},
 ): void {
   world.pickups.push({
-    id: world.nextId++, kind, x, z,
-    vx: 0, vz: 0, value: 0,
-    powerUpId: opts.powerUpId, weaponId: opts.weaponId,
-    t: 0, dead: false,
+    id: world.nextId++,
+    kind,
+    x,
+    z,
+    vx: 0,
+    vz: 0,
+    value: 0,
+    powerUpId: opts.powerUpId,
+    weaponId: opts.weaponId,
+    t: 0,
+    dead: false,
   });
 }
 
@@ -111,10 +163,23 @@ describe('simulation smoke', () => {
     const boss = world.boss!;
     // Land a killing bullet on the boss through the real collision path.
     world.bullets.push({
-      x: boss.x, z: boss.z, vx: 0, vz: 0,
-      damage: 1e9, radius: 0.2, life: 1,
-      owner: 'player', weaponId: 'vulcan', pierceLeft: 0, hp: 1, interceptCd: 0, homing: 0,
-      hit: [], color: '#ffffff', size: 0.1, dead: false,
+      x: boss.x,
+      z: boss.z,
+      vx: 0,
+      vz: 0,
+      damage: 1e9,
+      radius: 0.2,
+      life: 1,
+      owner: 'player',
+      weaponId: 'vulcan',
+      pierceLeft: 0,
+      hp: 1,
+      interceptCd: 0,
+      homing: 0,
+      hit: [],
+      color: '#ffffff',
+      size: 0.1,
+      dead: false,
     });
     tick(world, STEP);
     expect(world.over).toBe('mission_complete');
@@ -327,10 +392,23 @@ describe('power-ups', () => {
     spawnEnemy(world, def, -4, -6, 1);
     spawnEnemy(world, def, 4, -6, 1);
     world.eBullets.push({
-      x: p.x, z: p.z - 3, vx: 0, vz: 6,
-      damage: 10, radius: 0.2, life: 5,
-      owner: 'enemy', weaponId: 'pulse', pierceLeft: 0, hp: 1, interceptCd: 0, homing: 0,
-      hit: [], color: '#ff6b6b', size: 0.16, dead: false,
+      x: p.x,
+      z: p.z - 3,
+      vx: 0,
+      vz: 6,
+      damage: 10,
+      radius: 0.2,
+      life: 5,
+      owner: 'enemy',
+      weaponId: 'pulse',
+      pierceLeft: 0,
+      hp: 1,
+      interceptCd: 0,
+      homing: 0,
+      hit: [],
+      color: '#ff6b6b',
+      size: 0.16,
+      dead: false,
     });
     tick(world, STEP, { p1: { ...NO_INPUT, power: true } });
     expect(p.powerups.bomb).toBe(0); // one-time use
@@ -418,7 +496,13 @@ describe('power-ups', () => {
     spawnEnemy(world, def, p.x + 2, p.z - 4, 1);
     // …and a stinger missile loses its seeker.
     const missile = content.weapons.get('stinger')!;
-    spawnVolley(world, { x: p.x + 3, z: p.z - 5, angle: Math.PI / 2, weapon: missile, owner: 'enemy' });
+    spawnVolley(world, {
+      x: p.x + 3,
+      z: p.z - 5,
+      angle: Math.PI / 2,
+      weapon: missile,
+      owner: 'enemy',
+    });
     tick(world, 1.5);
     // The stinger flew straight past: with the seat cloaked it never
     // regained a seeker (a locked missile would curve toward the ship).
@@ -483,8 +567,12 @@ describe('rogue-lite drafts', () => {
     disarm(world);
     const vulcan = content.weapons.get('vulcan')!;
     spawnVolley(world, {
-      x: 0, z: 0, angle: -Math.PI / 2, weapon: vulcan,
-      owner: 'player', rangeMult: 1.3,
+      x: 0,
+      z: 0,
+      angle: -Math.PI / 2,
+      weapon: vulcan,
+      owner: 'player',
+      rangeMult: 1.3,
     });
     expect(world.bullets[0].life).toBeCloseTo(vulcan.life * 1.3);
   });
@@ -559,10 +647,23 @@ describe('vulcan specializations', () => {
     const first = spawnEnemy(world, def, -0.5, -6, 1);
     const second = spawnEnemy(world, def, 0.5, -6, 1);
     world.bullets.push({
-      x: 0, z: -4, vx: 0, vz: -36,
-      damage: 6, radius: 0.14, life: 1,
-      owner: 'player', weaponId: 'vulcan', pierceLeft: 0, hp: 1, interceptCd: 0, homing: 0,
-      hit: [], color: '#7df9ff', size: 0.14, dead: false,
+      x: 0,
+      z: -4,
+      vx: 0,
+      vz: -36,
+      damage: 6,
+      radius: 0.14,
+      life: 1,
+      owner: 'player',
+      weaponId: 'vulcan',
+      pierceLeft: 0,
+      hp: 1,
+      interceptCd: 0,
+      homing: 0,
+      hit: [],
+      color: '#7df9ff',
+      size: 0.14,
+      dead: false,
     });
     tick(world, 0.5);
     expect(first.hp).toBeLessThan(first.maxHp);
@@ -580,10 +681,23 @@ describe('vulcan specializations', () => {
     const first = spawnEnemy(world, def, -0.5, -6, 1);
     const second = spawnEnemy(world, def, 0.5, -6, 1);
     world.bullets.push({
-      x: 0, z: -4, vx: 0, vz: -36,
-      damage: 6, radius: 0.14, life: 1,
-      owner: 'player', weaponId: 'vulcan', pierceLeft: p.stats.vulcanPierce, hp: 0, interceptCd: 0, homing: 0,
-      hit: [], color: '#7df9ff', size: 0.14, dead: false,
+      x: 0,
+      z: -4,
+      vx: 0,
+      vz: -36,
+      damage: 6,
+      radius: 0.14,
+      life: 1,
+      owner: 'player',
+      weaponId: 'vulcan',
+      pierceLeft: p.stats.vulcanPierce,
+      hp: 0,
+      interceptCd: 0,
+      homing: 0,
+      hit: [],
+      color: '#7df9ff',
+      size: 0.14,
+      dead: false,
     });
     tick(world, 0.5);
     expect(first.hp).toBeLessThan(first.maxHp);
@@ -646,8 +760,16 @@ describe('weapon unlocks and drops', () => {
     p.weapons = ['vulcan']; // disarm stripped the guns; keep the default
     const drop = (weaponId: string): void => {
       world.pickups.push({
-        id: world.nextId++, kind: 'weapon', x: p.x, z: p.z - 1,
-        vx: 0, vz: 0, value: 0, weaponId, t: 0, dead: false,
+        id: world.nextId++,
+        kind: 'weapon',
+        x: p.x,
+        z: p.z - 1,
+        vx: 0,
+        vz: 0,
+        value: 0,
+        weaponId,
+        t: 0,
+        dead: false,
       });
     };
     drop('scatter');
@@ -670,20 +792,39 @@ describe('weapon unlocks and drops', () => {
       bulletAt(world, e.x, e.z, 50);
       tick(world, STEP);
     }
-    expect(world.pickups.some((pk) => pk.kind === 'weapon' && pk.weaponId === 'scatter')).toBe(true);
+    expect(world.pickups.some((pk) => pk.kind === 'weapon' && pk.weaponId === 'scatter')).toBe(
+      true,
+    );
   });
 });
 
 describe('projectile interception', () => {
   /** Parked bullet literals: interception is about hp rules, not ballistics. */
   const shot = (
-    owner: 'player' | 'enemy', weaponId: string, hp: number,
-    x: number, z: number, extra: Partial<World['bullets'][number]> = {},
+    owner: 'player' | 'enemy',
+    weaponId: string,
+    hp: number,
+    x: number,
+    z: number,
+    extra: Partial<World['bullets'][number]> = {},
   ): World['bullets'][number] => ({
-    x, z, vx: 0, vz: 0,
-    damage: 6, radius: 0.16, life: 2,
-    owner, weaponId, pierceLeft: 0, hp, interceptCd: 0, homing: 0,
-    hit: [], color: '#ffffff', size: 0.16, dead: false,
+    x,
+    z,
+    vx: 0,
+    vz: 0,
+    damage: 6,
+    radius: 0.16,
+    life: 2,
+    owner,
+    weaponId,
+    pierceLeft: 0,
+    hp,
+    interceptCd: 0,
+    homing: 0,
+    hit: [],
+    color: '#ffffff',
+    size: 0.16,
+    dead: false,
     ...extra,
   });
 
@@ -729,7 +870,7 @@ describe('projectile interception', () => {
 });
 
 describe('cryo freeze', () => {
-  it('freezes a target\'s movement for a beat, then it moves again', () => {
+  it("freezes a target's movement for a beat, then it moves again", () => {
     const world = freshWorld();
     disarm(world);
     const p = world.players[0];
@@ -945,8 +1086,15 @@ describe('rock collisions', () => {
     p.invuln = 0; // spawn protection would mask the collision
     const rock = content.props.get('rock')!;
     world.props.push({
-      id: world.nextId++, def: rock, x: p.x, z: p.z,
-      hp: rock.hull, maxHp: rock.hull, flash: 0, hpBar: 0, dead: false,
+      id: world.nextId++,
+      def: rock,
+      x: p.x,
+      z: p.z,
+      hp: rock.hull,
+      maxHp: rock.hull,
+      flash: 0,
+      hpBar: 0,
+      dead: false,
     });
     const hull = p.hull;
     tick(world, STEP);
@@ -962,8 +1110,15 @@ describe('rock collisions', () => {
     p.invuln = 0;
     const crate = content.props.get('crate')!;
     world.props.push({
-      id: world.nextId++, def: crate, x: p.x, z: p.z,
-      hp: crate.hull, maxHp: crate.hull, flash: 0, hpBar: 0, dead: false,
+      id: world.nextId++,
+      def: crate,
+      x: p.x,
+      z: p.z,
+      hp: crate.hull,
+      maxHp: crate.hull,
+      flash: 0,
+      hpBar: 0,
+      dead: false,
     });
     const hull = p.hull;
     tick(world, STEP);
@@ -979,8 +1134,15 @@ describe('rock collisions', () => {
       p.invuln = 0;
       const rock = content.props.get('rock')!;
       world.props.push({
-        id: world.nextId++, def: rock, x: p.x, z: p.z,
-        hp: rock.hull, maxHp: rock.hull, flash: 0, hpBar: 0, dead: false,
+        id: world.nextId++,
+        def: rock,
+        x: p.x,
+        z: p.z,
+        hp: rock.hull,
+        maxHp: rock.hull,
+        flash: 0,
+        hpBar: 0,
+        dead: false,
       });
       const hull = p.hull;
       tick(world, STEP);

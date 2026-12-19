@@ -6,7 +6,8 @@ import { BiomeSchema, type Biome } from '../schemas';
  */
 export const BIOMES: Biome[] = [
   {
-    id: 'cinder_reach', name: 'Cinder Reach',
+    id: 'cinder_reach',
+    name: 'Cinder Reach',
     palette: {
       ground: '#241f26',
       fog: '#16101c',

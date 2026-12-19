@@ -33,29 +33,42 @@ const PORT = Number(process.env.SMOKE_PORT ?? 8899);
 const CDP_PORT = Number(process.env.SMOKE_CDP_PORT ?? 9222);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const fail = (code, msg) => { console.error(`SMOKE FAIL (${code}): ${msg}`); process.exit(code); };
+const fail = (code, msg) => {
+  console.error(`SMOKE FAIL (${code}): ${msg}`);
+  process.exit(code);
+};
 
 // ---------------------------------------------------------------- build
 
 if (!process.env.SMOKE_NO_BUILD) {
   console.log('building production bundle (docker)...');
-  const r = spawnSync('docker', ['compose', 'run', '--rm', 'dev', 'npm', 'run', 'build'],
-    { cwd: REPO, stdio: 'inherit' });
+  const r = spawnSync('docker', ['compose', 'run', '--rm', 'dev', 'npm', 'run', 'build'], {
+    cwd: REPO,
+    stdio: 'inherit',
+  });
   if (r.status !== 0) fail(2, 'production build failed');
 }
 
 // -------------------------------------------------------- static server
 
 const MIME = {
-  '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css',
-  '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon',
-  '.json': 'application/json', '.map': 'application/json',
+  '.html': 'text/html',
+  '.js': 'text/javascript',
+  '.css': 'text/css',
+  '.png': 'image/png',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+  '.json': 'application/json',
+  '.map': 'application/json',
 };
 
 const server = createServer(async (req, res) => {
   const url = new URL(req.url ?? '/', 'http://localhost');
   let file = normalize(join(DIST, url.pathname));
-  if (!file.startsWith(DIST)) { res.writeHead(403).end(); return; }
+  if (!file.startsWith(DIST)) {
+    res.writeHead(403).end();
+    return;
+  }
   try {
     const st = statSync(file);
     if (st.isDirectory()) file = join(DIST, 'index.html');
@@ -75,7 +88,9 @@ for (let i = 0; i < 20; i++) {
   try {
     const res = await fetch(`http://127.0.0.1:${PORT}/`);
     if (res.ok) break;
-  } catch { /* not up yet */ }
+  } catch {
+    /* not up yet */
+  }
   await sleep(200);
 }
 
@@ -88,25 +103,42 @@ const CHROME_CANDIDATES = [
   '/usr/bin/chromium',
 ].filter(Boolean);
 const chromeBin = CHROME_CANDIDATES.find((c) => {
-  try { return statSync(c).isFile(); } catch { return false; }
+  try {
+    return statSync(c).isFile();
+  } catch {
+    return false;
+  }
 });
 
-if (!chromeBin) fail(2, `no Chrome binary found (tried: ${CHROME_CANDIDATES.join(', ')}); set CHROME_PATH`);
+if (!chromeBin)
+  fail(2, `no Chrome binary found (tried: ${CHROME_CANDIDATES.join(', ')}); set CHROME_PATH`);
 
 const profile = join(tmpdir(), `raptor-smoke-profile-${process.pid}`);
-const chrome = spawn(chromeBin, [
-  '--headless=new', '--no-sandbox', '--disable-gpu',
-  '--enable-unsafe-swiftshader', '--use-angle=swiftshader',
-  `--remote-debugging-port=${CDP_PORT}`,
-  `--user-data-dir=${profile}`,
-  '--window-size=1280,800', '--hide-scrollbars',
-  '--autoplay-policy=no-user-gesture-required',
-  `http://127.0.0.1:${PORT}/`,
-], { stdio: 'ignore' });
+const chrome = spawn(
+  chromeBin,
+  [
+    '--headless=new',
+    '--no-sandbox',
+    '--disable-gpu',
+    '--enable-unsafe-swiftshader',
+    '--use-angle=swiftshader',
+    `--remote-debugging-port=${CDP_PORT}`,
+    `--user-data-dir=${profile}`,
+    '--window-size=1280,800',
+    '--hide-scrollbars',
+    '--autoplay-policy=no-user-gesture-required',
+    `http://127.0.0.1:${PORT}/`,
+  ],
+  { stdio: 'ignore' },
+);
 
 let ws = null;
 const cleanup = () => {
-  try { ws?.close(); } catch { /* already gone */ }
+  try {
+    ws?.close();
+  } catch {
+    /* already gone */
+  }
   chrome.kill('SIGKILL');
   server.close();
 };
@@ -118,10 +150,13 @@ let page = null;
 for (let i = 0; i < 40 && !page; i++) {
   try {
     const res = await fetch(`http://127.0.0.1:${CDP_PORT}/json/list`);
-    page = (await res.json()).find(
-      (t) => t.type === 'page' && t.url.startsWith(`http://127.0.0.1:${PORT}`),
-    ) ?? null;
-  } catch { /* chrome not up yet */ }
+    page =
+      (await res.json()).find(
+        (t) => t.type === 'page' && t.url.startsWith(`http://127.0.0.1:${PORT}`),
+      ) ?? null;
+  } catch {
+    /* chrome not up yet */
+  }
   if (!page) await sleep(250);
 }
 if (!page) fail(2, 'chrome never exposed a page target');
@@ -130,17 +165,19 @@ ws = new WebSocket(page.webSocketDebuggerUrl);
 let msgId = 0;
 const pending = new Map();
 const errors = [];
-const send = (method, params = {}) => new Promise((res, rej) => {
-  const id = ++msgId;
-  pending.set(id, { res, rej });
-  ws.send(JSON.stringify({ id, method, params }));
-});
+const send = (method, params = {}) =>
+  new Promise((res, rej) => {
+    const id = ++msgId;
+    pending.set(id, { res, rej });
+    ws.send(JSON.stringify({ id, method, params }));
+  });
 ws.onmessage = (ev) => {
   const msg = JSON.parse(ev.data);
   if (msg.id && pending.has(msg.id)) {
     const { res, rej } = pending.get(msg.id);
     pending.delete(msg.id);
-    if (msg.error) rej(new Error(msg.error.message)); else res(msg.result);
+    if (msg.error) rej(new Error(msg.error.message));
+    else res(msg.result);
     return;
   }
   if (msg.method === 'Runtime.exceptionThrown') {
@@ -155,7 +192,9 @@ ws.onmessage = (ev) => {
     errors.push(`CONSOLE: ${msg.params.args.map((a) => a.value ?? a.description).join(' ')}`);
   }
 };
-await new Promise((r) => { ws.onopen = r; });
+await new Promise((r) => {
+  ws.onopen = r;
+});
 await send('Runtime.enable');
 await send('Log.enable');
 await send('Page.enable');
@@ -169,9 +208,14 @@ await send('Page.addScriptToEvaluateOnNewDocument', {
 });
 await send('Page.reload', { ignoreCache: true });
 
-const key = (type, code, keyName, vk) => send('Input.dispatchKeyEvent', {
-  type, code, key: keyName, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk,
-});
+const key = (type, code, keyName, vk) =>
+  send('Input.dispatchKeyEvent', {
+    type,
+    code,
+    key: keyName,
+    windowsVirtualKeyCode: vk,
+    nativeVirtualKeyCode: vk,
+  });
 const press = async (code, keyName, vk) => {
   await key('keyDown', code, keyName, vk);
   await key('keyUp', code, keyName, vk);
@@ -187,9 +231,12 @@ const evaluate = async (expression) => {
 // --------------------------------------------------------------- assertions
 
 const problems = [];
-const check = (ok, what) => { if (!ok) problems.push(what); };
+const check = (ok, what) => {
+  if (!ok) problems.push(what);
+};
 
-const probe = () => evaluate(`(() => {
+const probe = () =>
+  evaluate(`(() => {
   const q = (s) => document.querySelector(s);
   const title = q(".screen.title"), hud = q(".hud"), draft = q(".screen.draft");
   const over = q(".screen.over"), pause = q(".screen.pause");
@@ -205,7 +252,11 @@ const probe = () => evaluate(`(() => {
   });
 })()`);
 const tryProbe = async () => {
-  try { return await probe(); } catch { return null; } // navigation in flight
+  try {
+    return await probe();
+  } catch {
+    return null;
+  } // navigation in flight
 };
 
 // Boot: the canvas mounts when the Game constructs. Headless boot can be
@@ -226,7 +277,10 @@ for (let attempt = 0; attempt < 5 && !launched; attempt++) {
   for (let i = 0; i < 10; i++) {
     await sleep(400);
     const st = await tryProbe();
-    if (st && !st.titleUp) { launched = true; break; }
+    if (st && !st.titleUp) {
+      launched = true;
+      break;
+    }
   }
 }
 check(launched, 'title screen never dismissed after Enter');
@@ -274,7 +328,9 @@ if (shot) {
 
 if (errors.length) problems.push(...errors);
 
-console.log(`boot=${boot.ready && boot.canvas} launched=${launched} hud=${stPlay.hudUp} draftSeen=${draftSeen} draftPicked=${draftPicked} errors=${errors.length}`);
+console.log(
+  `boot=${boot.ready && boot.canvas} launched=${launched} hud=${stPlay.hudUp} draftSeen=${draftSeen} draftPicked=${draftPicked} errors=${errors.length}`,
+);
 console.log(`screenshot: ${shot ? shotPath : 'unavailable'}`);
 if (problems.length) {
   console.error('SMOKE FAIL:\n' + problems.join('\n'));

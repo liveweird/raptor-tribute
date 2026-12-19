@@ -56,11 +56,13 @@ export class Screens {
 
   /** Highlight the chosen difficulty on the title selector row. */
   setDifficulty(id: string): void {
-    const chips = content.allDifficulties.map((d, i) => {
-      const sel = d.id === id ? ' selected' : '';
-      return `<span class="diff-chip${sel}" title="${d.name}">
+    const chips = content.allDifficulties
+      .map((d, i) => {
+        const sel = d.id === id ? ' selected' : '';
+        return `<span class="diff-chip${sel}" title="${d.name}">
         <b>${i + 1}</b> ${d.name.toUpperCase()}</span>`;
-    }).join('');
+      })
+      .join('');
     this.diffRow.innerHTML = chips;
   }
 
@@ -86,11 +88,7 @@ export class Screens {
   }
 
   /** Pick-1-of-3 rogue-lite draft offer. */
-  showDraft(
-    options: readonly string[],
-    levels: Record<string, number>,
-    level: number,
-  ): void {
+  showDraft(options: readonly string[], levels: Record<string, number>, level: number): void {
     const cards = options
       .map((id, i) => {
         const d = content.drafts.get(id);

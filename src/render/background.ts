@@ -68,10 +68,14 @@ function groundTexture(biome: Biome): THREE.CanvasTexture {
 
 function decorGeometry(kind: Biome['decorKind']): THREE.BufferGeometry {
   switch (kind) {
-    case 'dune': return new THREE.SphereGeometry(1, 7, 5);
-    case 'crystal': return new THREE.OctahedronGeometry(1, 0);
-    case 'wreck': return new THREE.BoxGeometry(1.6, 0.7, 1);
-    default: return new THREE.DodecahedronGeometry(1, 0);
+    case 'dune':
+      return new THREE.SphereGeometry(1, 7, 5);
+    case 'crystal':
+      return new THREE.OctahedronGeometry(1, 0);
+    case 'wreck':
+      return new THREE.BoxGeometry(1.6, 0.7, 1);
+    default:
+      return new THREE.DodecahedronGeometry(1, 0);
   }
 }
 
@@ -108,7 +112,10 @@ export class Background {
     this.decor = new THREE.InstancedMesh(
       decorGeometry(biome.decorKind),
       new THREE.MeshStandardMaterial({
-        color: biome.palette.prop, flatShading: true, roughness: 0.95, metalness: 0.05,
+        color: biome.palette.prop,
+        flatShading: true,
+        roughness: 0.95,
+        metalness: 0.05,
       }),
       biome.decorCount,
     );
@@ -133,15 +140,18 @@ export class Background {
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(this.emberPos, 3));
-    this.embers = new THREE.Points(geo, new THREE.PointsMaterial({
-      color: biome.palette.accent,
-      size: 0.16,
-      transparent: true,
-      opacity: 0.8,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      toneMapped: false,
-    }));
+    this.embers = new THREE.Points(
+      geo,
+      new THREE.PointsMaterial({
+        color: biome.palette.accent,
+        size: 0.16,
+        transparent: true,
+        opacity: 0.8,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        toneMapped: false,
+      }),
+    );
     this.embers.frustumCulled = false;
     scene.add(this.embers);
 

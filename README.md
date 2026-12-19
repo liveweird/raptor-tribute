@@ -1,7 +1,7 @@
 # Raptor Tribute
 
-A 3D top-down vertical shoot-'em-up in the spirit of *Raptor: Call of the
-Shadows* and *Tyrian*, running directly in the browser. Personal indie
+A 3D top-down vertical shoot-'em-up in the spirit of _Raptor: Call of the
+Shadows_ and _Tyrian_, running directly in the browser. Personal indie
 project: snappy game feel, modern lighting/VFX, clean hackable code.
 
 **Stack:** TypeScript (strict) · Vite · Three.js · Web Audio API · Vitest · Zod
@@ -43,13 +43,13 @@ picks up the same Dockerfile.
 
 ## Controls (player 1)
 
-| Action | Keys |
-| --- | --- |
-| Move | `WASD` / arrow keys |
-| Fire (hold) | `Space` / `J` |
-| Confirm | `Enter` |
-| Pause | `P` / `Esc` |
-| Mute | `M` |
+| Action      | Keys                |
+| ----------- | ------------------- |
+| Move        | `WASD` / arrow keys |
+| Fire (hold) | `Space` / `J`       |
+| Confirm     | `Enter`             |
+| Pause       | `P` / `Esc`         |
+| Mute        | `M`                 |
 
 ## Project layout
 

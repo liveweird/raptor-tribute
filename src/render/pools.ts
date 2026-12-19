@@ -40,7 +40,7 @@ export class BulletPool {
   sync(player: readonly Bullet[], enemy: readonly Bullet[], t = 0): void {
     let i = 0;
     const behavior = (b: Bullet): string =>
-      b.owner === 'player' ? content.weapons.get(b.weaponId)?.behavior ?? 'standard' : 'standard';
+      b.owner === 'player' ? (content.weapons.get(b.weaponId)?.behavior ?? 'standard') : 'standard';
 
     const putWave = (b: Bullet): void => {
       for (let k = 0; k < WAVE_SEGMENTS; k++) {
@@ -57,7 +57,10 @@ export class BulletPool {
 
     const put = (b: Bullet): void => {
       const beh = behavior(b);
-      if (beh === 'wave') { putWave(b); return; }
+      if (beh === 'wave') {
+        putWave(b);
+        return;
+      }
       if (i >= BULLET_CAP) return;
       let scale = b.size * 1.6;
       if (beh === 'mine') {
@@ -123,9 +126,13 @@ export class ParticleSystem {
   }
 
   burst(
-    x: number, y: number, z: number,
-    count: number, color: string,
-    speed: number, life: number,
+    x: number,
+    y: number,
+    z: number,
+    count: number,
+    color: string,
+    speed: number,
+    life: number,
     upBias = 0.35,
   ): void {
     _c.set(color);
@@ -199,7 +206,10 @@ export class DebrisPool {
   constructor(scene: THREE.Scene) {
     const geo = new THREE.TetrahedronGeometry(0.24, 0);
     const mat = new THREE.MeshStandardMaterial({
-      color: 0xffffff, flatShading: true, roughness: 0.9, metalness: 0.1,
+      color: 0xffffff,
+      flatShading: true,
+      roughness: 0.9,
+      metalness: 0.1,
     });
     this.mesh = new THREE.InstancedMesh(geo, mat, DEBRIS_CAP);
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -216,11 +226,15 @@ export class DebrisPool {
       this.cursor = (this.cursor + 1) % DEBRIS_CAP;
       const a = Math.random() * Math.PI * 2;
       const v = power * (0.5 + Math.random());
-      this.px[i] = x; this.py[i] = 0.5; this.pz[i] = z;
+      this.px[i] = x;
+      this.py[i] = 0.5;
+      this.pz[i] = z;
       this.vx[i] = Math.cos(a) * v;
       this.vy[i] = 3 + Math.random() * 5;
       this.vz[i] = Math.sin(a) * v;
-      this.rx[i] = Math.random() * 6; this.ry[i] = Math.random() * 6; this.rz[i] = Math.random() * 6;
+      this.rx[i] = Math.random() * 6;
+      this.ry[i] = Math.random() * 6;
+      this.rz[i] = Math.random() * 6;
       this.ax[i] = (Math.random() - 0.5) * 12;
       this.ay[i] = (Math.random() - 0.5) * 12;
       this.az[i] = (Math.random() - 0.5) * 12;

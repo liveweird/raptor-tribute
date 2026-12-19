@@ -84,9 +84,15 @@ export class InputManager {
   }
 
   /** Edge-triggered global actions (consume-once per frame). */
-  confirm(): boolean { return this.consume(GLOBAL.confirm); }
-  pause(): boolean { return this.consume(GLOBAL.pause); }
-  mute(): boolean { return this.consume(GLOBAL.mute); }
+  confirm(): boolean {
+    return this.consume(GLOBAL.confirm);
+  }
+  pause(): boolean {
+    return this.consume(GLOBAL.pause);
+  }
+  mute(): boolean {
+    return this.consume(GLOBAL.mute);
+  }
 
   /** Digit keys 1..9 pressed this frame (shop hotkeys), or null. */
   digit(): number | null {

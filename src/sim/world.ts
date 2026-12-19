@@ -8,9 +8,7 @@
 import type { RNG } from '../core/rng';
 import { makeRng } from '../core/rng';
 import { content } from '../content/registry';
-import type {
-  Boss, Difficulty, Enemy, MovePattern, Prop, Segment, Ship,
-} from '../content/schemas';
+import type { Boss, Difficulty, Enemy, MovePattern, Prop, Segment, Ship } from '../content/schemas';
 import type { DirectorState } from './director';
 import { computeStats, type PlayerStats } from './economy';
 
@@ -26,7 +24,12 @@ export interface InputState {
   power: boolean;
 }
 
-export interface Bounds { minX: number; maxX: number; minZ: number; maxZ: number }
+export interface Bounds {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
 
 /** The play field. Enemies enter from minZ (top of screen). */
 export const PLAY_BOUNDS: Bounds = { minX: -13, maxX: 13, minZ: -24, maxZ: 11 };
@@ -85,8 +88,10 @@ export const MAX_ENEMIES = 32;
 export const MAX_PROPS = 16;
 
 export interface Bullet {
-  x: number; z: number;
-  vx: number; vz: number;
+  x: number;
+  z: number;
+  vx: number;
+  vz: number;
   damage: number;
   radius: number;
   life: number;
@@ -124,10 +129,12 @@ export interface SegmentState {
   def: Segment;
   /** Copy of the parent's registry colour, for the renderer. */
   color: string;
-  hp: number; maxHp: number;
+  hp: number;
+  maxHp: number;
   /** Trail distance behind the head, units. */
   dist: number;
-  x: number; z: number;
+  x: number;
+  z: number;
   flash: number;
   /** Seconds until the segment's overhead bar fades; refreshed on hit. */
   hpBar: number;
@@ -139,11 +146,14 @@ export interface SegmentState {
 export interface EnemyEntity {
   id: number;
   def: Enemy;
-  x: number; z: number;
+  x: number;
+  z: number;
   /** Pattern anchor (spawn point). */
-  baseX: number; baseZ: number;
+  baseX: number;
+  baseZ: number;
   t: number;
-  hp: number; maxHp: number;
+  hp: number;
+  maxHp: number;
   fireTimer: number;
   /** Pending burst shots + inter-shot timer (bursty guns). */
   burstQueue: number;
@@ -154,7 +164,8 @@ export interface EnemyEntity {
   spline: SplineState | null;
   /** 'charge' pattern state. */
   charging: boolean;
-  cvx: number; cvz: number;
+  cvx: number;
+  cvz: number;
   /** Seconds of remaining spawn armor: >0 ⇒ hits ricochet, deal no damage. */
   armor: number;
   /** Seconds until the overhead health bar fades; refreshed on every hit. */
@@ -174,10 +185,13 @@ export interface EnemyEntity {
 export interface BossEntity {
   id: number;
   def: Boss;
-  x: number; z: number;
-  baseX: number; baseZ: number;
+  x: number;
+  z: number;
+  baseX: number;
+  baseZ: number;
   t: number;
-  hp: number; maxHp: number;
+  hp: number;
+  maxHp: number;
   phaseIndex: number;
   fireTimer: number;
   burstQueue: number;
@@ -195,8 +209,10 @@ export interface BossEntity {
 export interface PropEntity {
   id: number;
   def: Prop;
-  x: number; z: number;
-  hp: number; maxHp: number;
+  x: number;
+  z: number;
+  hp: number;
+  maxHp: number;
   flash: number;
   /** Seconds until the overhead health bar fades; refreshed on every hit. */
   hpBar: number;
@@ -206,8 +222,10 @@ export interface PropEntity {
 export interface PickupEntity {
   id: number;
   kind: 'credit' | 'repair' | 'shield' | 'xp' | 'speed' | 'powerup' | 'weapon';
-  x: number; z: number;
-  vx: number; vz: number;
+  x: number;
+  z: number;
+  vx: number;
+  vz: number;
   value: number;
   /** For 'weapon' pickups: the gun id this drop equips. */
   weaponId?: string;
@@ -221,9 +239,12 @@ export interface PlayerEntity {
   /** Structured by player_id so local co-op can add seats later. */
   id: string;
   ship: Ship;
-  x: number; z: number;
-  vx: number; vz: number;
-  hull: number; maxHull: number;
+  x: number;
+  z: number;
+  vx: number;
+  vz: number;
+  hull: number;
+  maxHull: number;
   stats: PlayerStats;
   /** Equipped weapon ids; all fire simultaneously (Raptor-style). */
   weapons: string[];
@@ -269,16 +290,30 @@ export type GameEvent =
   | { t: 'shot'; x: number; z: number; weaponId: string; owner: 'player' | 'enemy' }
   | {
       t: 'hit';
-      x: number; z: number;
+      x: number;
+      z: number;
       color: string;
       /** What was hit — picks the impact VFX language. */
       target: 'enemy' | 'boss' | 'prop';
       /** Damage actually applied; 0 ⇒ ricocheted off armor / i-frames. */
       dealt: number;
     }
-  | { t: 'kill'; x: number; z: number; kind: 'enemy' | 'boss' | 'prop' | 'bullet'; color: string; scale: number }
+  | {
+      t: 'kill';
+      x: number;
+      z: number;
+      kind: 'enemy' | 'boss' | 'prop' | 'bullet';
+      color: string;
+      scale: number;
+    }
   | { t: 'propBreak'; x: number; z: number; color: string }
-  | { t: 'pickup'; x: number; z: number; kind: 'credit' | 'repair' | 'shield' | 'xp' | 'speed' | 'powerup' | 'weapon'; value: number }
+  | {
+      t: 'pickup';
+      x: number;
+      z: number;
+      kind: 'credit' | 'repair' | 'shield' | 'xp' | 'speed' | 'powerup' | 'weapon';
+      value: number;
+    }
   | { t: 'powerUp'; x: number; z: number; powerUpId: string }
   | { t: 'blast'; x: number; z: number; radius: number; color: string }
   | { t: 'shieldHit'; x: number; z: number }
@@ -382,7 +417,8 @@ export function addPlayer(world: World, playerId: string, shipId: string): Playe
     ship,
     x: 0,
     z: world.bounds.maxZ - 3.5,
-    vx: 0, vz: 0,
+    vx: 0,
+    vz: 0,
     hull: stats.maxHull,
     maxHull: stats.maxHull,
     stats,

@@ -9,14 +9,32 @@ import { circlesOverlap } from '../core/math';
 import { content } from '../content/registry';
 import type { Drop } from '../content/schemas';
 import type {
-  BossEntity, Bullet, EnemyEntity, PickupEntity, PlayerEntity, PropEntity,
-  SegmentState, World,
+  BossEntity,
+  Bullet,
+  EnemyEntity,
+  PickupEntity,
+  PlayerEntity,
+  PropEntity,
+  SegmentState,
+  World,
 } from './world';
 import {
-  EXPLOSIVE_RADIUS, FUEL_BLAST_DAMAGE, FUEL_BLAST_RADIUS,
-  FREEZE_DURATION, HP_BAR_DURATION, INTERCEPT_CD, MAGNET_BASE, POISON_DURATION,
-  POWERUP_CAP, SHIELD_PICKUP, SHIELD_REGEN_DELAY, SPEED_DURATION,
-  WEAPON_DROP_CHANCE, XP_PICKUP, equipBonusWeapon, shieldCap,
+  EXPLOSIVE_RADIUS,
+  FUEL_BLAST_DAMAGE,
+  FUEL_BLAST_RADIUS,
+  FREEZE_DURATION,
+  HP_BAR_DURATION,
+  INTERCEPT_CD,
+  MAGNET_BASE,
+  POISON_DURATION,
+  POWERUP_CAP,
+  SHIELD_PICKUP,
+  SHIELD_REGEN_DELAY,
+  SPEED_DURATION,
+  WEAPON_DROP_CHANCE,
+  XP_PICKUP,
+  equipBonusWeapon,
+  shieldCap,
 } from './world';
 import { grantXp } from './drafts';
 import { steerHoming } from './weapons';
@@ -32,8 +50,7 @@ const REPAIR_VALUE = 25;
 const MINE_TRIGGER = 1.7;
 const MINE_BLAST = 3.6;
 
-const behaviorOf = (b: Bullet): string =>
-  content.weapons.get(b.weaponId)?.behavior ?? 'standard';
+const behaviorOf = (b: Bullet): string => content.weapons.get(b.weaponId)?.behavior ?? 'standard';
 
 // ---------------------------------------------------------------- bullets
 
@@ -53,9 +70,13 @@ export function stepBullets(world: World, dt: number): void {
       bullet.z += bullet.vz * dt;
       bullet.life -= dt;
       bullet.interceptCd = Math.max(0, bullet.interceptCd - dt);
-      if (bullet.life <= 0
-        || bullet.x < b.minX - 4 || bullet.x > b.maxX + 4
-        || bullet.z < b.minZ - 8 || bullet.z > b.maxZ + 4) {
+      if (
+        bullet.life <= 0 ||
+        bullet.x < b.minX - 4 ||
+        bullet.x > b.maxX + 4 ||
+        bullet.z < b.minZ - 8 ||
+        bullet.z > b.maxZ + 4
+      ) {
         bullet.dead = true;
       }
     }
@@ -117,7 +138,14 @@ export function killEnemy(world: World, e: EnemyEntity): void {
   e.dead = true;
   world.run.score += e.def.score;
   grantXp(world, e.def.score);
-  world.events.push({ t: 'kill', x: e.x, z: e.z, kind: 'enemy', color: e.def.color, scale: e.def.radius });
+  world.events.push({
+    t: 'kill',
+    x: e.x,
+    z: e.z,
+    kind: 'enemy',
+    color: e.def.color,
+    scale: e.def.radius,
+  });
   dropLoot(world, e.x, e.z, e.def.credits, e.def.drops);
 }
 
@@ -128,7 +156,10 @@ export function killEnemy(world: World, e: EnemyEntity): void {
  * gone.
  */
 export function damageSegment(
-  world: World, e: EnemyEntity, s: SegmentState, damage: number,
+  world: World,
+  e: EnemyEntity,
+  s: SegmentState,
+  damage: number,
 ): number {
   if (e.dead || s.dead) return 0;
   s.hp -= damage;
@@ -138,7 +169,12 @@ export function damageSegment(
   if (s.hp > 0) return damage;
   s.dead = true;
   world.events.push({
-    t: 'kill', x: s.x, z: s.z, kind: 'enemy', color: e.def.color, scale: s.def.radius,
+    t: 'kill',
+    x: s.x,
+    z: s.z,
+    kind: 'enemy',
+    color: e.def.color,
+    scale: s.def.radius,
   });
   if (s.def.role === 'fuel') {
     // Fuel piece: detonate, scorching any player caught close by.
@@ -173,12 +209,18 @@ export function damageProp(world: World, p: PropEntity, damage: number): number 
   if (p.hp > 0) return damage;
   p.dead = true;
   world.events.push({ t: 'propBreak', x: p.x, z: p.z, color: p.def.color });
-  world.events.push({ t: 'kill', x: p.x, z: p.z, kind: 'prop', color: p.def.color, scale: p.def.radius });
+  world.events.push({
+    t: 'kill',
+    x: p.x,
+    z: p.z,
+    kind: 'prop',
+    color: p.def.color,
+    scale: p.def.radius,
+  });
   for (const d of p.def.drops) {
     if (!world.rng.chance(d.chance)) continue;
-    const value = d.kind === 'repair' ? REPAIR_VALUE
-      : d.kind === 'credit' ? world.rng.int(3, 9)
-        : 0; // power-up pickups carry no value
+    const value =
+      d.kind === 'repair' ? REPAIR_VALUE : d.kind === 'credit' ? world.rng.int(3, 9) : 0; // power-up pickups carry no value
     spawnPickup(world, d.kind, p.x, p.z, value);
   }
   return damage;
@@ -194,7 +236,14 @@ export function damageBoss(world: World, boss: BossEntity, damage: number): numb
   boss.dead = true;
   world.run.score += boss.def.score;
   world.events.push({ t: 'bossDown', x: boss.x, z: boss.z });
-  world.events.push({ t: 'kill', x: boss.x, z: boss.z, kind: 'boss', color: boss.def.color, scale: boss.def.radius * 2 });
+  world.events.push({
+    t: 'kill',
+    x: boss.x,
+    z: boss.z,
+    kind: 'boss',
+    color: boss.def.color,
+    scale: boss.def.radius * 2,
+  });
   world.events.push({ t: 'missionComplete', x: boss.x, z: boss.z });
   dropLoot(world, boss.x, boss.z, boss.def.credits, []);
   world.hitStop = Math.max(world.hitStop, 0.35);
@@ -205,14 +254,20 @@ export function damageBoss(world: World, boss: BossEntity, damage: number): numb
 // ----------------------------------------------------------------- loot
 
 function spawnPickup(
-  world: World, kind: PickupEntity['kind'], x: number, z: number, value: number,
+  world: World,
+  kind: PickupEntity['kind'],
+  x: number,
+  z: number,
+  value: number,
   powerUpId?: string,
 ): void {
   const a = world.rng.range(0, Math.PI * 2);
   const s = world.rng.range(1.5, 4);
   world.pickups.push({
     id: world.nextId++,
-    kind, x, z,
+    kind,
+    x,
+    z,
     vx: Math.cos(a) * s,
     vz: Math.sin(a) * s,
     value,
@@ -224,14 +279,23 @@ function spawnPickup(
 
 /** Kills always drop their credit purse; extra drops roll per-table.
  *  Drop odds scale with the difficulty's drop multiplier. */
-function dropLoot(world: World, x: number, z: number, credits: [number, number], drops: readonly Drop[]): void {
+function dropLoot(
+  world: World,
+  x: number,
+  z: number,
+  credits: [number, number],
+  drops: readonly Drop[],
+): void {
   const purse = world.rng.int(credits[0], credits[1]);
   if (purse > 0) spawnPickup(world, 'credit', x, z, purse);
   for (const d of drops) {
     if (!world.rng.chance(d.chance * world.difficulty.drops)) continue;
-    const value = d.kind === 'repair' ? REPAIR_VALUE
-      : d.kind === 'credit' ? Math.max(1, Math.round(purse / 2))
-        : 0; // power-up/xp pickups carry no value
+    const value =
+      d.kind === 'repair'
+        ? REPAIR_VALUE
+        : d.kind === 'credit'
+          ? Math.max(1, Math.round(purse / 2))
+          : 0; // power-up/xp pickups carry no value
     spawnPickup(world, d.kind, x, z, value, d.powerUp);
   }
   maybeDropWeapon(world, x, z);
@@ -254,7 +318,9 @@ function maybeDropWeapon(world: World, x: number, z: number): void {
   const s = world.rng.range(1.5, 4);
   world.pickups.push({
     id: world.nextId++,
-    kind: 'weapon', x, z,
+    kind: 'weapon',
+    x,
+    z,
     vx: Math.cos(a) * s,
     vz: Math.sin(a) * s,
     value: 0,
@@ -278,14 +344,20 @@ export function stepPickups(world: World, dt: number): void {
       const reach = MAGNET_BASE + p.stats.magnet;
       const rSq = reach * reach;
       const d = (p.x - pk.x) ** 2 + (p.z - pk.z) ** 2;
-      if (d < rSq && d < bestD) { bestD = d; target = p; }
+      if (d < rSq && d < bestD) {
+        bestD = d;
+        target = p;
+      }
     }
     if (target) {
       const d = Math.sqrt(bestD) || 1;
       pk.vx += ((target.x - pk.x) / d) * MAGNET_ACCEL * dt;
       pk.vz += ((target.z - pk.z) / d) * MAGNET_ACCEL * dt;
       const v = Math.hypot(pk.vx, pk.vz);
-      if (v > MAGNET_CAP) { pk.vx *= MAGNET_CAP / v; pk.vz *= MAGNET_CAP / v; }
+      if (v > MAGNET_CAP) {
+        pk.vx *= MAGNET_CAP / v;
+        pk.vz *= MAGNET_CAP / v;
+      }
     }
     const drag = Math.exp(-1.2 * dt);
     pk.vx *= drag;
@@ -359,25 +431,53 @@ export function collide(world: World): void {
         let seg: SegmentState | null = null;
         for (const s of e.segments) {
           if (s.dead) continue;
-          if (circlesOverlap(bullet, bullet.radius, s, s.def.radius)) { seg = s; break; }
+          if (circlesOverlap(bullet, bullet.radius, s, s.def.radius)) {
+            seg = s;
+            break;
+          }
         }
         if (!seg) continue;
         const segDealt = damageSegment(world, e, seg, bullet.damage);
-        world.events.push({ t: 'hit', x: bullet.x, z: bullet.z, color: bullet.color, target: 'enemy', dealt: segDealt });
-        if (segDealt === 0) { bullet.dead = true; break; }
+        world.events.push({
+          t: 'hit',
+          x: bullet.x,
+          z: bullet.z,
+          color: bullet.color,
+          target: 'enemy',
+          dealt: segDealt,
+        });
+        if (segDealt === 0) {
+          bullet.dead = true;
+          break;
+        }
         if (bullet.owner === 'player') {
           const shooter = world.players.find((pl) => pl.alive);
           if (shooter) tryFreeze(world, shooter, e);
         }
-        if (bullet.pierceLeft > 0) { bullet.pierceLeft--; bullet.hit.push(e.id); }
-        else { bullet.dead = true; break; }
+        if (bullet.pierceLeft > 0) {
+          bullet.pierceLeft--;
+          bullet.hit.push(e.id);
+        } else {
+          bullet.dead = true;
+          break;
+        }
         continue;
       }
 
       if (!circlesOverlap(bullet, bullet.radius, e, e.def.radius)) continue;
       const dealt = damageEnemy(world, e, bullet.damage);
-      world.events.push({ t: 'hit', x: bullet.x, z: bullet.z, color: bullet.color, target: 'enemy', dealt });
-      if (dealt === 0) { bullet.dead = true; break; } // armor deflects the round
+      world.events.push({
+        t: 'hit',
+        x: bullet.x,
+        z: bullet.z,
+        color: bullet.color,
+        target: 'enemy',
+        dealt,
+      });
+      if (dealt === 0) {
+        bullet.dead = true;
+        break;
+      } // armor deflects the round
       if (bullet.owner === 'player') {
         const shooter = world.players.find((pl) => pl.alive);
         if (shooter) {
@@ -385,8 +485,11 @@ export function collide(world: World): void {
           tryFreeze(world, shooter, e);
           // Vulcan specializations (drafts): poison on hit, blasts on kill.
           if (bullet.weaponId === 'vulcan') {
-            if (shooter.stats.poisonDps > 0 && !e.dead
-              && world.rng.chance(shooter.stats.poisonChance)) {
+            if (
+              shooter.stats.poisonDps > 0 &&
+              !e.dead &&
+              world.rng.chance(shooter.stats.poisonChance)
+            ) {
               e.poisonDps = shooter.stats.poisonDps;
               e.poisonT = POISON_DURATION;
               e.poisonTick = 0;
@@ -397,16 +500,32 @@ export function collide(world: World): void {
           }
         }
       }
-      if (bullet.pierceLeft > 0) { bullet.pierceLeft--; bullet.hit.push(e.id); }
-      else { bullet.dead = true; break; }
+      if (bullet.pierceLeft > 0) {
+        bullet.pierceLeft--;
+        bullet.hit.push(e.id);
+      } else {
+        bullet.dead = true;
+        break;
+      }
     }
     if (bullet.dead) continue;
 
     const boss = world.boss;
-    if (boss && !boss.dead && !bullet.hit.includes(boss.id)
-      && circlesOverlap(bullet, bullet.radius, boss, boss.def.radius)) {
+    if (
+      boss &&
+      !boss.dead &&
+      !bullet.hit.includes(boss.id) &&
+      circlesOverlap(bullet, bullet.radius, boss, boss.def.radius)
+    ) {
       const dealt = damageBoss(world, boss, bullet.damage);
-      world.events.push({ t: 'hit', x: bullet.x, z: bullet.z, color: bullet.color, target: 'boss', dealt });
+      world.events.push({
+        t: 'hit',
+        x: bullet.x,
+        z: bullet.z,
+        color: bullet.color,
+        target: 'boss',
+        dealt,
+      });
       if (dealt === 0 || bullet.pierceLeft <= 0) bullet.dead = true;
       continue;
     }
@@ -415,8 +534,18 @@ export function collide(world: World): void {
       if (prop.dead) continue;
       if (!circlesOverlap(bullet, bullet.radius, prop, prop.def.radius)) continue;
       const dealt = damageProp(world, prop, bullet.damage);
-      world.events.push({ t: 'hit', x: bullet.x, z: bullet.z, color: prop.def.color, target: 'prop', dealt });
-      if (bullet.pierceLeft <= 0) { bullet.dead = true; break; }
+      world.events.push({
+        t: 'hit',
+        x: bullet.x,
+        z: bullet.z,
+        color: prop.def.color,
+        target: 'prop',
+        dealt,
+      });
+      if (bullet.pierceLeft <= 0) {
+        bullet.dead = true;
+        break;
+      }
     }
   }
 
@@ -440,7 +569,14 @@ export function collide(world: World): void {
       if (prop.dead) continue;
       if (!circlesOverlap(bullet, bullet.radius, prop, prop.def.radius)) continue;
       const dealt = damageProp(world, prop, bullet.damage);
-      world.events.push({ t: 'hit', x: bullet.x, z: bullet.z, color: prop.def.color, target: 'prop', dealt });
+      world.events.push({
+        t: 'hit',
+        x: bullet.x,
+        z: bullet.z,
+        color: prop.def.color,
+        target: 'prop',
+        dealt,
+      });
       bullet.dead = true;
       break;
     }
@@ -505,7 +641,14 @@ function interceptShots(world: World): void {
         b.hp--;
         if (b.hp <= 0) {
           b.dead = true;
-          world.events.push({ t: 'kill', x: b.x, z: b.z, kind: 'bullet', color: b.color, scale: 0.3 });
+          world.events.push({
+            t: 'kill',
+            x: b.x,
+            z: b.z,
+            kind: 'bullet',
+            color: b.color,
+            scale: 0.3,
+          });
         }
       }
       // The attacker trades hits back unless it is an energy round.
@@ -513,7 +656,14 @@ function interceptShots(world: World): void {
         a.hp--;
         if (a.hp <= 0) {
           a.dead = true;
-          world.events.push({ t: 'kill', x: a.x, z: a.z, kind: 'bullet', color: a.color, scale: 0.3 });
+          world.events.push({
+            t: 'kill',
+            x: a.x,
+            z: a.z,
+            kind: 'bullet',
+            color: a.color,
+            scale: 0.3,
+          });
         }
       }
       // One exchange per round-pair window: no shred-over-many-ticks.
@@ -580,7 +730,14 @@ function detonateMine(world: World, mine: Bullet): void {
     const r = MINE_BLAST + boss.def.radius;
     if ((boss.x - mine.x) ** 2 + (boss.z - mine.z) ** 2 <= r * r) {
       const dealt = damageBoss(world, boss, mine.damage);
-      world.events.push({ t: 'hit', x: boss.x, z: boss.z, color: mine.color, target: 'boss', dealt });
+      world.events.push({
+        t: 'hit',
+        x: boss.x,
+        z: boss.z,
+        color: mine.color,
+        target: 'boss',
+        dealt,
+      });
     }
   }
 }

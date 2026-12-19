@@ -49,9 +49,13 @@ export class ActorView {
     const geo = new THREE.IcosahedronGeometry(1, 1);
     for (let i = 0; i < SHIELD_CAP; i++) {
       const mat = new THREE.MeshBasicMaterial({
-        color: 0x9fd8ff, transparent: true, opacity: 0.2,
-        blending: THREE.AdditiveBlending, depthWrite: false,
-        side: THREE.DoubleSide, toneMapped: false,
+        color: 0x9fd8ff,
+        transparent: true,
+        opacity: 0.2,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        toneMapped: false,
       });
       const mesh = new THREE.Mesh(geo, mat);
       mesh.visible = false;
@@ -61,9 +65,13 @@ export class ActorView {
     const beamGeo = new THREE.PlaneGeometry(1, 1);
     for (let i = 0; i < BEAM_CAP; i++) {
       const mat = new THREE.MeshBasicMaterial({
-        color: 0xffffff, transparent: true, opacity: 0.5,
-        blending: THREE.AdditiveBlending, depthWrite: false,
-        side: THREE.DoubleSide, toneMapped: false,
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.5,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        toneMapped: false,
       });
       const mesh = new THREE.Mesh(beamGeo, mat);
       mesh.rotation.x = -Math.PI / 2; // lie flat over the play field
@@ -84,9 +92,13 @@ export class ActorView {
     const fieldGeo = new THREE.SphereGeometry(1, 20, 14);
     for (let i = 0; i < 4; i++) {
       const mat = new THREE.MeshBasicMaterial({
-        color: 0x48dbfb, transparent: true, opacity: 0.18,
-        blending: THREE.AdditiveBlending, depthWrite: false,
-        side: THREE.DoubleSide, toneMapped: false,
+        color: 0x48dbfb,
+        transparent: true,
+        opacity: 0.18,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        toneMapped: false,
       });
       const mesh = new THREE.Mesh(fieldGeo, mat);
       mesh.visible = false;
@@ -98,11 +110,13 @@ export class ActorView {
   private acquire(kind: string, color: string): ActorVisual {
     const key = `${kind}|${color}`;
     const list = this.free.get(key);
-    const visual = list?.pop() ?? (() => {
-      const v = buildActorVisual(kind, color);
-      this.scene.add(v.group);
-      return v;
-    })();
+    const visual =
+      list?.pop() ??
+      (() => {
+        const v = buildActorVisual(kind, color);
+        this.scene.add(v.group);
+        return v;
+      })();
     visual.group.visible = true;
     return visual;
   }
@@ -117,7 +131,14 @@ export class ActorView {
     this.free.set(slot.key, list);
   }
 
-  private place(visual: ActorVisual, x: number, y: number, z: number, yaw: number, flash: number): void {
+  private place(
+    visual: ActorVisual,
+    x: number,
+    y: number,
+    z: number,
+    yaw: number,
+    flash: number,
+  ): void {
     visual.group.position.set(x, y, z);
     visual.group.rotation.set(0, yaw, 0);
     if (flash > 0) {
@@ -197,33 +218,53 @@ export class ActorView {
 
     // Frozen enemies flash an icy tint (Cryo Rounds draft).
     const ICE = '#9be8ff';
-    track(world.enemies,
-      (e) => e.def.mesh, (e) => (e.freezeT > 0 ? ICE : e.def.color),
-      (e) => e.x, (e) => e.z,
-      (e) => yawForAngle(e.aimAngle), (e) => e.flash);
+    track(
+      world.enemies,
+      (e) => e.def.mesh,
+      (e) => (e.freezeT > 0 ? ICE : e.def.color),
+      (e) => e.x,
+      (e) => e.z,
+      (e) => yawForAngle(e.aimAngle),
+      (e) => e.flash,
+    );
 
     // Segmented mobs: every living piece gets its own pooled visual.
-    track(world.enemies.flatMap((e) => e.segments.filter((s) => !s.dead)),
-      (s) => s.def.mesh, (s) => s.color,
-      (s) => s.x, (s) => s.z,
-      () => 0, (s) => s.flash,
+    track(
+      world.enemies.flatMap((e) => e.segments.filter((s) => !s.dead)),
+      (s) => s.def.mesh,
+      (s) => s.color,
+      (s) => s.x,
+      (s) => s.z,
+      () => 0,
+      (s) => s.flash,
       SHIP_Y,
-      (s) => s.def.radius * 1.5);
+      (s) => s.def.radius * 1.5,
+    );
 
     if (world.boss) {
       const b = world.boss;
-      track([b],
-        () => b.def.mesh, () => b.def.color,
-        () => b.x, () => b.z,
-        () => yawForAngle(b.aimAngle), () => b.flash);
+      track(
+        [b],
+        () => b.def.mesh,
+        () => b.def.color,
+        () => b.x,
+        () => b.z,
+        () => yawForAngle(b.aimAngle),
+        () => b.flash,
+      );
     }
 
-    track(world.props,
-      (p) => p.def.mesh, (p) => p.def.color,
-      (p) => p.x, (p) => p.z,
-      () => 0, (p) => p.flash,
+    track(
+      world.props,
+      (p) => p.def.mesh,
+      (p) => p.def.color,
+      (p) => p.x,
+      (p) => p.z,
+      () => 0,
+      (p) => p.flash,
       0,
-      (p) => p.def.radius * (p.def.mesh === 'rock' ? 1.15 : 1));
+      (p) => p.def.radius * (p.def.mesh === 'rock' ? 1.15 : 1),
+    );
     // Cover tumbles slowly on all three axes — per-prop seeded speeds.
     for (const pr of world.props) {
       const slot = this.live.get(pr.id);
@@ -238,14 +279,19 @@ export class ActorView {
       );
     }
 
-    track(world.pickups,
+    track(
+      world.pickups,
       (k) => k.kind,
-      (k) => (k.kind === 'powerup' && k.powerUpId
-        ? content.powerUps.get(k.powerUpId)?.color ?? '#ffffff'
-        : '#ffffff'),
-      (k) => k.x, (k) => k.z,
-      () => this.t * 2.4, () => 0,
-      0.55);
+      (k) =>
+        k.kind === 'powerup' && k.powerUpId
+          ? (content.powerUps.get(k.powerUpId)?.color ?? '#ffffff')
+          : '#ffffff',
+      (k) => k.x,
+      (k) => k.z,
+      () => this.t * 2.4,
+      () => 0,
+      0.55,
+    );
     // Bobbing pickups.
     for (const k of world.pickups) {
       const slot = this.live.get(k.id);
@@ -325,7 +371,8 @@ export class ActorView {
   reset(): void {
     for (const slot of this.live.values()) this.release(slot);
     this.live.clear();
-    for (const visual of this.playerViews.values()) this.release({ key: 'interceptor|#aebfd0', visual });
+    for (const visual of this.playerViews.values())
+      this.release({ key: 'interceptor|#aebfd0', visual });
     this.playerViews.clear();
     for (const s of this.shields) s.mesh.visible = false;
     for (const s of this.fields) s.mesh.visible = false;

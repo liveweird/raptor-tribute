@@ -56,7 +56,15 @@ export function spawnVolley(world: World, opts: VolleyOpts): void {
 }
 
 /** Fire a radial ring of `count` bullets (boss phases). */
-export function spawnRing(world: World, x: number, z: number, count: number, offset: number, weapon: Weapon, owner: 'enemy'): void {
+export function spawnRing(
+  world: World,
+  x: number,
+  z: number,
+  count: number,
+  offset: number,
+  weapon: Weapon,
+  owner: 'enemy',
+): void {
   const pool = world.eBullets;
   for (let i = 0; i < count; i++) {
     const a = offset + (i / count) * Math.PI * 2;
@@ -73,7 +81,10 @@ function homingTarget(world: World, b: Bullet): { x: number; z: number } | null 
     for (const e of world.enemies) {
       if (e.dead) continue;
       const d = (e.x - b.x) ** 2 + (e.z - b.z) ** 2;
-      if (d < bestD) { bestD = d; best = e; }
+      if (d < bestD) {
+        bestD = d;
+        best = e;
+      }
     }
     const boss = world.boss;
     if (boss && !boss.dead) {
@@ -88,7 +99,10 @@ function homingTarget(world: World, b: Bullet): { x: number; z: number } | null 
     // Cloaked ships are off the missile seekers.
     if (!p.alive || p.cloakT > 0) continue;
     const d = (p.x - b.x) ** 2 + (p.z - b.z) ** 2;
-    if (d < bestD) { bestD = d; best = p; }
+    if (d < bestD) {
+      bestD = d;
+      best = p;
+    }
   }
   return best;
 }

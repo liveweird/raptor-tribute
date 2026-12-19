@@ -38,9 +38,17 @@ describe('computeStats', () => {
   });
 
   it('stacks drafted tiers on top of ship base stats', () => {
-    const s = computeStats(ship, {}, {
-      overdrive: 2, range_finder: 1, drone_pair: 2, plating: 1, aegis: 1,
-    });
+    const s = computeStats(
+      ship,
+      {},
+      {
+        overdrive: 2,
+        range_finder: 1,
+        drone_pair: 2,
+        plating: 1,
+        aegis: 1,
+      },
+    );
     expect(s.fireRateMult).toBeCloseTo(1 + overdrive.per * 2);
     expect(s.rangeMult).toBeCloseTo(1.3);
     expect(s.companions).toBe(2);

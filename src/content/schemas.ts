@@ -55,10 +55,9 @@ export const WeaponSchema = z
     /** Beam: corridor half-width. Others: projectile size. */
     size: z.number().positive().default(0.16),
   })
-  .refine(
-    (w) => w.kind === 'beam' || (w.fireRate != null && w.speed != null),
-    { message: 'non-beam weapons need fireRate and speed' },
-  );
+  .refine((w) => w.kind === 'beam' || (w.fireRate != null && w.speed != null), {
+    message: 'non-beam weapons need fireRate and speed',
+  });
 export type Weapon = z.infer<typeof WeaponSchema>;
 
 // ------------------------------------------------------------------ ships
@@ -144,10 +143,9 @@ export const SegmentSchema = z
     weapon: Id.optional(),
     fireRate: z.number().positive().optional(),
   })
-  .refine(
-    (s) => s.role !== 'gun' || (s.weapon != null && s.fireRate != null),
-    { message: 'gun segments need weapon and fireRate' },
-  );
+  .refine((s) => s.role !== 'gun' || (s.weapon != null && s.fireRate != null), {
+    message: 'gun segments need weapon and fireRate',
+  });
 export type Segment = z.infer<typeof SegmentSchema>;
 
 // ---------------------------------------------------------------- enemies
@@ -333,7 +331,7 @@ export const UpgradeSchema = z
     weapon: Id.optional(),
   })
   .refine((u) => (u.kind === 'stat' ? u.stat != null && u.per != null : u.weapon != null), {
-    message: "stat upgrades need stat+per; weapon upgrades need weapon",
+    message: 'stat upgrades need stat+per; weapon upgrades need weapon',
   });
 export type Upgrade = z.infer<typeof UpgradeSchema>;
 
@@ -341,8 +339,16 @@ export type Upgrade = z.infer<typeof UpgradeSchema>;
 
 /** In-run tiered upgrades, drafted pick-1-of-3 on XP level-up. */
 export const DraftStat = z.enum([
-  'fireRate', 'range', 'companions', 'hull', 'shield',
-  'pierce', 'magnet', 'poison', 'explosive', 'freeze',
+  'fireRate',
+  'range',
+  'companions',
+  'hull',
+  'shield',
+  'pierce',
+  'magnet',
+  'poison',
+  'explosive',
+  'freeze',
 ]);
 
 export const DraftSchema = z.object({

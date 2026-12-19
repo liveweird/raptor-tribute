@@ -20,9 +20,7 @@ import { currentMission, startMission } from '../sim/director';
 import { applyDraft, rollDraftOptions } from '../sim/drafts';
 import { tryPurchase } from '../sim/economy';
 import { STEP, stepSim } from '../sim/sim';
-import {
-  addPlayer, createWorld, refreshPlayerStats, type World,
-} from '../sim/world';
+import { addPlayer, createWorld, refreshPlayerStats, type World } from '../sim/world';
 import { Hud } from '../ui/hud';
 import { Screens } from '../ui/screens';
 import { ShopView } from '../ui/shop';
@@ -272,7 +270,10 @@ export class Game {
     this.hud.setVisible(true);
     const diff = content.difficulties.get(this.world.difficulty.id);
     const diffTag = diff ? ` — ${diff.name.toUpperCase()}` : '';
-    this.hud.showMessage(`${mission.name.toUpperCase()} — SECTOR ${this.world.run.sector}${diffTag}`, 2.5);
+    this.hud.showMessage(
+      `${mission.name.toUpperCase()} — SECTOR ${this.world.run.sector}${diffTag}`,
+      2.5,
+    );
     this.audio.startMusic(biome);
     this.audio.setBossMode(false);
   }

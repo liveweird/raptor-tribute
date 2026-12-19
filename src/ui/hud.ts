@@ -114,9 +114,7 @@ export class Hud {
       const hasPool = p.stats.shieldMax > 0 || p.shield > 0;
       this.shieldBar.style.display = hasPool ? '' : 'none';
       this.shieldFill.style.width = `${hasPool && cap > 0 ? Math.min(1, p.shield / cap) * 100 : 0}%`;
-      const names = p.weapons
-        .map((id) => content.weapons.get(id)?.name ?? id)
-        .join(' · ');
+      const names = p.weapons.map((id) => content.weapons.get(id)?.name ?? id).join(' · ');
       if (this.weapons.textContent !== names) this.weapons.textContent = names;
       // Buff indicators lit while their system burns.
       this.buffField.classList.toggle('on', p.shieldT > 0);
@@ -124,10 +122,12 @@ export class Hud {
       this.buffRay.classList.toggle('on', p.rayT > 0);
       this.buffSpeed.classList.toggle('on', p.speedT > 0);
       // Carried power-up charges, in activation-priority order.
-      const pips = content.allPowerUps.map((pu) => {
-        const n = p.powerups[pu.id] ?? 0;
-        return `<span class="pu${n > 0 ? '' : ' empty'}" title="${pu.name}">${pu.name[0]}${n}</span>`;
-      }).join('');
+      const pips = content.allPowerUps
+        .map((pu) => {
+          const n = p.powerups[pu.id] ?? 0;
+          return `<span class="pu${n > 0 ? '' : ' empty'}" title="${pu.name}">${pu.name[0]}${n}</span>`;
+        })
+        .join('');
       if (this.powerUps.innerHTML !== pips) this.powerUps.innerHTML = pips;
       // Alt fire: tank level while ready, recharge progress while cooling.
       if (p.altCd > 0) {

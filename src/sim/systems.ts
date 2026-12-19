@@ -10,9 +10,20 @@ import { spawnRing, spawnVolley } from './weapons';
 import type { BossPhase, Weapon } from '../content/schemas';
 import type { BossEntity, EnemyEntity, InputState, PlayerEntity, World } from './world';
 import {
-  ALT_COOLDOWN, ALT_DURATION, ALT_BEAM_WIDEN, ALT_FIRE_RATE,
-  BOMB_BOSS_DAMAGE, BOMB_CD, BOMB_DAMAGE, COMPANION_RATE, ENGINE_SLOW,
-  ERRATIC_JITTER, PHASE_INVULN, POISON_TICK, ROCK_DAMAGE, SPEED_MULT,
+  ALT_COOLDOWN,
+  ALT_DURATION,
+  ALT_BEAM_WIDEN,
+  ALT_FIRE_RATE,
+  BOMB_BOSS_DAMAGE,
+  BOMB_CD,
+  BOMB_DAMAGE,
+  COMPANION_RATE,
+  ENGINE_SLOW,
+  ERRATIC_JITTER,
+  PHASE_INVULN,
+  POISON_TICK,
+  ROCK_DAMAGE,
+  SPEED_MULT,
 } from './world';
 
 /** Poison tick colour (Venom Rounds draft). */
@@ -24,7 +35,15 @@ const BURST_GAP = 0.13;
 /** Beam damage chunks land this often (seconds) — keeps events sane. */
 const BEAM_TICK = 0.1;
 
-const NO_INPUT: InputState = { up: false, down: false, left: false, right: false, fire: false, alt: false, power: false };
+const NO_INPUT: InputState = {
+  up: false,
+  down: false,
+  left: false,
+  right: false,
+  fire: false,
+  alt: false,
+  power: false,
+};
 
 export function stepPlayers(world: World, dt: number, inputs: Record<string, InputState>): void {
   const b = world.bounds;
@@ -34,7 +53,10 @@ export function stepPlayers(world: World, dt: number, inputs: Record<string, Inp
     let ix = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
     let iz = (inp.down ? 1 : 0) - (inp.up ? 1 : 0);
     const len = Math.hypot(ix, iz);
-    if (len > 0) { ix /= len; iz /= len; }
+    if (len > 0) {
+      ix /= len;
+      iz /= len;
+    }
 
     p.vx = damp(p.vx, ix * p.stats.speed * (p.speedT > 0 ? SPEED_MULT : 1), PLAYER_K, dt);
     p.vz = damp(p.vz, iz * p.stats.speed * (p.speedT > 0 ? SPEED_MULT : 1), PLAYER_K, dt);
@@ -87,7 +109,8 @@ export function stepPlayers(world: World, dt: number, inputs: Record<string, Inp
       p.cooldowns[wid] = Math.max(0, (p.cooldowns[wid] ?? 0) - dt);
       if (p.cooldowns[wid] > 0 || weapon.fireRate == null) continue;
       spawnVolley(world, {
-        x: p.x, z: p.z - 0.6,
+        x: p.x,
+        z: p.z - 0.6,
         angle: -Math.PI / 2, // up-field
         weapon,
         owner: 'player',
@@ -118,7 +141,8 @@ export function stepPlayers(world: World, dt: number, inputs: Record<string, Inp
           const n = p.stats.companions;
           for (let i = 0; i < n; i++) {
             spawnVolley(world, {
-              x: p.x + (i - (n - 1) / 2) * 0.9, z: p.z - 0.4,
+              x: p.x + (i - (n - 1) / 2) * 0.9,
+              z: p.z - 0.4,
               angle: -Math.PI / 2,
               weapon: drone,
               owner: 'player',
@@ -176,10 +200,16 @@ function stepBeam(world: World, p: PlayerEntity, weapon: Weapon, dt: number): vo
     world.events.push({ t: 'hit', x: e.x, z: e.z, color: weapon.color, target: 'enemy', dealt });
   }
   const boss = world.boss;
-  if (boss && !boss.dead && boss.z <= p.z
-    && Math.abs(boss.x - p.x) <= half + boss.def.radius) {
+  if (boss && !boss.dead && boss.z <= p.z && Math.abs(boss.x - p.x) <= half + boss.def.radius) {
     const dealt = damageBoss(world, boss, chunk);
-    world.events.push({ t: 'hit', x: boss.x, z: boss.z, color: weapon.color, target: 'boss', dealt });
+    world.events.push({
+      t: 'hit',
+      x: boss.x,
+      z: boss.z,
+      color: weapon.color,
+      target: 'boss',
+      dealt,
+    });
   }
 }
 
@@ -267,7 +297,12 @@ export function stepEnemies(world: World, dt: number): void {
         const dealt = damageEnemyPart(world, e, e.poisonDps * POISON_TICK);
         if (dealt > 0) {
           world.events.push({
-            t: 'hit', x: e.x, z: e.z, color: POISON_COLOR, target: 'enemy', dealt,
+            t: 'hit',
+            x: e.x,
+            z: e.z,
+            color: POISON_COLOR,
+            target: 'enemy',
+            dealt,
           });
         }
       }
@@ -344,7 +379,11 @@ function stepSegments(world: World, e: EnemyEntity, dt: number): void {
         // Cloaked: the pod keeps its volley loaded instead of firing wide.
         if (weapon && angle !== null) {
           spawnVolley(world, {
-            x: s.x, z: s.z, angle: angle + aimJitter(world), weapon, owner: 'enemy',
+            x: s.x,
+            z: s.z,
+            angle: angle + aimJitter(world),
+            weapon,
+            owner: 'enemy',
           });
           s.fireTimer = 1 / (s.def.fireRate * world.difficulty.fireRate);
         }
@@ -377,7 +416,9 @@ export function stepBoss(world: World, dt: number): void {
       break;
     }
     case 'sine': {
-      boss.x = boss.baseX + phase.pattern.amp * Math.sin(phase.pattern.freq * boss.t + phase.pattern.phase);
+      boss.x =
+        boss.baseX +
+        phase.pattern.amp * Math.sin(phase.pattern.freq * boss.t + phase.pattern.phase);
       boss.z = anchorZ + 1.2 * Math.sin(boss.t * 0.6);
       boss.aimAngle = Math.PI / 2;
       break;
@@ -391,8 +432,10 @@ export function stepBoss(world: World, dt: number): void {
 
   // Phase transitions when HP crosses the next threshold.
   const frac = boss.hp / boss.maxHp;
-  while (boss.phaseIndex + 1 < boss.def.phases.length
-    && frac <= boss.def.phases[boss.phaseIndex + 1].at) {
+  while (
+    boss.phaseIndex + 1 < boss.def.phases.length &&
+    frac <= boss.def.phases[boss.phaseIndex + 1].at
+  ) {
     boss.phaseIndex++;
     boss.burstQueue = 0;
     boss.fireTimer = Math.min(boss.fireTimer, 0.5); // breathing room between phases

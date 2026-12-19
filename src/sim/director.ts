@@ -6,9 +6,7 @@ import { clamp } from '../core/math';
 import { content } from '../content/registry';
 import type { Biome, Enemy, Mission, Prop, Wave } from '../content/schemas';
 import type { EnemyEntity, World } from './world';
-import {
-  ALT_DURATION, MAX_ENEMIES, MAX_PROPS, PROP_DRIFT, SEGMENT_SPACING,
-} from './world';
+import { ALT_DURATION, MAX_ENEMIES, MAX_PROPS, PROP_DRIFT, SEGMENT_SPACING } from './world';
 
 export interface DirectorState {
   phase: 'waves' | 'boss' | 'done';
@@ -36,9 +34,11 @@ export function spawnEnemy(world: World, def: Enemy, x: number, z: number, scale
       id: world.nextId++,
       def: seg,
       color: def.color,
-      hp: segHp, maxHp: segHp,
+      hp: segHp,
+      maxHp: segHp,
       dist: (i + 1) * SEGMENT_SPACING,
-      x, z,
+      x,
+      z,
       flash: 0,
       hpBar: 0,
       fireTimer: world.rng.range(0.3, 1), // desync segment volleys
@@ -48,8 +48,10 @@ export function spawnEnemy(world: World, def: Enemy, x: number, z: number, scale
   const e: EnemyEntity = {
     id: world.nextId++,
     def,
-    x, z,
-    baseX: x, baseZ: z,
+    x,
+    z,
+    baseX: x,
+    baseZ: z,
     t: 0,
     // Segmented mobs: the aggregate hull is the sum of the pieces.
     hp: segments.length > 0 ? segments.reduce((n, s) => n + s.maxHp, 0) : hp,
@@ -61,7 +63,8 @@ export function spawnEnemy(world: World, def: Enemy, x: number, z: number, scale
     aimAngle: Math.PI / 2,
     spline: null,
     charging: false,
-    cvx: 0, cvz: 0,
+    cvx: 0,
+    cvz: 0,
     armor: def.armor,
     hpBar: 0,
     poisonDps: 0,
@@ -86,10 +89,7 @@ function spawnWave(world: World, wave: Wave, scale: number): void {
     const slots = cap - world.enemies.length;
     if (slots <= 0) break; // the field is full
     // Difficulty thickens or thins the wave.
-    const count = Math.min(
-      Math.max(1, Math.round(s.count * world.difficulty.spawns)),
-      slots,
-    );
+    const count = Math.min(Math.max(1, Math.round(s.count * world.difficulty.spawns)), slots);
     for (let i = 0; i < count; i++) {
       let x: number;
       switch (s.formation) {
@@ -117,10 +117,13 @@ export function spawnBoss(world: World): void {
   world.boss = {
     id: world.nextId++,
     def,
-    x: 0, z,
-    baseX: 0, baseZ: z,
+    x: 0,
+    z,
+    baseX: 0,
+    baseZ: z,
     t: 0,
-    hp, maxHp: hp,
+    hp,
+    maxHp: hp,
     phaseIndex: 0,
     fireTimer: 1.4,
     burstQueue: 0,
@@ -145,8 +148,11 @@ function spawnProp(world: World, def: Prop, z?: number): void {
     if (crowded) continue;
     world.props.push({
       id: world.nextId++,
-      def, x, z: pz,
-      hp: def.hull, maxHp: def.hull,
+      def,
+      x,
+      z: pz,
+      hp: def.hull,
+      maxHp: def.hull,
       flash: 0,
       hpBar: 0,
       dead: false,
@@ -226,7 +232,8 @@ export function startMission(world: World): void {
   world.players.forEach((p, i) => {
     p.x = (i - (n - 1) / 2) * 3;
     p.z = world.bounds.maxZ - 3.5;
-    p.vx = 0; p.vz = 0;
+    p.vx = 0;
+    p.vz = 0;
     p.hull = p.maxHull;
     p.alive = true;
     p.invuln = 1.5;

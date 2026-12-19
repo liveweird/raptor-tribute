@@ -6,9 +6,7 @@
  * Validation happens at module load: a bad entry throws immediately with
  * the offending id, in dev and in CI (the contract test exercises this).
  */
-import {
-  BIOMES, biomeById,
-} from './data/biomes';
+import { BIOMES, biomeById } from './data/biomes';
 import { BOSSES, bossById } from './data/bosses';
 import { DIFFICULTIES, difficultyById } from './data/difficulties';
 import { DRAFTS, draftById } from './data/drafts';
@@ -20,7 +18,17 @@ import { SHIPS, shipById } from './data/ships';
 import { UPGRADES, upgradeById } from './data/upgrades';
 import { WEAPONS, weaponById } from './data/weapons';
 import type {
-  Biome, Boss, Difficulty, Draft, Enemy, Mission, PowerUp, Prop, Ship, Upgrade, Weapon,
+  Biome,
+  Boss,
+  Difficulty,
+  Draft,
+  Enemy,
+  Mission,
+  PowerUp,
+  Prop,
+  Ship,
+  Upgrade,
+  Weapon,
 } from './schemas';
 
 export interface Content {
@@ -58,27 +66,66 @@ function uniqueIds(kind: string, ids: string[]): void {
   }
 }
 
-function requireRef(kind: string, what: string, ref: string | undefined, map: ReadonlyMap<string, unknown>): void {
+function requireRef(
+  kind: string,
+  what: string,
+  ref: string | undefined,
+  map: ReadonlyMap<string, unknown>,
+): void {
   if (ref === undefined) return;
   if (!map.has(ref)) fail(kind, `references unknown "${ref}" (${what})`);
 }
 
 /** Cross-reference + invariant checks beyond per-entry schemas. */
 function validateCrossReferences(): void {
-  uniqueIds('weapon', WEAPONS.map((w) => w.id));
-  uniqueIds('ship', SHIPS.map((s) => s.id));
-  uniqueIds('enemy', ENEMIES.map((e) => e.id));
-  uniqueIds('boss', BOSSES.map((b) => b.id));
-  uniqueIds('prop', PROPS.map((p) => p.id));
-  uniqueIds('biome', BIOMES.map((b) => b.id));
-  uniqueIds('upgrade', UPGRADES.map((u) => u.id));
-  uniqueIds('mission', MISSIONS.map((m) => m.id));
-  uniqueIds('draft', DRAFTS.map((d) => d.id));
-  uniqueIds('powerup', POWERUPS.map((p) => p.id));
-  uniqueIds('difficulty', DIFFICULTIES.map((d) => d.id));
+  uniqueIds(
+    'weapon',
+    WEAPONS.map((w) => w.id),
+  );
+  uniqueIds(
+    'ship',
+    SHIPS.map((s) => s.id),
+  );
+  uniqueIds(
+    'enemy',
+    ENEMIES.map((e) => e.id),
+  );
+  uniqueIds(
+    'boss',
+    BOSSES.map((b) => b.id),
+  );
+  uniqueIds(
+    'prop',
+    PROPS.map((p) => p.id),
+  );
+  uniqueIds(
+    'biome',
+    BIOMES.map((b) => b.id),
+  );
+  uniqueIds(
+    'upgrade',
+    UPGRADES.map((u) => u.id),
+  );
+  uniqueIds(
+    'mission',
+    MISSIONS.map((m) => m.id),
+  );
+  uniqueIds(
+    'draft',
+    DRAFTS.map((d) => d.id),
+  );
+  uniqueIds(
+    'powerup',
+    POWERUPS.map((p) => p.id),
+  );
+  uniqueIds(
+    'difficulty',
+    DIFFICULTIES.map((d) => d.id),
+  );
 
   for (const s of SHIPS) {
-    for (const w of s.defaultWeapons) requireRef('ship', `defaultWeapons of ${s.id}`, w, weaponById);
+    for (const w of s.defaultWeapons)
+      requireRef('ship', `defaultWeapons of ${s.id}`, w, weaponById);
   }
   for (const e of ENEMIES) {
     requireRef('enemy', `weapon of ${e.id}`, e.weapon, weaponById);
@@ -106,7 +153,8 @@ function validateCrossReferences(): void {
   }
   for (const u of UPGRADES) {
     requireRef('upgrade', `weapon of ${u.id}`, u.weapon, weaponById);
-    if (u.kind === 'weapon' && u.maxLevel !== 1) fail('upgrade', `${u.id}: weapon unlocks are one-time`);
+    if (u.kind === 'weapon' && u.maxLevel !== 1)
+      fail('upgrade', `${u.id}: weapon unlocks are one-time`);
   }
   for (const b of BIOMES) {
     for (const p of b.props) requireRef('biome', `prop of ${b.id}`, p.prop, propById);
@@ -115,11 +163,13 @@ function validateCrossReferences(): void {
     requireRef('mission', `biome of ${m.id}`, m.biome, biomeById);
     requireRef('mission', `boss of ${m.id}`, m.boss, bossById);
     for (const w of m.waves) {
-      for (const s of w.spawns) requireRef('mission', `enemy of wave in ${m.id}`, s.enemy, enemyById);
+      for (const s of w.spawns)
+        requireRef('mission', `enemy of wave in ${m.id}`, s.enemy, enemyById);
     }
     // Waves should be scheduled in ascending order.
     for (let i = 1; i < m.waves.length; i++) {
-      if (m.waves[i].at < m.waves[i - 1].at) fail('mission', `${m.id}: waves must be time-ascending`);
+      if (m.waves[i].at < m.waves[i - 1].at)
+        fail('mission', `${m.id}: waves must be time-ascending`);
     }
   }
 }

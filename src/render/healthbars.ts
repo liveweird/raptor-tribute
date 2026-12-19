@@ -22,18 +22,27 @@ interface Bar {
 export class HealthBars {
   private bars: Bar[] = [];
 
-  constructor(scene: THREE.Scene, private camera: THREE.Camera) {
+  constructor(
+    scene: THREE.Scene,
+    private camera: THREE.Camera,
+  ) {
     const geo = new THREE.PlaneGeometry(1, 1);
     for (let i = 0; i < BAR_CAP; i++) {
       const group = new THREE.Group();
       const bgMat = new THREE.MeshBasicMaterial({
-        color: 0x0a0c10, transparent: true, opacity: 0.72,
-        depthWrite: false, toneMapped: false,
+        color: 0x0a0c10,
+        transparent: true,
+        opacity: 0.72,
+        depthWrite: false,
+        toneMapped: false,
       });
       const bg = new THREE.Mesh(geo, bgMat);
       const fillMat = new THREE.MeshBasicMaterial({
-        color: 0x7cfc7c, transparent: true, opacity: 1,
-        depthWrite: false, toneMapped: false,
+        color: 0x7cfc7c,
+        transparent: true,
+        opacity: 1,
+        depthWrite: false,
+        toneMapped: false,
       });
       const fill = new THREE.Mesh(geo, fillMat);
       fill.position.z = 0.01; // sit just in front of the backdrop
@@ -48,7 +57,12 @@ export class HealthBars {
     const q = this.camera.quaternion; // billboard toward the camera
     let used = 0;
     const drawBar = (
-      x: number, z: number, hp: number, maxHp: number, hpBar: number, radius: number,
+      x: number,
+      z: number,
+      hp: number,
+      maxHp: number,
+      hpBar: number,
+      radius: number,
     ): void => {
       if (hpBar <= 0 || used >= BAR_CAP) return;
       const bar = this.bars[used++];

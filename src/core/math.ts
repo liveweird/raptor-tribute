@@ -1,6 +1,9 @@
 export const TAU = Math.PI * 2;
 
-export interface Vec2 { x: number; z: number }
+export interface Vec2 {
+  x: number;
+  z: number;
+}
 
 export const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -10,7 +13,8 @@ export const damp = (a: number, b: number, k: number, dt: number) =>
   lerp(a, b, 1 - Math.exp(-k * dt));
 
 export function dist2(a: Vec2, b: Vec2): number {
-  const dx = a.x - b.x, dz = a.z - b.z;
+  const dx = a.x - b.x,
+    dz = a.z - b.z;
   return dx * dx + dz * dz;
 }
 

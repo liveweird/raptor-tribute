@@ -47,8 +47,13 @@ describe('content registry', () => {
     expect(content.enemies.get('hornet')!.weapon).toBe('mine');
     expect(content.enemies.get('lancer')!.weapon).toBe('lance');
     const centipede = content.enemies.get('centipede')!;
-    expect(centipede.segments.map((s) => s.role))
-      .toEqual(['gun', 'fuel', 'engine', 'radar', 'gun']);
+    expect(centipede.segments.map((s) => s.role)).toEqual([
+      'gun',
+      'fuel',
+      'engine',
+      'radar',
+      'gun',
+    ]);
   });
 
   it('boss phases start at full HP and descend', () => {
@@ -93,8 +98,13 @@ describe('content registry', () => {
 
 describe('schema guards', () => {
   const minimalWeapon = {
-    id: 'test_gun', name: 'Test', kind: 'bullet',
-    damage: 1, fireRate: 1, speed: 10, color: '#ffffff',
+    id: 'test_gun',
+    name: 'Test',
+    kind: 'bullet',
+    damage: 1,
+    fireRate: 1,
+    speed: 10,
+    color: '#ffffff',
   };
 
   it('fills weapon defaults', () => {
@@ -115,15 +125,25 @@ describe('schema guards', () => {
     const base = { id: 'u', name: 'U', desc: 'd', baseCost: 10 };
     expect(UpgradeSchema.safeParse({ ...base, kind: 'stat' }).success).toBe(false);
     expect(UpgradeSchema.safeParse({ ...base, kind: 'weapon' }).success).toBe(false);
-    expect(UpgradeSchema.safeParse({ ...base, kind: 'stat', stat: 'hull', per: 1 }).success).toBe(true);
-    expect(UpgradeSchema.safeParse({ ...base, kind: 'weapon', weapon: 'vulcan' }).success).toBe(true);
+    expect(UpgradeSchema.safeParse({ ...base, kind: 'stat', stat: 'hull', per: 1 }).success).toBe(
+      true,
+    );
+    expect(UpgradeSchema.safeParse({ ...base, kind: 'weapon', weapon: 'vulcan' }).success).toBe(
+      true,
+    );
   });
 
   it('bounds boss phase thresholds and requires at least one phase', () => {
     const phase = { pattern: { kind: 'straight' }, weapon: 'vulcan', fireRate: 1 };
     const boss = {
-      id: 'b', name: 'B', hull: 10, radius: 1, mesh: 'm', color: '#ffffff',
-      score: 1, credits: [0, 0],
+      id: 'b',
+      name: 'B',
+      hull: 10,
+      radius: 1,
+      mesh: 'm',
+      color: '#ffffff',
+      score: 1,
+      credits: [0, 0],
     };
     expect(BossSchema.safeParse({ ...boss, phases: [] }).success).toBe(false);
     expect(BossSchema.safeParse({ ...boss, phases: [{ ...phase, at: 1.5 }] }).success).toBe(false);

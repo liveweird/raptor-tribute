@@ -9,6 +9,7 @@ Releases are tagged in git and on GitHub.
 ## [0.13.0] - 2026-12-19
 
 ### Added
+
 - Alternate fire mode: hold the alt key (K / left Shift) to overrun every
   equipped gun at once — vulcan and the bonus weapon together, plus a
   widened beam corridor. It runs on a shared tank: 3s of engage time, and
@@ -23,6 +24,7 @@ Releases are tagged in git and on GitHub.
   scaled prop cap — Recruit runs a thinner, calmer field than Ace.
 
 ### Changed
+
 - The difficulty knob-set grows an `hp` multiplier: it scales enemy hulls,
   every segment of a segmented mob, and boss hulls (Recruit 0.8×, Pilot 1×,
   Ace 1.3×).
@@ -30,6 +32,7 @@ Releases are tagged in git and on GitHub.
 ## [0.12.0] - 2026-12-19
 
 ### Added
+
 - Power-up system: collectable charges for four triggerable systems —
   Aegis Field (a force-field bubble that absorbs all damage for 5s),
   Concussion Bomb (instant detonation, enemy fire swept), Cloaking Suite
@@ -54,6 +57,7 @@ Releases are tagged in git and on GitHub.
   system's colour when a charge is loosed.
 
 ### Changed
+
 - Bombs are now power-up charges: the B key is gone (the fire binding
   moved to J — guns were always autofire), and the old bomb pickup kind
   is replaced by power-up canisters.
@@ -68,6 +72,7 @@ Releases are tagged in git and on GitHub.
 ## [0.11.0] - 2026-12-19
 
 ### Added
+
 - Destructible projectiles, both ways: every round now carries hit points.
   Energy weapons (Vulcan, Lance, Prism Laser, Tidal Wave, and the enemy
   pulse/spit/fan) cannot be shot down at all; rockets, torpedoes and
@@ -90,6 +95,7 @@ Releases are tagged in git and on GitHub.
   (Lissajous trace while drifting down-field).
 
 ### Changed
+
 - Base rate of fire is far more modest: the Vulcan cannon went from 9 to
   5 rounds per second. Overdrive Emitter is what ramps it back up.
 - Venom Rounds reworked: tiers now also govern the chance a hit applies
@@ -99,6 +105,7 @@ Releases are tagged in git and on GitHub.
 ## [0.10.0] - 2026-12-19
 
 ### Added
+
 - Destructible cover rework: rocks are lighter (220 → 90 hull) and scarcer,
   drift slowly down-field while new pieces enter from the top edge, tumble
   on all three axes, and show the same overhead energy bar as enemies once
@@ -114,6 +121,7 @@ Releases are tagged in git and on GitHub.
   UNLOCKED once bought.
 
 ### Changed
+
 - Vulcan Cannon has finite range again (it was de-facto infinite): the
   Range Finder draft is what stretches its reach.
 - Background scenery rocks are lowered ground features: they stream past
@@ -122,6 +130,7 @@ Releases are tagged in git and on GitHub.
 ## [0.9.1] - 2026-12-19
 
 ### Added
+
 - Repo-resident headless smoke harness (`tools/smoke/smoke.mjs`, `npm run smoke`): builds in
   Docker, serves `dist/` from Node, drives headless Chrome over CDP and asserts boot,
   title→playing, the rogue-lite draft pick when one appears, and zero page errors.
@@ -129,6 +138,7 @@ Releases are tagged in git and on GitHub.
 ## [0.9.0] - 2026-12-19
 
 ### Added
+
 - Autofire: the guns stay hot without holding the trigger — cooldowns are
   the only firing gate.
 - Six new player weapons, all sold as shop cards: Prism Laser (a true
@@ -149,6 +159,7 @@ Releases are tagged in git and on GitHub.
   are permanent for the run and survive missions and retries.
 
 ### Changed
+
 - `hit` events, mine blasts, shield ripples and bomb detonations all have
   their own VFX/audio language; the bullet pool renders mines pulsing,
   waves as sweeping arcs and torpedoes dissolving.
@@ -156,6 +167,7 @@ Releases are tagged in git and on GitHub.
 ## [0.8.0] - 2026-12-19
 
 ### Added
+
 - Impact-VFX overhaul: damaging hits now throw a hot spark burst with a
   white-hot core, a tight impact ring and micro screen-shake; cover
   (rock/crate) impacts read as an absorbed dust puff in the cover's own
@@ -175,6 +187,7 @@ Releases are tagged in git and on GitHub.
   plane.
 
 ### Changed
+
 - `hit` game events carry `target` + `dealt` so the presentation layer can
   pick the right impact language (damaging / cover / ricochet). Enemy
   bullets hitting cover and body-contact rams now emit hit events too.
@@ -182,6 +195,7 @@ Releases are tagged in git and on GitHub.
 ## [0.7.0] - 2026-12-19
 
 ### Added
+
 - Production deployment: multi-stage `Dockerfile.prod` (Node build →
   nginx:alpine serve, gzip + immutable asset caching) as the `game`
   compose service. Default port 8787 (chosen free of collisions —
@@ -192,12 +206,14 @@ Releases are tagged in git and on GitHub.
 ## [0.6.0] - 2026-12-19
 
 ### Added
+
 - Headless verification: production bundle boots in headless Chrome with
   zero JS errors — WebGL context, bloom chain, HUD/shop/screens all mount
   and render frames (manual smoke; CI automation is backlog'd).
 - `RT_PORT` override for the compose dev-server mapping.
 
 ### Notes
+
 - Vertical slice complete: 1 biome (Cinder Reach), 1 ship + 7 shop upgrades,
   3 enemy types, 1 three-phase boss, destructible cover, bloom/lighting
   VFX, minimal HUD. See ROADMAP.md for next milestones.
@@ -205,6 +221,7 @@ Releases are tagged in git and on GitHub.
 ## [0.5.0] - 2026-12-19
 
 ### Added — playable vertical slice
+
 - Game orchestrator (`game/game.ts`): fixed-timestep 60 Hz loop decoupled
   from rendering, hit-stop freezing, state machine
   (title → mission → shop → next sortie / game over), auto-pause on tab
@@ -222,6 +239,7 @@ Releases are tagged in git and on GitHub.
 ## [0.4.0] - 2026-12-19
 
 ### Added
+
 - Three.js presentation layer (`src/render/`), strictly read-only over sim:
   - scene rig: ACES tone mapping, UnrealBloom post chain, camera shake hook
   - procedural mesh factory (interceptor, 3 enemy hulls, boss, props,
@@ -236,6 +254,7 @@ Releases are tagged in git and on GitHub.
 ## [0.3.0] - 2026-12-19
 
 ### Added
+
 - Headless simulation (`src/sim/`), pure TS — no DOM, no three.js:
   - fixed-step `stepSim` entry point (60 Hz) with a mission director
     (wave schedule, prop seeding, boss trigger, sector scaling)
@@ -250,6 +269,7 @@ Releases are tagged in git and on GitHub.
 ## [0.2.0] - 2026-12-19
 
 ### Added
+
 - Contract-first content layer: Zod schemas for weapons, ships, enemies,
   bosses, props, biomes, upgrades and missions (`content/schemas`).
 - Vertical-slice roster data: 8 weapons, 1 ship, 3 enemy types, 1 three-phase
@@ -262,6 +282,7 @@ Releases are tagged in git and on GitHub.
 ## [0.1.0] - 2026-12-19
 
 ### Added
+
 - Project scaffold: Vite + TypeScript (strict) + Three.js + Vitest.
 - Containerized toolchain: Dockerfile, docker-compose (named volume for
   `node_modules`), devcontainer config — the host machine stays clean.
@@ -271,4 +292,5 @@ Releases are tagged in git and on GitHub.
 - Repo hygiene: CHANGELOG, persistent BACKLOG, ROADMAP.
 
 ### Tests
+
 - Unit tests for RNG determinism and 2D math helpers.

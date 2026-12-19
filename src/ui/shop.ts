@@ -42,8 +42,10 @@ export class ShopView {
       const card = document.createElement('div');
       card.className = 'shop-card';
       card.dataset.index = String(i);
-      const pips = Array.from({ length: u.maxLevel }, (_, l) =>
-        `<span class="pip${l < level ? ' on' : ''}"></span>`).join('');
+      const pips = Array.from(
+        { length: u.maxLevel },
+        (_, l) => `<span class="pip${l < level ? ' on' : ''}"></span>`,
+      ).join('');
       card.innerHTML = `
         <div class="shop-card-top"><b>${i + 1}. ${u.name}</b><span class="shop-cost"></span></div>
         <p>${u.desc}</p>

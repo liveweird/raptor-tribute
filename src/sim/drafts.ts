@@ -23,9 +23,7 @@ export function grantXp(world: World, amount: number): void {
 
 /** Pick three distinct, non-maxed draft ids with the run RNG. */
 export function rollDraftOptions(world: World): string[] {
-  const bag = content.allDrafts.filter(
-    (d) => (world.run.draftLevels[d.id] ?? 0) < d.maxTier,
-  );
+  const bag = content.allDrafts.filter((d) => (world.run.draftLevels[d.id] ?? 0) < d.maxTier);
   const options: string[] = [];
   while (options.length < 3 && bag.length > 0) {
     const i = world.rng.int(0, bag.length - 1);

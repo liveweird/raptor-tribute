@@ -32,7 +32,9 @@ export class AudioEngine {
       if (this.ctx.state === 'suspended') void this.ctx.resume();
       return;
     }
-    const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const Ctor =
+      window.AudioContext ??
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     this.ctx = new Ctor();
     this.master = this.ctx.createGain();
     this.master.gain.value = this.muted ? 0 : 0.5;
@@ -59,8 +61,13 @@ export class AudioEngine {
   // ------------------------------------------------------------ synth bits
 
   private tone(
-    type: OscillatorType, f0: number, f1: number,
-    t0: number, dur: number, peak: number, dest?: AudioNode,
+    type: OscillatorType,
+    f0: number,
+    f1: number,
+    t0: number,
+    dur: number,
+    peak: number,
+    dest?: AudioNode,
   ): void {
     if (!this.ctx) return;
     const o = this.ctx.createOscillator();
@@ -76,8 +83,12 @@ export class AudioEngine {
   }
 
   private noise(
-    t0: number, dur: number, peak: number,
-    filterType: BiquadFilterType, f0: number, f1: number,
+    t0: number,
+    dur: number,
+    peak: number,
+    filterType: BiquadFilterType,
+    f0: number,
+    f1: number,
   ): void {
     if (!this.ctx || !this.noiseBuf) return;
     const src = this.ctx.createBufferSource();
@@ -95,7 +106,9 @@ export class AudioEngine {
     src.stop(t0 + dur + 0.02);
   }
 
-  private get now(): number { return this.ctx?.currentTime ?? 0; }
+  private get now(): number {
+    return this.ctx?.currentTime ?? 0;
+  }
 
   // ------------------------------------------------------------------ sfx
 
@@ -291,9 +304,25 @@ export class AudioEngine {
     }
     // Arp: cycling minor triad + octave; brighter and doubled in boss mode.
     const arp = [0, 3, 7, 12, 7, 3][s16 % 6];
-    this.tone('triangle', midi(rootMidi + 12 + arp), midi(rootMidi + 12 + arp), t, 0.09, this.bossMode ? 0.2 : 0.13, bus);
+    this.tone(
+      'triangle',
+      midi(rootMidi + 12 + arp),
+      midi(rootMidi + 12 + arp),
+      t,
+      0.09,
+      this.bossMode ? 0.2 : 0.13,
+      bus,
+    );
     if (this.bossMode && s16 % 4 === 2) {
-      this.tone('sawtooth', midi(rootMidi + 19 + arp), midi(rootMidi + 19 + arp), t, 0.08, 0.08, bus);
+      this.tone(
+        'sawtooth',
+        midi(rootMidi + 19 + arp),
+        midi(rootMidi + 19 + arp),
+        t,
+        0.08,
+        0.08,
+        bus,
+      );
     }
     // Hats.
     if (this.noiseBuf) {

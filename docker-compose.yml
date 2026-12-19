@@ -13,7 +13,7 @@ services:
       context: .
       dockerfile: Dockerfile.prod
     ports:
-      - "${RT_GAME_PORT:-8787}:80"
+      - '${RT_GAME_PORT:-8787}:80'
     restart: unless-stopped
 
   dev:
@@ -24,7 +24,7 @@ services:
     environment:
       - CHOKIDAR_USEPOLLING=1
     ports:
-      - "${RT_PORT:-5173}:5173"
+      - '${RT_PORT:-5173}:5173'
     stdin_open: true # keep tty for interactive runs
 
 volumes:

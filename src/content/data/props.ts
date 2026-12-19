@@ -6,13 +6,21 @@ import { PropSchema, type Prop } from '../schemas';
  */
 export const PROPS: Prop[] = [
   {
-    id: 'rock', name: 'Basalt Rock',
-    hull: 90, radius: 1.15, mesh: 'rock', color: '#4a4453',
+    id: 'rock',
+    name: 'Basalt Rock',
+    hull: 90,
+    radius: 1.15,
+    mesh: 'rock',
+    color: '#4a4453',
     drops: [{ kind: 'credit', chance: 0.45 }],
   },
   {
-    id: 'crate', name: 'Supply Crate',
-    hull: 60, radius: 0.7, mesh: 'crate', color: '#b08d57',
+    id: 'crate',
+    name: 'Supply Crate',
+    hull: 60,
+    radius: 0.7,
+    mesh: 'crate',
+    color: '#b08d57',
     drops: [
       { kind: 'credit', chance: 0.4 },
       { kind: 'repair', chance: 0.3 },
