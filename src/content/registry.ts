@@ -73,6 +73,9 @@ function validateCrossReferences(): void {
   for (const e of ENEMIES) {
     requireRef('enemy', `weapon of ${e.id}`, e.weapon, weaponById);
     if (e.weapon && e.fireRate === undefined) fail('enemy', `${e.id} has a weapon but no fireRate`);
+    for (const s of e.segments) {
+      requireRef('enemy', `segment weapon of ${e.id}`, s.weapon, weaponById);
+    }
   }
   for (const b of BOSSES) {
     let prev = 2;

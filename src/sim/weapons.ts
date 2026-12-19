@@ -33,6 +33,8 @@ function makeBullet(opts: VolleyOpts, angle: number): Bullet {
     owner: opts.owner,
     weaponId: w.id,
     pierceLeft: w.pierce ? Number.POSITIVE_INFINITY : (opts.pierceLeft ?? 0),
+    hp: w.hp,
+    interceptCd: 0,
     homing: w.kind === 'missile' ? w.homing : 0,
     hit: [],
     color: w.color,

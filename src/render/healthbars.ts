@@ -69,6 +69,11 @@ export class HealthBars {
     for (const e of world.enemies) {
       if (e.dead) continue;
       drawBar(e.x, e.z, e.hp, e.maxHp, e.hpBar, e.def.radius);
+      // Segmented mobs bar their pieces, not the (hidden) body.
+      for (const s of e.segments) {
+        if (s.dead) continue;
+        drawBar(s.x, s.z, s.hp, s.maxHp, s.hpBar, s.def.radius);
+      }
     }
     // Destructible cover shows the same energy bar once it has been hit.
     for (const pr of world.props) {

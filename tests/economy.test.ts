@@ -49,6 +49,15 @@ describe('computeStats', () => {
     expect(s.shieldRegen).toBeCloseTo(aegis.per2!);
   });
 
+  it('rolls poison and freeze chances from draft tiers', () => {
+    const venom = content.drafts.get('venom')!;
+    const cryo = content.drafts.get('cryo')!;
+    const s = computeStats(ship, {}, { venom: 2, cryo: 1 });
+    expect(s.poisonChance).toBeCloseTo(venom.per * 2);
+    expect(s.poisonDps).toBeCloseTo(venom.per2! * 2);
+    expect(s.freezeChance).toBeCloseTo(cryo.per);
+  });
+
   it('ignores unknown upgrade ids', () => {
     const s = computeStats(ship, { not_a_real_upgrade: 99 });
     expect(s.maxHull).toBe(ship.hull);

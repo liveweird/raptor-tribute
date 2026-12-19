@@ -6,7 +6,7 @@ import { clamp } from '../core/math';
 import { content } from '../content/registry';
 import type { Biome, Enemy, Mission, Prop, Wave } from '../content/schemas';
 import type { EnemyEntity, World } from './world';
-import { PROP_DRIFT } from './world';
+import { PROP_DRIFT, SEGMENT_SPACING } from './world';
 
 export interface DirectorState {
   phase: 'waves' | 'boss' | 'done';
@@ -27,13 +27,30 @@ export const hpScale = (world: World): number => 1 + 0.4 * (world.run.sector - 1
 
 export function spawnEnemy(world: World, def: Enemy, x: number, z: number, scale = 1): EnemyEntity {
   const hp = Math.round(def.hull * scale);
+  const segments = def.segments.map((seg, i) => {
+    const segHp = Math.round(seg.hull * scale);
+    return {
+      id: world.nextId++,
+      def: seg,
+      color: def.color,
+      hp: segHp, maxHp: segHp,
+      dist: (i + 1) * SEGMENT_SPACING,
+      x, z,
+      flash: 0,
+      hpBar: 0,
+      fireTimer: world.rng.range(0.3, 1), // desync segment volleys
+      dead: false,
+    };
+  });
   const e: EnemyEntity = {
     id: world.nextId++,
     def,
     x, z,
     baseX: x, baseZ: z,
     t: 0,
-    hp, maxHp: hp,
+    // Segmented mobs: the aggregate hull is the sum of the pieces.
+    hp: segments.length > 0 ? segments.reduce((n, s) => n + s.maxHp, 0) : hp,
+    maxHp: segments.length > 0 ? segments.reduce((n, s) => n + s.maxHp, 0) : hp,
     fireTimer: world.rng.range(0.4, 1.2), // desync volleys
     burstQueue: 0,
     burstTimer: 0,
@@ -47,6 +64,8 @@ export function spawnEnemy(world: World, def: Enemy, x: number, z: number, scale
     poisonDps: 0,
     poisonT: 0,
     poisonTick: 0,
+    freezeT: 0,
+    segments,
     dead: false,
   };
   world.enemies.push(e);

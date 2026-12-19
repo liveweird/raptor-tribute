@@ -9,7 +9,7 @@ import type { RNG } from '../core/rng';
 import { makeRng } from '../core/rng';
 import { content } from '../content/registry';
 import type {
-  Boss, Enemy, MovePattern, Prop, Ship,
+  Boss, Enemy, MovePattern, Prop, Segment, Ship,
 } from '../content/schemas';
 import type { DirectorState } from './director';
 import { computeStats, type PlayerStats } from './economy';
@@ -56,6 +56,16 @@ export const POISON_DURATION = 3;
 export const POISON_TICK = 0.5;
 /** Explosive rounds: blast radius on a vulcan kill. */
 export const EXPLOSIVE_RADIUS = 2.6;
+/** Cryo Rounds: seconds a frozen target's movement is held. */
+export const FREEZE_DURATION = 1.5;
+/** Seconds between projectile-vs-projectile hit exchanges. */
+export const INTERCEPT_CD = 0.25;
+/** Multi-segment mobs: trail spacing, fuel blast, engine slow, radar jitter. */
+export const SEGMENT_SPACING = 0.85;
+export const FUEL_BLAST_RADIUS = 3.2;
+export const FUEL_BLAST_DAMAGE = 40;
+export const ENGINE_SLOW = 0.6; // speed multiplier per destroyed engine
+export const ERRATIC_JITTER = 6; // rad/s-equivalent wander once radar dies
 /** Pickup magnetism: base attraction radius (drafts widen it). */
 export const MAGNET_BASE = 5.5;
 /** Chance a kill drops an unlocked bonus weapon. */
@@ -72,6 +82,12 @@ export interface Bullet {
   /** Extra targets this round may pass through; 0 = dies on first hit,
    *  Infinity for weapons that pierce by definition. */
   pierceLeft: number;
+  /** Hits this projectile survives before being shot down; 0 = energy
+   *  round, immune to interception. */
+  hp: number;
+  /** Seconds until this round may trade hits with another projectile
+   *  again — keeps one round from shredding its target over many ticks. */
+  interceptCd: number;
   /** Missile turn rate (rad/s); 0 = dumbfire. */
   homing: number;
   /** Ids already damaged by a piercing round. */
@@ -85,6 +101,26 @@ export interface Bullet {
 export interface SplineState {
   /** Distance travelled along the path, units. */
   dist: number;
+}
+
+/** One piece of a multi-segment mob. Roles bite differently when destroyed:
+ *  gun stops firing, fuel detonates, engine slows the mob, radar makes it
+ *  move erratically. */
+export interface SegmentState {
+  id: number;
+  def: Segment;
+  /** Copy of the parent's registry colour, for the renderer. */
+  color: string;
+  hp: number; maxHp: number;
+  /** Trail distance behind the head, units. */
+  dist: number;
+  x: number; z: number;
+  flash: number;
+  /** Seconds until the segment's overhead bar fades; refreshed on hit. */
+  hpBar: number;
+  /** Gun segments: countdown to the next volley. */
+  fireTimer: number;
+  dead: boolean;
 }
 
 export interface EnemyEntity {
@@ -115,6 +151,10 @@ export interface EnemyEntity {
   poisonT: number;
   /** Accumulator for poison damage chunks. */
   poisonTick: number;
+  /** Seconds of remaining cryo freeze: >0 ⇒ movement is held. */
+  freezeT: number;
+  /** Multi-segment mob pieces; empty for plain enemies. */
+  segments: SegmentState[];
   dead: boolean;
 }
 
@@ -209,7 +249,7 @@ export type GameEvent =
       /** Damage actually applied; 0 ⇒ ricocheted off armor / i-frames. */
       dealt: number;
     }
-  | { t: 'kill'; x: number; z: number; kind: 'enemy' | 'boss' | 'prop'; color: string; scale: number }
+  | { t: 'kill'; x: number; z: number; kind: 'enemy' | 'boss' | 'prop' | 'bullet'; color: string; scale: number }
   | { t: 'propBreak'; x: number; z: number; color: string }
   | { t: 'pickup'; x: number; z: number; kind: 'credit' | 'repair' | 'shield' | 'speed' | 'bomb' | 'weapon'; value: number }
   | { t: 'blast'; x: number; z: number; radius: number; color: string }

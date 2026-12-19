@@ -4,14 +4,14 @@
  */
 import { clamp, damp } from '../core/math';
 import { content } from '../content/registry';
-import { damageBoss, damageEnemy } from './combat';
+import { damageBoss, damageEnemyPart } from './combat';
 import { movePatterned, nearestPlayerAngle, sampleSpline } from './movement';
 import { spawnRing, spawnVolley } from './weapons';
 import type { BossPhase, Weapon } from '../content/schemas';
 import type { BossEntity, EnemyEntity, InputState, PlayerEntity, World } from './world';
 import {
-  BOMB_BOSS_DAMAGE, BOMB_CAP, BOMB_CD, BOMB_DAMAGE, COMPANION_RATE, PHASE_INVULN,
-  POISON_TICK, SPEED_MULT,
+  BOMB_BOSS_DAMAGE, BOMB_CAP, BOMB_CD, BOMB_DAMAGE, COMPANION_RATE, ENGINE_SLOW,
+  ERRATIC_JITTER, PHASE_INVULN, POISON_TICK, SPEED_MULT,
 } from './world';
 
 /** Poison tick colour (Venom Rounds draft). */
@@ -118,7 +118,7 @@ function stepBeam(world: World, p: PlayerEntity, weapon: Weapon, dt: number): vo
   for (const e of world.enemies) {
     if (e.dead || e.z > p.z) continue; // the beam only cuts up-field
     if (Math.abs(e.x - p.x) > half + e.def.radius) continue;
-    const dealt = damageEnemy(world, e, chunk);
+    const dealt = damageEnemyPart(world, e, chunk);
     world.events.push({ t: 'hit', x: e.x, z: e.z, color: weapon.color, target: 'enemy', dealt });
   }
   const boss = world.boss;
@@ -136,7 +136,7 @@ function detonateBomb(world: World, p: PlayerEntity): void {
   world.events.push({ t: 'bomb', x: p.x, z: p.z });
   for (const e of world.enemies) {
     if (e.dead) continue;
-    const dealt = damageEnemy(world, e, BOMB_DAMAGE);
+    const dealt = damageEnemyPart(world, e, BOMB_DAMAGE);
     world.events.push({ t: 'hit', x: e.x, z: e.z, color: '#ffd166', target: 'enemy', dealt });
   }
   const boss = world.boss;
@@ -160,7 +160,6 @@ export function stepEnemies(world: World, dt: number): void {
   const b = world.bounds;
   for (const e of world.enemies) {
     if (e.dead) continue;
-    e.t += dt;
     e.flash = Math.max(0, e.flash - dt);
     e.armor = Math.max(0, e.armor - dt);
     e.hpBar = Math.max(0, e.hpBar - dt);
@@ -170,7 +169,7 @@ export function stepEnemies(world: World, dt: number): void {
       e.poisonTick += dt;
       while (e.poisonTick >= POISON_TICK) {
         e.poisonTick -= POISON_TICK;
-        const dealt = damageEnemy(world, e, e.poisonDps * POISON_TICK);
+        const dealt = damageEnemyPart(world, e, e.poisonDps * POISON_TICK);
         if (dealt > 0) {
           world.events.push({
             t: 'hit', x: e.x, z: e.z, color: POISON_COLOR, target: 'enemy', dealt,
@@ -178,7 +177,25 @@ export function stepEnemies(world: World, dt: number): void {
         }
       }
     }
-    movePatterned(e, e.def.pattern, e.def.speed, dt, world);
+    // Movement: cryo freeze holds it — pattern clock and all — dead
+    // engines slow the mob, a dead radar makes it wander erratically.
+    if (e.freezeT > 0) {
+      e.freezeT -= dt;
+    } else {
+      e.t += dt;
+      movePatterned(e, e.def.pattern, mobSpeed(e), dt, world);
+      if (e.segments.some((s) => s.def.role === 'radar' && s.dead)) {
+        e.x += world.rng.range(-1, 1) * ERRATIC_JITTER * dt;
+        e.z += world.rng.range(-1, 1) * ERRATIC_JITTER * dt;
+      }
+    }
+    stepSegments(world, e, dt);
+
+    // Segmented mobs shoot from their gun pieces, not a body gun.
+    if (e.segments.length > 0) {
+      if (e.z > b.maxZ + 6) e.dead = true; // escaped past the player
+      continue;
+    }
 
     if (e.def.weapon && e.def.fireRate) {
       if (e.burstQueue > 0) {
@@ -200,6 +217,43 @@ export function stepEnemies(world: World, dt: number): void {
       }
     }
     if (e.z > b.maxZ + 6) e.dead = true; // escaped past the player
+  }
+}
+
+/** Mob speed: every destroyed engine piece drags it down. */
+function mobSpeed(e: EnemyEntity): number {
+  let speed = e.def.speed;
+  const deadEngines = e.segments.filter((s) => s.def.role === 'engine' && s.dead).length;
+  for (let i = 0; i < deadEngines; i++) speed *= ENGINE_SLOW;
+  return speed;
+}
+
+/**
+ * Segments trail the head along its facing; gun pieces loose volleys at
+ * the nearest player on their own cadence. The mob-death check lives in
+ * damageSegment (the only way a piece dies).
+ */
+function stepSegments(world: World, e: EnemyEntity, dt: number): void {
+  if (e.segments.length === 0) return;
+  const dirX = Math.cos(e.aimAngle);
+  const dirZ = Math.sin(e.aimAngle);
+  for (const s of e.segments) {
+    s.flash = Math.max(0, s.flash - dt);
+    s.hpBar = Math.max(0, s.hpBar - dt);
+    if (s.dead) continue;
+    s.x = e.x - dirX * s.dist;
+    s.z = e.z - dirZ * s.dist;
+    if (s.def.role === 'gun' && s.def.weapon && s.def.fireRate) {
+      s.fireTimer -= dt;
+      if (s.fireTimer <= 0) {
+        const weapon = content.weapons.get(s.def.weapon);
+        if (weapon) {
+          const angle = nearestPlayerAngle(world, s.x, s.z);
+          spawnVolley(world, { x: s.x, z: s.z, angle, weapon, owner: 'enemy' });
+        }
+        s.fireTimer = 1 / s.def.fireRate;
+      }
+    }
   }
 }
 

@@ -44,8 +44,13 @@ export const DRAFTS: Draft[] = [
   },
   {
     id: 'venom', name: 'Venom Rounds', stat: 'poison',
-    desc: 'Vulcan hits poison: 8 dmg/s for 3s per tier.',
-    per: 8, maxTier: 3,
+    desc: 'Vulcan hits have a +25% chance per tier to poison: +8 dmg/s.',
+    per: 0.25, per2: 8, maxTier: 3,
+  },
+  {
+    id: 'cryo', name: 'Cryo Rounds', stat: 'freeze',
+    desc: '+12% chance per tier to freeze a target\'s movement for 1.5s on hit.',
+    per: 0.12, maxTier: 3,
   },
   {
     id: 'explosive_rounds', name: 'Explosive Rounds', stat: 'explosive',

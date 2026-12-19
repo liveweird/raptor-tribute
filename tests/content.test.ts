@@ -33,7 +33,22 @@ describe('content registry', () => {
         expect(content.weapons.has(e.weapon), `${e.id} → ${e.weapon}`).toBe(true);
         expect(e.fireRate).toBeGreaterThan(0);
       }
+      for (const s of e.segments) {
+        if (s.role === 'gun') {
+          expect(s.weapon != null && content.weapons.has(s.weapon), `${e.id} segment`).toBe(true);
+          expect(s.fireRate).toBeGreaterThan(0);
+        }
+      }
     }
+  });
+
+  it('the roster arms itself with player-grade ordnance', () => {
+    expect(content.enemies.get('hellstorm')!.weapon).toBe('rocket');
+    expect(content.enemies.get('hornet')!.weapon).toBe('mine');
+    expect(content.enemies.get('lancer')!.weapon).toBe('lance');
+    const centipede = content.enemies.get('centipede')!;
+    expect(centipede.segments.map((s) => s.role))
+      .toEqual(['gun', 'fuel', 'engine', 'radar', 'gun']);
   });
 
   it('boss phases start at full HP and descend', () => {

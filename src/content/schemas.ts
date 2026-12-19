@@ -44,6 +44,11 @@ export const WeaponSchema = z
     homing: z.number().min(0).default(0),
     /** Projectile lifetime in seconds. */
     life: z.number().positive().default(2.5),
+    /**
+     * Projectile hit points — how many opposing hits it survives before
+     * being shot down. 0 = energy round: cannot be destroyed at all.
+     */
+    hp: z.number().int().min(0).default(1),
     /** Special rules: mine = proximity fuse + blast, torpedo/wave = render rules. */
     behavior: WeaponBehavior.default('standard'),
     color: Color,
@@ -106,8 +111,44 @@ export const MovePatternSchema = z.discriminatedUnion('kind', [
     speed: z.number().positive(),
     loop: z.boolean().default(false),
   }),
+  z.object({
+    kind: z.literal('zigzag'),
+    /** Lateral amplitude, units. */
+    amp: z.number().positive(),
+    /** Seconds for one full left-right cycle. */
+    period: z.number().positive(),
+  }),
+  z.object({
+    kind: z.literal('figure8'),
+    ampX: z.number().positive(),
+    ampZ: z.number().positive(),
+    /** Angular frequency, rad/s. */
+    freq: z.number().positive(),
+  }),
 ]);
 export type MovePattern = z.infer<typeof MovePatternSchema>;
+
+// ------------------------------------------------------------- segments
+
+/** Role of a multi-segment mob piece; each role changes on destruction. */
+export const SegmentRole = z.enum(['gun', 'fuel', 'engine', 'radar']);
+
+export const SegmentSchema = z
+  .object({
+    role: SegmentRole,
+    hull: z.number().positive(),
+    radius: z.number().positive().default(0.45),
+    /** Key into the render-side mesh factory. */
+    mesh: z.string().min(1).default('drone'),
+    /** gun segments: what they shoot and how often. */
+    weapon: Id.optional(),
+    fireRate: z.number().positive().optional(),
+  })
+  .refine(
+    (s) => s.role !== 'gun' || (s.weapon != null && s.fireRate != null),
+    { message: 'gun segments need weapon and fireRate' },
+  );
+export type Segment = z.infer<typeof SegmentSchema>;
 
 // ---------------------------------------------------------------- enemies
 
@@ -139,6 +180,11 @@ export const EnemySchema = z.object({
   mesh: z.string().min(1),
   color: Color,
   drops: z.array(DropSchema).default([]),
+  /**
+   * Multi-segment mob: pieces attached to one hull. Empty = plain enemy.
+   * The mob dies only when every segment is destroyed.
+   */
+  segments: z.array(SegmentSchema).default([]),
 });
 export type Enemy = z.infer<typeof EnemySchema>;
 
@@ -246,7 +292,7 @@ export type Upgrade = z.infer<typeof UpgradeSchema>;
 /** In-run tiered upgrades, drafted pick-1-of-3 on XP level-up. */
 export const DraftStat = z.enum([
   'fireRate', 'range', 'companions', 'hull', 'shield',
-  'pierce', 'magnet', 'poison', 'explosive',
+  'pierce', 'magnet', 'poison', 'explosive', 'freeze',
 ]);
 
 export const DraftSchema = z.object({

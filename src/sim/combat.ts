@@ -9,10 +9,12 @@ import { circlesOverlap } from '../core/math';
 import { content } from '../content/registry';
 import type { Drop } from '../content/schemas';
 import type {
-  BossEntity, Bullet, EnemyEntity, PickupEntity, PlayerEntity, PropEntity, World,
+  BossEntity, Bullet, EnemyEntity, PickupEntity, PlayerEntity, PropEntity,
+  SegmentState, World,
 } from './world';
 import {
-  BOMB_CAP, EXPLOSIVE_RADIUS, HP_BAR_DURATION, MAGNET_BASE, POISON_DURATION,
+  BOMB_CAP, EXPLOSIVE_RADIUS, FUEL_BLAST_DAMAGE, FUEL_BLAST_RADIUS,
+  FREEZE_DURATION, HP_BAR_DURATION, INTERCEPT_CD, MAGNET_BASE, POISON_DURATION,
   SHIELD_REGEN_DELAY, SHIELD_DURATION, SPEED_DURATION, WEAPON_DROP_CHANCE,
   equipBonusWeapon,
 } from './world';
@@ -41,8 +43,8 @@ export function stepBullets(world: World, dt: number): void {
     for (const bullet of arr) {
       if (bullet.dead) continue;
       steerHoming(bullet, world, dt);
-      // Mines decelerate to a hover once thrown.
-      if (bullet.owner === 'player' && behaviorOf(bullet) === 'mine') {
+      // Mines decelerate to a hover once thrown (either side).
+      if (behaviorOf(bullet) === 'mine') {
         const drag = Math.exp(-2.6 * dt);
         bullet.vx *= drag;
         bullet.vz *= drag;
@@ -50,6 +52,7 @@ export function stepBullets(world: World, dt: number): void {
       bullet.x += bullet.vx * dt;
       bullet.z += bullet.vz * dt;
       bullet.life -= dt;
+      bullet.interceptCd = Math.max(0, bullet.interceptCd - dt);
       if (bullet.life <= 0
         || bullet.x < b.minX - 4 || bullet.x > b.maxX + 4
         || bullet.z < b.minZ - 8 || bullet.z > b.maxZ + 4) {
@@ -102,12 +105,61 @@ export function damageEnemy(world: World, e: EnemyEntity, damage: number): numbe
   e.flash = 0.12;
   e.hpBar = HP_BAR_DURATION;
   if (e.hp > 0) return damage;
+  killEnemy(world, e);
+  return damage;
+}
+
+/** The shared kill path: score, XP, boom, loot. */
+export function killEnemy(world: World, e: EnemyEntity): void {
   e.dead = true;
   world.run.score += e.def.score;
-  grantXp(world, e.def.score); // kills feed the rogue-lite draft
+  grantXp(world, e.def.score);
   world.events.push({ t: 'kill', x: e.x, z: e.z, kind: 'enemy', color: e.def.color, scale: e.def.radius });
   dropLoot(world, e.x, e.z, e.def.credits, e.def.drops);
+}
+
+/**
+ * Damage one segment of a multi-segment mob. Roles bite on destruction:
+ * fuel detonates against nearby players; engines/radars/guns are handled
+ * by the movement and firing systems. The mob dies when every piece is
+ * gone.
+ */
+export function damageSegment(
+  world: World, e: EnemyEntity, s: SegmentState, damage: number,
+): number {
+  if (e.dead || s.dead) return 0;
+  s.hp -= damage;
+  s.flash = 0.12;
+  s.hpBar = HP_BAR_DURATION;
+  e.hp = e.segments.reduce((n, seg) => n + Math.max(0, seg.hp), 0);
+  if (s.hp > 0) return damage;
+  s.dead = true;
+  world.events.push({
+    t: 'kill', x: s.x, z: s.z, kind: 'enemy', color: e.def.color, scale: s.def.radius,
+  });
+  if (s.def.role === 'fuel') {
+    // Fuel piece: detonate, scorching any player caught close by.
+    world.events.push({ t: 'blast', x: s.x, z: s.z, radius: FUEL_BLAST_RADIUS, color: '#ffa502' });
+    for (const p of world.players) {
+      if (!p.alive || p.invuln > 0) continue;
+      const r = FUEL_BLAST_RADIUS + p.ship.radius;
+      if ((p.x - s.x) ** 2 + (p.z - s.z) ** 2 > r * r) continue;
+      hurtPlayer(world, p, FUEL_BLAST_DAMAGE);
+    }
+  }
+  if (e.segments.every((seg) => seg.dead)) killEnemy(world, e);
   return damage;
+}
+
+/**
+ * Damage whatever part of an enemy a sourceless hit should land on:
+ * a segmented mob's first living piece, or the body itself.
+ */
+export function damageEnemyPart(world: World, e: EnemyEntity, damage: number): number {
+  if (e.segments.length === 0) return damageEnemy(world, e, damage);
+  const s = e.segments.find((seg) => !seg.dead);
+  if (!s) return 0;
+  return damageSegment(world, e, s, damage);
 }
 
 export function damageProp(world: World, p: PropEntity, damage: number): number {
@@ -268,6 +320,9 @@ export function stepPickups(world: World, dt: number): void {
 // ----------------------------------------------------------- collisions
 
 export function collide(world: World): void {
+  // Opposing fire intercepts destructible projectiles first.
+  interceptShots(world);
+
   // Player bullets → enemies → boss → cover.
   for (const bullet of world.bullets) {
     if (bullet.dead) continue;
@@ -281,21 +336,47 @@ export function collide(world: World): void {
 
     for (const e of world.enemies) {
       if (e.dead || bullet.hit.includes(e.id)) continue;
+
+      // Segmented mobs: rounds land on the piece they intersect.
+      if (e.segments.length > 0) {
+        let seg: SegmentState | null = null;
+        for (const s of e.segments) {
+          if (s.dead) continue;
+          if (circlesOverlap(bullet, bullet.radius, s, s.def.radius)) { seg = s; break; }
+        }
+        if (!seg) continue;
+        const segDealt = damageSegment(world, e, seg, bullet.damage);
+        world.events.push({ t: 'hit', x: bullet.x, z: bullet.z, color: bullet.color, target: 'enemy', dealt: segDealt });
+        if (segDealt === 0) { bullet.dead = true; break; }
+        if (bullet.owner === 'player') {
+          const shooter = world.players.find((pl) => pl.alive);
+          if (shooter) tryFreeze(world, shooter, e);
+        }
+        if (bullet.pierceLeft > 0) { bullet.pierceLeft--; bullet.hit.push(e.id); }
+        else { bullet.dead = true; break; }
+        continue;
+      }
+
       if (!circlesOverlap(bullet, bullet.radius, e, e.def.radius)) continue;
       const dealt = damageEnemy(world, e, bullet.damage);
       world.events.push({ t: 'hit', x: bullet.x, z: bullet.z, color: bullet.color, target: 'enemy', dealt });
       if (dealt === 0) { bullet.dead = true; break; } // armor deflects the round
-      // Vulcan specializations (drafts): poison on hit, blasts on kill.
-      if (bullet.owner === 'player' && bullet.weaponId === 'vulcan') {
+      if (bullet.owner === 'player') {
         const shooter = world.players.find((pl) => pl.alive);
         if (shooter) {
-          if (shooter.stats.poisonDps > 0 && !e.dead) {
-            e.poisonDps = shooter.stats.poisonDps;
-            e.poisonT = POISON_DURATION;
-            e.poisonTick = 0;
-          }
-          if (e.dead && shooter.stats.explosive > 0) {
-            vulcanBlast(world, e.x, e.z, shooter.stats.explosive);
+          // Cryo Rounds: any hit may freeze the target's movement.
+          tryFreeze(world, shooter, e);
+          // Vulcan specializations (drafts): poison on hit, blasts on kill.
+          if (bullet.weaponId === 'vulcan') {
+            if (shooter.stats.poisonDps > 0 && !e.dead
+              && world.rng.chance(shooter.stats.poisonChance)) {
+              e.poisonDps = shooter.stats.poisonDps;
+              e.poisonT = POISON_DURATION;
+              e.poisonTick = 0;
+            }
+            if (e.dead && shooter.stats.explosive > 0) {
+              vulcanBlast(world, e.x, e.z, shooter.stats.explosive);
+            }
           }
         }
       }
@@ -325,6 +406,11 @@ export function collide(world: World): void {
   // Enemy bullets → players → cover (cover works both ways).
   for (const bullet of world.eBullets) {
     if (bullet.dead) continue;
+    // CPU mines fuse on the players exactly like the player's fuse on enemies.
+    if (behaviorOf(bullet) === 'mine') {
+      if (mineArmed(world, bullet)) detonateMine(world, bullet);
+      continue;
+    }
     for (const p of world.players) {
       if (!p.alive || p.invuln > 0) continue;
       if (!circlesOverlap(bullet, bullet.radius, p, p.ship.radius)) continue;
@@ -350,7 +436,7 @@ export function collide(world: World): void {
       if (!p.alive || p.invuln > 0) continue;
       if (!circlesOverlap(e, e.def.radius, p, p.ship.radius)) continue;
       hurtPlayer(world, p, CONTACT_DAMAGE);
-      const dealt = damageEnemy(world, e, CONTACT_ENEMY_DAMAGE);
+      const dealt = damageEnemyPart(world, e, CONTACT_ENEMY_DAMAGE);
       world.events.push({ t: 'hit', x: e.x, z: e.z, color: e.def.color, target: 'enemy', dealt });
       break;
     }
@@ -378,15 +464,66 @@ function vulcanBlast(world: World, x: number, z: number, damage: number): void {
     if (e.dead) continue;
     const r = EXPLOSIVE_RADIUS + e.def.radius;
     if ((e.x - x) ** 2 + (e.z - z) ** 2 > r * r) continue;
-    const dealt = damageEnemy(world, e, damage);
+    const dealt = damageEnemyPart(world, e, damage);
     if (dealt > 0) {
       world.events.push({ t: 'hit', x, z, color: '#ffa502', target: 'enemy', dealt });
     }
   }
 }
 
+/**
+ * Opposing fire intercepts destructible projectiles. Energy rounds (hp 0)
+ * are immune and simply carry on; ordnance trades hp with whatever it
+ * intersects — rockets and torpedoes pop in a single hit, mines soak a
+ * few. Works both ways: the CPU shoots down the player's rockets, and the
+ * player can knock enemy missiles out of the air.
+ */
+function interceptShots(world: World): void {
+  for (const a of world.bullets) {
+    if (a.dead || a.interceptCd > 0) continue;
+    for (const b of world.eBullets) {
+      if (b.dead || b.interceptCd > 0) continue;
+      if (!circlesOverlap(a, a.radius, b, b.radius)) continue;
+      if (b.hp > 0) {
+        b.hp--;
+        if (b.hp <= 0) {
+          b.dead = true;
+          world.events.push({ t: 'kill', x: b.x, z: b.z, kind: 'bullet', color: b.color, scale: 0.3 });
+        }
+      }
+      // The attacker trades hits back unless it is an energy round.
+      if (a.hp > 0) {
+        a.hp--;
+        if (a.hp <= 0) {
+          a.dead = true;
+          world.events.push({ t: 'kill', x: a.x, z: a.z, kind: 'bullet', color: a.color, scale: 0.3 });
+        }
+      }
+      // One exchange per round-pair window: no shred-over-many-ticks.
+      a.interceptCd = INTERCEPT_CD;
+      b.interceptCd = INTERCEPT_CD;
+      if (a.dead) break;
+    }
+  }
+}
+
+/** Cryo Rounds: a hit may freeze the target's movement for a beat. */
+function tryFreeze(world: World, shooter: PlayerEntity, e: EnemyEntity): void {
+  if (shooter.stats.freezeChance <= 0) return;
+  if (world.rng.chance(shooter.stats.freezeChance)) e.freezeT = FREEZE_DURATION;
+}
+
 /** True when an enemy or the boss has drifted into the mine's fuse. */
 function mineArmed(world: World, mine: Bullet): boolean {
+  if (mine.owner === 'enemy') {
+    // CPU mines fuse on the players instead.
+    for (const p of world.players) {
+      if (!p.alive || p.invuln > 0) continue;
+      const r = MINE_TRIGGER + p.ship.radius;
+      if ((p.x - mine.x) ** 2 + (p.z - mine.z) ** 2 <= r * r) return true;
+    }
+    return false;
+  }
   for (const e of world.enemies) {
     if (e.dead) continue;
     const r = MINE_TRIGGER + e.def.radius;
@@ -404,11 +541,21 @@ function mineArmed(world: World, mine: Bullet): boolean {
 function detonateMine(world: World, mine: Bullet): void {
   mine.dead = true;
   world.events.push({ t: 'blast', x: mine.x, z: mine.z, radius: MINE_BLAST, color: mine.color });
+  if (mine.owner === 'enemy') {
+    // CPU mines scorch the players.
+    for (const p of world.players) {
+      if (!p.alive) continue;
+      const r = MINE_BLAST + p.ship.radius;
+      if ((p.x - mine.x) ** 2 + (p.z - mine.z) ** 2 > r * r) continue;
+      hurtPlayer(world, p, mine.damage);
+    }
+    return;
+  }
   for (const e of world.enemies) {
     if (e.dead) continue;
     const r = MINE_BLAST + e.def.radius;
     if ((e.x - mine.x) ** 2 + (e.z - mine.z) ** 2 > r * r) continue;
-    const dealt = damageEnemy(world, e, mine.damage);
+    const dealt = damageEnemyPart(world, e, mine.damage);
     world.events.push({ t: 'hit', x: e.x, z: e.z, color: mine.color, target: 'enemy', dealt });
   }
   const boss = world.boss;

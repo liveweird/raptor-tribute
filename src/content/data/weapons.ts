@@ -8,9 +8,12 @@ export const WEAPONS: Weapon[] = [
   // --- player arms ---
   {
     id: 'vulcan', name: 'Vulcan Cannon', kind: 'bullet',
-    damage: 6, fireRate: 9, speed: 36, spread: 0.02,
+    // Deliberately modest baseline — Overdrive Emitter is what ramps it.
+    damage: 6, fireRate: 5, speed: 36, spread: 0.02,
     // Finite range: the Range Finder draft is what stretches it.
     life: 0.8,
+    // Energy round: cannot be shot down (see the projectile `hp` rule).
+    hp: 0,
     color: '#7df9ff', size: 0.14,
   },
   {
@@ -20,7 +23,7 @@ export const WEAPONS: Weapon[] = [
   },
   {
     id: 'lance', name: 'Lance Beam', kind: 'laser',
-    damage: 24, fireRate: 2.2, speed: 62, pierce: true,
+    damage: 24, fireRate: 2.2, speed: 62, pierce: true, hp: 0,
     color: '#ff5d8f', size: 0.2, life: 1.4,
   },
   {
@@ -31,13 +34,13 @@ export const WEAPONS: Weapon[] = [
   {
     // Sustained laser: a damaging corridor, not a projectile.
     id: 'ray', name: 'Prism Laser', kind: 'beam',
-    damage: 62, fireRate: 10,
+    damage: 62, fireRate: 10, hp: 0,
     color: '#ff3b6b', size: 0.85,
   },
   {
     // Thrown mines decelerate, hover, and proximity-detonate.
     id: 'mine', name: 'Hornet Mines', kind: 'bullet', behavior: 'mine',
-    damage: 48, fireRate: 0.9, speed: 7, count: 2, spread: 0.6,
+    damage: 48, fireRate: 0.9, speed: 7, count: 2, spread: 0.6, hp: 3,
     color: '#f6b93b', size: 0.22, life: 6.5,
   },
   {
@@ -61,7 +64,7 @@ export const WEAPONS: Weapon[] = [
   {
     // Wide piercing wall of energy; hits everything it sweeps over once.
     id: 'wave', name: 'Tidal Wave', kind: 'bullet', behavior: 'wave',
-    damage: 28, fireRate: 0.75, speed: 15, pierce: true,
+    damage: 28, fireRate: 0.75, speed: 15, pierce: true, hp: 0,
     color: '#3ad1ff', size: 3, life: 1.7,
   },
   {
@@ -73,17 +76,17 @@ export const WEAPONS: Weapon[] = [
   // --- enemy arms ---
   {
     id: 'pulse', name: 'Pulse', kind: 'bullet',
-    damage: 8, fireRate: 1.1, speed: 16,
+    damage: 8, fireRate: 1.1, speed: 16, hp: 0,
     color: '#ff6b6b', size: 0.16,
   },
   {
     id: 'spit', name: 'Spit', kind: 'bullet',
-    damage: 5, fireRate: 1.6, speed: 20,
+    damage: 5, fireRate: 1.6, speed: 20, hp: 0,
     color: '#ff9f43', size: 0.13,
   },
   {
     id: 'fan', name: 'Fan Spray', kind: 'bullet',
-    damage: 6, fireRate: 0.9, speed: 15, count: 5, spread: 0.95,
+    damage: 6, fireRate: 0.9, speed: 15, count: 5, spread: 0.95, hp: 0,
     color: '#f368e0', size: 0.15,
   },
   {

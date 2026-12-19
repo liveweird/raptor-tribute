@@ -27,8 +27,12 @@ export interface PlayerStats {
   magnet: number;
   /** Poison damage per second applied by vulcan hits (Venom Rounds). */
   poisonDps: number;
+  /** Chance a vulcan hit applies its poison (Venom Rounds). */
+  poisonChance: number;
   /** Blast damage when a vulcan round kills (Explosive Rounds). */
   explosive: number;
+  /** Chance a hit freezes the target's movement (Cryo Rounds). */
+  freezeChance: number;
 }
 
 /** Cost of the *next* level. Infinity when maxed out. */
@@ -54,7 +58,9 @@ export function computeStats(
   let vulcanPierce = 0;
   let magnet = 0;
   let poisonDps = 0;
+  let poisonChance = 0;
   let explosive = 0;
+  let freezeChance = 0;
 
   for (const u of content.allUpgrades) {
     if (u.kind !== 'stat' || u.stat === undefined || u.per === undefined) continue;
@@ -82,8 +88,12 @@ export function computeStats(
         break;
       case 'pierce': vulcanPierce += Math.round(d.per) * lvl; break;
       case 'magnet': magnet += d.per * lvl; break;
-      case 'poison': poisonDps += d.per * lvl; break;
+      case 'poison':
+        poisonChance += d.per * lvl;
+        poisonDps += (d.per2 ?? 0) * lvl;
+        break;
       case 'explosive': explosive += d.per * lvl; break;
+      case 'freeze': freezeChance += d.per * lvl; break;
     }
   }
 
@@ -99,7 +109,9 @@ export function computeStats(
     vulcanPierce,
     magnet,
     poisonDps,
+    poisonChance,
     explosive,
+    freezeChance,
   };
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { content } from '../src/content/registry';
-import { hurtPlayer } from '../src/sim/combat';
+import { hurtPlayer, damageSegment } from '../src/sim/combat';
 import { currentMission, spawnEnemy, startMission } from '../src/sim/director';
 import { applyDraft, grantXp, rollDraftOptions, xpNeeded } from '../src/sim/drafts';
 import { STEP, stepSim } from '../src/sim/sim';
@@ -31,12 +31,13 @@ const hasEvent = (world: World, t: string) => world.events.some((e) => e.t === t
 /** A stationary player bullet parked at (x, z). */
 function bulletAt(
   world: World, x: number, z: number, damage: number,
-  opts: { weaponId?: string; life?: number } = {},
+  opts: { weaponId?: string; life?: number; hp?: number } = {},
 ): void {
   world.bullets.push({
     x, z, vx: 0, vz: 0,
     damage, radius: 0.2, life: opts.life ?? 1,
-    owner: 'player', weaponId: opts.weaponId ?? 'vulcan', pierceLeft: 0, homing: 0,
+    owner: 'player', weaponId: opts.weaponId ?? 'vulcan', pierceLeft: 0,
+    hp: opts.hp ?? 1, interceptCd: 0, homing: 0,
     hit: [], color: '#ffffff', size: 0.1, dead: false,
   });
 }
@@ -105,7 +106,7 @@ describe('simulation smoke', () => {
     world.bullets.push({
       x: boss.x, z: boss.z, vx: 0, vz: 0,
       damage: 1e9, radius: 0.2, life: 1,
-      owner: 'player', weaponId: 'vulcan', pierceLeft: 0, homing: 0,
+      owner: 'player', weaponId: 'vulcan', pierceLeft: 0, hp: 1, interceptCd: 0, homing: 0,
       hit: [], color: '#ffffff', size: 0.1, dead: false,
     });
     tick(world, STEP);
@@ -306,7 +307,7 @@ describe('power-ups', () => {
     world.eBullets.push({
       x: p.x, z: p.z - 3, vx: 0, vz: 6,
       damage: 10, radius: 0.2, life: 5,
-      owner: 'enemy', weaponId: 'pulse', pierceLeft: 0, homing: 0,
+      owner: 'enemy', weaponId: 'pulse', pierceLeft: 0, hp: 1, interceptCd: 0, homing: 0,
       hit: [], color: '#ff6b6b', size: 0.16, dead: false,
     });
     tick(world, STEP, { p1: { ...NO_INPUT, bomb: true } });
@@ -472,7 +473,7 @@ describe('vulcan specializations', () => {
     world.bullets.push({
       x: 0, z: -4, vx: 0, vz: -36,
       damage: 6, radius: 0.14, life: 1,
-      owner: 'player', weaponId: 'vulcan', pierceLeft: 0, homing: 0,
+      owner: 'player', weaponId: 'vulcan', pierceLeft: 0, hp: 1, interceptCd: 0, homing: 0,
       hit: [], color: '#7df9ff', size: 0.14, dead: false,
     });
     tick(world, 0.5);
@@ -493,7 +494,7 @@ describe('vulcan specializations', () => {
     world.bullets.push({
       x: 0, z: -4, vx: 0, vz: -36,
       damage: 6, radius: 0.14, life: 1,
-      owner: 'player', weaponId: 'vulcan', pierceLeft: p.stats.vulcanPierce, homing: 0,
+      owner: 'player', weaponId: 'vulcan', pierceLeft: p.stats.vulcanPierce, hp: 0, interceptCd: 0, homing: 0,
       hit: [], color: '#7df9ff', size: 0.14, dead: false,
     });
     tick(world, 0.5);
@@ -508,10 +509,12 @@ describe('vulcan specializations', () => {
     world.run.draftLevels.venom = 1;
     refreshPlayerStats(world);
     expect(p.stats.poisonDps).toBe(8);
+    expect(p.stats.poisonChance).toBeCloseTo(0.25);
+    p.stats.poisonChance = 1; // force the roll: this test pins the DoT, not the odds
     const def = content.enemies.get('wasp')!;
     // Off to the side: the diver must not reach the player mid-test.
     const e = spawnEnemy(world, def, -8, -6, 1);
-    bulletAt(world, e.x, e.z, 6);
+    bulletAt(world, e.x, e.z, 6, { hp: 0 }); // vulcan rounds are energy: hp 0
     tick(world, STEP);
     expect(e.poisonT).toBeGreaterThan(0);
     const hpAfterHit = e.hp;
@@ -580,5 +583,172 @@ describe('weapon unlocks and drops', () => {
       tick(world, STEP);
     }
     expect(world.pickups.some((pk) => pk.kind === 'weapon' && pk.weaponId === 'scatter')).toBe(true);
+  });
+});
+
+describe('projectile interception', () => {
+  /** Parked bullet literals: interception is about hp rules, not ballistics. */
+  const shot = (
+    owner: 'player' | 'enemy', weaponId: string, hp: number,
+    x: number, z: number, extra: Partial<World['bullets'][number]> = {},
+  ): World['bullets'][number] => ({
+    x, z, vx: 0, vz: 0,
+    damage: 6, radius: 0.16, life: 2,
+    owner, weaponId, pierceLeft: 0, hp, interceptCd: 0, homing: 0,
+    hit: [], color: '#ffffff', size: 0.16, dead: false,
+    ...extra,
+  });
+
+  it('energy rounds cannot be shot down; rockets pop in a single hit', () => {
+    const world = freshWorld();
+    disarm(world);
+    const rocket = shot('player', 'rocket', 1, 0, -5);
+    const pulse = shot('enemy', 'pulse', 0, 0, -5);
+    world.bullets.push(rocket);
+    world.eBullets.push(pulse);
+    tick(world, STEP);
+    expect(rocket.dead).toBe(true); // the ordnance traded its hp and popped
+    expect(pulse.dead).toBe(false); // energy carries on
+  });
+
+  it('vulcan fire knocks incoming missiles out of the air', () => {
+    const world = freshWorld();
+    disarm(world);
+    const vulcan = shot('player', 'vulcan', 0, 0, -5);
+    const stinger = shot('enemy', 'stinger', 1, 0, -5, { homing: 2 });
+    world.bullets.push(vulcan);
+    world.eBullets.push(stinger);
+    tick(world, STEP);
+    expect(stinger.dead).toBe(true);
+    expect(vulcan.dead).toBe(false); // the energy round shrugs it off
+  });
+
+  it('mines soak several intercept hits before dying', () => {
+    const world = freshWorld();
+    disarm(world);
+    const vulcan = shot('player', 'vulcan', 0, 8, -6, { life: 0.8 });
+    const mine = shot('enemy', 'mine', 3, 8, -6, { damage: 48, radius: 0.22 });
+    world.bullets.push(vulcan);
+    world.eBullets.push(mine);
+    tick(world, STEP);
+    expect(mine.hp).toBe(2); // one exchange: the mine soaks a hit
+    expect(mine.dead).toBe(false);
+    expect(vulcan.dead).toBe(false);
+    // One exchange per 0.25s window: three of them finish the mine.
+    tick(world, 1);
+    expect(mine.dead).toBe(true);
+  });
+});
+
+describe('cryo freeze', () => {
+  it('freezes a target\'s movement for a beat, then it moves again', () => {
+    const world = freshWorld();
+    disarm(world);
+    const p = world.players[0];
+    world.run.draftLevels.cryo = 1;
+    refreshPlayerStats(world);
+    expect(p.stats.freezeChance).toBeCloseTo(0.12);
+    p.stats.freezeChance = 1; // force the roll
+    const def = content.enemies.get('wasp')!;
+    const e = spawnEnemy(world, def, -8, -6, 1);
+    bulletAt(world, e.x, e.z, 6, { hp: 0 });
+    tick(world, STEP);
+    expect(e.freezeT).toBeGreaterThan(0);
+    const z0 = e.z;
+    tick(world, 0.5); // frozen: the diver holds station
+    expect(e.z).toBe(z0);
+    tick(world, 1.7); // thawed and drifting down-field again
+    expect(e.z).toBeGreaterThan(z0);
+  });
+});
+
+describe('multi-segment mobs', () => {
+  it('the Ash Centipede spawns as a train of pieces with aggregate hull', () => {
+    const world = freshWorld();
+    disarm(world);
+    const def = content.enemies.get('centipede')!;
+    const e = spawnEnemy(world, def, 0, -14, 1);
+    expect(e.segments).toHaveLength(5);
+    expect(e.hp).toBe(30 + 24 + 26 + 20 + 30);
+    expect(e.maxHp).toBe(e.hp);
+    expect(e.def.weapon).toBeUndefined(); // the body carries no gun of its own
+  });
+
+  it('destroying a fuel piece detonates it against nearby players', () => {
+    const world = freshWorld();
+    disarm(world);
+    const p = world.players[0];
+    p.invuln = 0; // spawn protection would swallow the blast
+    const def = content.enemies.get('centipede')!;
+    const e = spawnEnemy(world, def, p.x, p.z - 2, 1); // close enough to be scorched
+    const fuel = e.segments.find((s) => s.def.role === 'fuel')!;
+    const hullBefore = p.hull;
+    damageSegment(world, e, fuel, 999);
+    expect(fuel.dead).toBe(true);
+    expect(hasEvent(world, 'blast')).toBe(true);
+    expect(p.hull).toBeLessThan(hullBefore);
+    expect(e.dead).toBe(false); // the mob lives on
+  });
+
+  it('dead engine pods drag the mob down', () => {
+    const world = freshWorld();
+    disarm(world);
+    const def = content.enemies.get('centipede')!;
+    const slowed = spawnEnemy(world, def, -4, -14, 1);
+    const healthy = spawnEnemy(world, def, 4, -14, 1);
+    const engine = slowed.segments.find((s) => s.def.role === 'engine')!;
+    damageSegment(world, slowed, engine, 999);
+    tick(world, 1);
+    expect(slowed.z).toBeLessThan(healthy.z); // same pattern, less speed
+  });
+
+  it('a dead radar pod throws the mob into erratic wanderings', () => {
+    const world = freshWorld();
+    disarm(world);
+    const def = content.enemies.get('centipede')!;
+    const e = spawnEnemy(world, def, 0, -14, 1);
+    const radar = e.segments.find((s) => s.def.role === 'radar')!;
+    damageSegment(world, e, radar, 999);
+    tick(world, 1);
+    expect(e.x).not.toBe(e.baseX); // wandered off its lane
+  });
+
+  it('gun pieces loose volleys on their own cadence', () => {
+    const world = freshWorld();
+    disarm(world);
+    const def = content.enemies.get('centipede')!;
+    spawnEnemy(world, def, 0, -14, 1);
+    tick(world, 2.5);
+    expect(world.eBullets.length).toBeGreaterThan(0);
+  });
+
+  it('the mob dies only when every piece is gone', () => {
+    const world = freshWorld();
+    disarm(world);
+    const def = content.enemies.get('centipede')!;
+    const e = spawnEnemy(world, def, 0, -14, 1);
+    const scoreBefore = world.run.score;
+    const segs = [...e.segments];
+    for (const s of segs.slice(0, -1)) {
+      damageSegment(world, e, s, 999);
+      expect(e.dead).toBe(false);
+    }
+    damageSegment(world, e, segs[segs.length - 1], 999);
+    expect(e.dead).toBe(true);
+    expect(world.run.score).toBeGreaterThan(scoreBefore);
+  });
+});
+
+describe('fire rate rebalance', () => {
+  it('the vulcan baseline is modest — Overdrive is the ramp', () => {
+    const bare = freshWorld();
+    tick(bare, STEP);
+    expect(bare.players[0].cooldowns.vulcan).toBeCloseTo(1 / 5);
+
+    const amped = freshWorld();
+    amped.run.draftLevels.overdrive = 1;
+    refreshPlayerStats(amped);
+    tick(amped, STEP);
+    expect(amped.players[0].cooldowns.vulcan).toBeCloseTo(1 / (5 * 1.15));
   });
 });

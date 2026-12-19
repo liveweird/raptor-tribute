@@ -6,6 +6,37 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-19
+
+### Added
+- Destructible projectiles, both ways: every round now carries hit points.
+  Energy weapons (Vulcan, Lance, Prism Laser, Tidal Wave, and the enemy
+  pulse/spit/fan) cannot be shot down at all; rockets, torpedoes and
+  scatter pop in a single hit; Hornet Mines soak three. The CPU shoots
+  down the player's rockets, and the player can knock incoming Stinger
+  missiles out of the air — energy rounds simply carry on.
+- New rogue-lite draft: Cryo Rounds — +12% chance per tier to freeze a
+  target's movement for 1.5s on hit. Frozen enemies hold station and flash
+  an icy tint.
+- Four new enemies armed with player-grade ordnance: Hellstorm (a
+  figure-8 weaving frigate lobbing rocket salvos), Hornet (a zigzag
+  mine-layer dropping proximity mines), Lancer (a slow platform sniping
+  with aimed piercing lances) and the Ash Centipede — a multi-segment mob.
+- Multi-segment mobs: pieces trail the head and the mob dies only when
+  every piece is gone. Gun pods loose volleys on their own cadence, fuel
+  tanks detonate when they fall (scorching nearby ships), dead engine pods
+  drag the mob down, and a dead radar pod throws its guidance into
+  erratic wanderings.
+- Two new movement patterns: zigzag (sharp sawtooth weave) and figure-8
+  (Lissajous trace while drifting down-field).
+
+### Changed
+- Base rate of fire is far more modest: the Vulcan cannon went from 9 to
+  5 rounds per second. Overdrive Emitter is what ramps it back up.
+- Venom Rounds reworked: tiers now also govern the chance a hit applies
+  its poison (+25% per tier, on top of +8 dmg/s per tier) instead of
+  poisoning unconditionally.
+
 ## [0.10.0] - 2026-12-19
 
 ### Added

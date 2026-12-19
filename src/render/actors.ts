@@ -163,10 +163,20 @@ export class ActorView {
       }
     };
 
+    // Frozen enemies flash an icy tint (Cryo Rounds draft).
+    const ICE = '#9be8ff';
     track(world.enemies,
-      (e) => e.def.mesh, (e) => e.def.color,
+      (e) => e.def.mesh, (e) => (e.freezeT > 0 ? ICE : e.def.color),
       (e) => e.x, (e) => e.z,
       (e) => yawForAngle(e.aimAngle), (e) => e.flash);
+
+    // Segmented mobs: every living piece gets its own pooled visual.
+    track(world.enemies.flatMap((e) => e.segments.filter((s) => !s.dead)),
+      (s) => s.def.mesh, (s) => s.color,
+      (s) => s.x, (s) => s.z,
+      () => 0, (s) => s.flash,
+      SHIP_Y,
+      (s) => s.def.radius * 1.5);
 
     if (world.boss) {
       const b = world.boss;

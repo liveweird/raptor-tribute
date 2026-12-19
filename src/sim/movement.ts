@@ -184,6 +184,27 @@ export function movePatterned(
       mover.aimAngle = SPLINE_TMP.angle;
       break;
     }
+    case 'zigzag': {
+      mover.z += speed * dt;
+      // Sharp sawtooth weave: one full left-right cycle per `period`.
+      const ph = (mover.t % pattern.period) / pattern.period;
+      const tri = ph < 0.5 ? ph * 4 - 1 : 3 - ph * 4; // -1..1
+      mover.x = mover.baseX + pattern.amp * tri;
+      const slope = ph < 0.5 ? 1 : -1;
+      mover.aimAngle = Math.atan2(speed, pattern.amp * (4 / pattern.period) * slope);
+      break;
+    }
+    case 'figure8': {
+      // A Lissajous figure traced while the whole body drifts down-field.
+      mover.baseZ += speed * 0.75 * dt;
+      mover.x = mover.baseX + pattern.ampX * Math.sin(pattern.freq * mover.t);
+      mover.z = mover.baseZ + pattern.ampZ * Math.sin(2 * pattern.freq * mover.t);
+      const dx = pattern.ampX * pattern.freq * Math.cos(pattern.freq * mover.t);
+      const dz = speed * 0.75
+        + pattern.ampZ * 2 * pattern.freq * Math.cos(2 * pattern.freq * mover.t);
+      mover.aimAngle = Math.atan2(dz, dx);
+      break;
+    }
   }
 }
 

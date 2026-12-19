@@ -83,6 +83,68 @@ export const ENEMIES: Enemy[] = [
       { kind: 'speed', chance: 0.1 },
     ],
   },
+  {
+    // Rocket frigate: weaves a figure-8 while lobbing rocket salvos —
+    // its rockets can be shot down before they land.
+    id: 'hellstorm', name: 'Hellstorm',
+    hull: 70, speed: 4.5, radius: 0.75,
+    score: 320, credits: [10, 16],
+    pattern: { kind: 'figure8', ampX: 3, ampZ: 1.6, freq: 1.1 },
+    weapon: 'rocket', fireRate: 0.5,
+    mesh: 'turret', color: '#d35400',
+    drops: [
+      { kind: 'credit', chance: 0.25 },
+      { kind: 'repair', chance: 0.12 },
+    ],
+  },
+  {
+    // Mine layer: zigzag descent, dropping proximity mines as it goes.
+    id: 'hornet', name: 'Hornet',
+    hull: 48, speed: 5.5, radius: 0.55,
+    score: 300, credits: [8, 15],
+    pattern: { kind: 'zigzag', amp: 3.2, period: 1.6 },
+    weapon: 'mine', fireRate: 0.22,
+    mesh: 'drone', color: '#f9ca24',
+    drops: [
+      { kind: 'credit', chance: 0.2 },
+      { kind: 'speed', chance: 0.08 },
+    ],
+  },
+  {
+    // Lance platform: advances slowly, sniping with aimed piercing lances.
+    id: 'lancer', name: 'Lancer',
+    hull: 95, speed: 3.8, radius: 0.7,
+    score: 450, credits: [12, 20],
+    pattern: { kind: 'straight' },
+    weapon: 'lance', fireRate: 0.5, aimed: true,
+    mesh: 'robot', color: '#c44569',
+    drops: [
+      { kind: 'credit', chance: 0.3 },
+      { kind: 'shield', chance: 0.1 },
+    ],
+  },
+  {
+    // Ash Centipede: a train of linked pieces. Gun pods shoot, the fuel
+    // tank detonates when it falls, dead engine pods drag it down, and a
+    // dead radar pod throws its guidance into erratic wanderings.
+    id: 'centipede', name: 'Ash Centipede',
+    hull: 40, speed: 3.4, radius: 0.8,
+    score: 700, credits: [16, 28],
+    pattern: { kind: 'straight' },
+    mesh: 'carrier', color: '#7f8c8d',
+    segments: [
+      { role: 'gun', hull: 30, mesh: 'turret', weapon: 'pulse', fireRate: 0.9 },
+      { role: 'fuel', hull: 24, mesh: 'crate' },
+      { role: 'engine', hull: 26, mesh: 'drone' },
+      { role: 'radar', hull: 20, mesh: 'robot' },
+      { role: 'gun', hull: 30, mesh: 'turret', weapon: 'spit', fireRate: 1.1 },
+    ],
+    drops: [
+      { kind: 'credit', chance: 0.5 },
+      { kind: 'repair', chance: 0.2 },
+      { kind: 'bomb', chance: 0.15 },
+    ],
+  },
 ].map((e) => EnemySchema.parse(e));
 
 export const enemyById = new Map(ENEMIES.map((e) => [e.id, e]));
