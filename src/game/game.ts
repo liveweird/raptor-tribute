@@ -12,6 +12,7 @@ import { content } from '../content/registry';
 import { AudioEngine } from '../audio/audio';
 import { ActorView } from '../render/actors';
 import { Background } from '../render/background';
+import { HealthBars } from '../render/healthbars';
 import { BulletPool } from '../render/pools';
 import { SceneRig } from '../render/renderer';
 import { Vfx } from '../render/vfx';
@@ -39,6 +40,7 @@ export class Game {
   private vfx: Vfx;
   private actors: ActorView;
   private bullets: BulletPool;
+  private healthbars: HealthBars;
   private background: Background | null = null;
   private hud: Hud;
   private shop: ShopView;
@@ -56,6 +58,7 @@ export class Game {
     this.vfx = new Vfx(this.rig.scene);
     this.actors = new ActorView(this.rig.scene);
     this.bullets = new BulletPool(this.rig.scene);
+    this.healthbars = new HealthBars(this.rig.scene, this.rig.camera);
     this.hud = new Hud(container);
     this.shop = new ShopView(container, {
       onBuy: (i) => this.buy(i),
@@ -156,6 +159,7 @@ export class Game {
 
     // Throttle: at high fire rates every event would be audio mud.
     let hits = 0;
+    let ricochets = 0;
     let enemyShots = 0;
     let playerShots = 0;
     for (const ev of events) {
@@ -165,7 +169,11 @@ export class Game {
           else if (ev.owner === 'enemy' && enemyShots++ < 1) this.audio.shot(ev.weaponId, ev.owner);
           break;
         case 'hit':
-          if (hits++ === 0) this.audio.hit();
+          if (ev.dealt === 0) {
+            if (ricochets++ === 0) this.audio.ricochet();
+          } else if (hits++ === 0) {
+            this.audio.hit();
+          }
           break;
         case 'kill':
           this.audio.explosion(ev.scale);
@@ -311,6 +319,7 @@ export class Game {
     this.vfx.update(realDt);
     this.actors.sync(this.world, realDt);
     this.bullets.sync(this.world.bullets, this.world.eBullets);
+    this.healthbars.sync(this.world);
     const shake = this.vfx.shakeOffset();
     this.rig.setShake(shake.x, shake.y, shake.z);
     this.rig.render();

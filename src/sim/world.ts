@@ -29,6 +29,11 @@ export interface Bounds { minX: number; maxX: number; minZ: number; maxZ: number
 /** The play field. Enemies enter from minZ (top of screen). */
 export const PLAY_BOUNDS: Bounds = { minX: -13, maxX: 13, minZ: -24, maxZ: 11 };
 
+/** Overhead health bar: seconds it stays lit after the last hit taken. */
+export const HP_BAR_DURATION = 3;
+/** Boss phase-transition armor window (seconds of ricochet-only hits). */
+export const PHASE_INVULN = 0.9;
+
 export interface Bullet {
   x: number; z: number;
   vx: number; vz: number;
@@ -72,6 +77,10 @@ export interface EnemyEntity {
   /** 'charge' pattern state. */
   charging: boolean;
   cvx: number; cvz: number;
+  /** Seconds of remaining spawn armor: >0 ⇒ hits ricochet, deal no damage. */
+  armor: number;
+  /** Seconds until the overhead health bar fades; refreshed on every hit. */
+  hpBar: number;
   dead: boolean;
 }
 
@@ -91,6 +100,8 @@ export interface BossEntity {
   spline: SplineState | null;
   /** Slowly rotating offset so radial rings don't repeat verbatim. */
   ringOffset: number;
+  /** Seconds of remaining phase-transition armor: >0 ⇒ hits ricochet. */
+  armor: number;
   dead: boolean;
 }
 
@@ -133,7 +144,15 @@ export interface PlayerEntity {
 
 export type GameEvent =
   | { t: 'shot'; x: number; z: number; weaponId: string; owner: 'player' | 'enemy' }
-  | { t: 'hit'; x: number; z: number; color: string }
+  | {
+      t: 'hit';
+      x: number; z: number;
+      color: string;
+      /** What was hit — picks the impact VFX language. */
+      target: 'enemy' | 'boss' | 'prop';
+      /** Damage actually applied; 0 ⇒ ricocheted off armor / i-frames. */
+      dealt: number;
+    }
   | { t: 'kill'; x: number; z: number; kind: 'enemy' | 'boss' | 'prop'; color: string; scale: number }
   | { t: 'propBreak'; x: number; z: number; color: string }
   | { t: 'pickup'; x: number; z: number; kind: 'credit' | 'repair'; value: number }

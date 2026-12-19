@@ -122,6 +122,8 @@ export const EnemySchema = z.object({
   burst: z.number().int().min(1).max(16).default(1),
   /** Aim volleys at the nearest living player instead of straight ahead. */
   aimed: z.boolean().default(false),
+  /** Seconds of spawn armor: hits ricochet (no damage) until it expires. */
+  armor: z.number().min(0).default(0),
   mesh: z.string().min(1),
   color: Color,
   drops: z.array(DropSchema).default([]),

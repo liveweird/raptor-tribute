@@ -7,10 +7,16 @@ import type { World } from '../sim/world';
 import { buildActorVisual, yawForAngle, type ActorVisual } from './ships';
 
 const SHIP_Y = 0.55;
+const SHIELD_CAP = 24;
 
 interface Slot {
   key: string;
   visual: ActorVisual;
+}
+
+interface ShieldSlot {
+  mesh: THREE.Mesh;
+  mat: THREE.MeshBasicMaterial;
 }
 
 export class ActorView {
@@ -20,10 +26,24 @@ export class ActorView {
   /** Live views keyed by sim entity id. */
   private live = new Map<number, Slot>();
   private playerViews = new Map<string, ActorVisual>();
+  /** Translucent shells shown while an entity's armor is up. */
+  private shields: ShieldSlot[] = [];
   private t = 0;
 
   constructor(scene: THREE.Scene) {
     this.scene = scene;
+    const geo = new THREE.IcosahedronGeometry(1, 1);
+    for (let i = 0; i < SHIELD_CAP; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0x9fd8ff, transparent: true, opacity: 0.2,
+        blending: THREE.AdditiveBlending, depthWrite: false,
+        side: THREE.DoubleSide, toneMapped: false,
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.visible = false;
+      scene.add(mesh);
+      this.shields.push({ mesh, mat });
+    }
   }
 
   private acquire(kind: string, color: string): ActorVisual {
@@ -149,6 +169,30 @@ export class ActorView {
         this.live.delete(id);
       }
     }
+
+    this.syncShields(world);
+  }
+
+  /** Armor telegraph: pulsing shells over entities that currently ricochet. */
+  private syncShields(world: World): void {
+    let used = 0;
+    const place = (x: number, z: number, radius: number): void => {
+      if (used >= SHIELD_CAP) return;
+      const s = this.shields[used++];
+      const pulse = 0.5 + 0.5 * Math.sin(this.t * 9);
+      s.mat.opacity = 0.14 + 0.16 * pulse;
+      s.mesh.visible = true;
+      s.mesh.position.set(x, SHIP_Y + 0.12, z);
+      s.mesh.scale.setScalar(radius * 1.35);
+      s.mesh.rotation.y = this.t * 1.6;
+      s.mesh.rotation.x = this.t * 0.7;
+    };
+    for (const e of world.enemies) {
+      if (!e.dead && e.armor > 0) place(e.x, e.z, e.def.radius);
+    }
+    const boss = world.boss;
+    if (boss && !boss.dead && boss.armor > 0) place(boss.x, boss.z, boss.def.radius);
+    for (let i = used; i < SHIELD_CAP; i++) this.shields[i].mesh.visible = false;
   }
 
   /** Clear all views (mission restart). */
@@ -157,5 +201,6 @@ export class ActorView {
     this.live.clear();
     for (const visual of this.playerViews.values()) this.release({ key: 'interceptor|#aebfd0', visual });
     this.playerViews.clear();
+    for (const s of this.shields) s.mesh.visible = false;
   }
 }

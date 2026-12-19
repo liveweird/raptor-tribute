@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { content } from '../src/content/registry';
 import { hurtPlayer } from '../src/sim/combat';
-import { currentMission, startMission } from '../src/sim/director';
+import { currentMission, spawnEnemy, startMission } from '../src/sim/director';
 import { STEP, stepSim } from '../src/sim/sim';
 import { addPlayer, createWorld, type InputState, type World } from '../src/sim/world';
 
@@ -20,6 +21,16 @@ function freshWorld(): World {
 }
 
 const hasEvent = (world: World, t: string) => world.events.some((e) => e.t === t);
+
+/** A stationary player bullet parked at (x, z). */
+function bulletAt(world: World, x: number, z: number, damage: number): void {
+  world.bullets.push({
+    x, z, vx: 0, vz: 0,
+    damage, radius: 0.2, life: 1,
+    owner: 'player', weaponId: 'vulcan', pierce: false, homing: 0,
+    hit: [], color: '#ffffff', size: 0.1, dead: false,
+  });
+}
 
 describe('simulation smoke', () => {
   it('spawns the first wave on schedule and keeps state finite', () => {
@@ -105,5 +116,60 @@ describe('simulation smoke', () => {
     const t = world.time;
     tick(world, 2);
     expect(world.time).toBe(t);
+  });
+});
+
+describe('armor & health bars', () => {
+  it('ricochets shots off an armored enemy without damaging it', () => {
+    const world = freshWorld();
+    const def = content.enemies.get('warden')!;
+    const e = spawnEnemy(world, def, 0, 0, 1);
+    expect(e.armor).toBeGreaterThan(0);
+    bulletAt(world, e.x, e.z, 50);
+    tick(world, STEP);
+    expect(e.hp).toBe(e.maxHp); // armor absorbed everything
+    expect(world.bullets.length).toBe(0); // the round was deflected
+    const hits = world.events.filter((ev) => ev.t === 'hit');
+    expect(hits.length).toBe(1);
+    expect(hits[0]).toMatchObject({ t: 'hit', target: 'enemy', dealt: 0 });
+  });
+
+  it('damages the enemy once its spawn armor expires', () => {
+    const world = freshWorld();
+    const def = content.enemies.get('warden')!;
+    const e = spawnEnemy(world, def, 0, 0, 1);
+    tick(world, def.armor + 0.2); // wait out the deploy armor
+    expect(e.armor).toBe(0);
+    bulletAt(world, e.x, e.z, 50);
+    tick(world, STEP);
+    expect(e.hp).toBe(e.maxHp - 50);
+    expect(
+      world.events.some((ev) => ev.t === 'hit' && ev.target === 'enemy' && ev.dealt === 50),
+    ).toBe(true);
+  });
+
+  it('lights the health bar on hit and lets it fade when untouched', () => {
+    const world = freshWorld();
+    const def = content.enemies.get('bulwark')!; // anchored spline — never escapes
+    const e = spawnEnemy(world, def, 0, 0, 1);
+    expect(e.hpBar).toBe(0);
+    bulletAt(world, e.x, e.z, 5);
+    tick(world, STEP);
+    expect(e.hpBar).toBeGreaterThan(0); // bar lit by the hit
+    tick(world, 3.5); // no further hits — the bar expires
+    expect(e.hpBar).toBe(0);
+  });
+
+  it('armors the boss briefly on phase transitions', () => {
+    const world = freshWorld();
+    const mission = currentMission(world);
+    world.director.waveIndex = mission.waves.length;
+    tick(world, 3.5);
+    const boss = world.boss!;
+    expect(boss.armor).toBe(0);
+    boss.hp = boss.maxHp * 0.55; // below the 0.6 phase-2 threshold
+    tick(world, STEP);
+    expect(boss.phaseIndex).toBe(1);
+    expect(boss.armor).toBeGreaterThan(0); // ricochet-only window opened
   });
 });

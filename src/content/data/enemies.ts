@@ -4,6 +4,9 @@ import { EnemySchema, type Enemy } from '../schemas';
  * Enemy registry. Movement is one parametric pattern; guns reference the
  * weapon registry. Add a new bug by appending an entry — the registry test
  * will validate it and its cross-references.
+ *
+ * `armor` (seconds) grants a spawn window where hits ricochet for no
+ * damage — see the ricochet branch in sim/combat.ts.
  */
 export const ENEMIES: Enemy[] = [
   {
@@ -23,8 +26,19 @@ export const ENEMIES: Enemy[] = [
     score: 250, credits: [8, 14],
     pattern: { kind: 'sine', amp: 4.2, freq: 2.1, phase: 0 },
     weapon: 'spit', fireRate: 1.3, aimed: true,
-    mesh: 'weaver', color: '#c792ea',
+    mesh: 'fighter', color: '#c792ea',
     drops: [{ kind: 'credit', chance: 0.2 }],
+  },
+  {
+    // Patrol robot: orbits its anchor while drifting down-field,
+    // snaps aimed shots at the player.
+    id: 'sentry', name: 'Sentry',
+    hull: 80, speed: 5.2, radius: 0.7,
+    score: 380, credits: [10, 18],
+    pattern: { kind: 'orbit', radius: 2.6, omega: 1.7, phase: 0 },
+    weapon: 'spit', fireRate: 1.1, aimed: true,
+    mesh: 'robot', color: '#e1b12c',
+    drops: [{ kind: 'credit', chance: 0.25 }],
   },
   {
     // Slow spline-hovering turret platform. Heavy, shoots fans,
@@ -43,6 +57,21 @@ export const ENEMIES: Enemy[] = [
     drops: [
       { kind: 'credit', chance: 0.5 },
       { kind: 'repair', chance: 0.25 },
+    ],
+  },
+  {
+    // Armored war mech: advances steadily behind deploy armor —
+    // the first seconds of the fight ricochet off it.
+    id: 'warden', name: 'Warden',
+    hull: 240, speed: 2.6, radius: 1.0,
+    score: 800, credits: [22, 36],
+    pattern: { kind: 'straight' },
+    weapon: 'fan', fireRate: 0.7,
+    armor: 1.8,
+    mesh: 'mech', color: '#8395a7',
+    drops: [
+      { kind: 'credit', chance: 0.5 },
+      { kind: 'repair', chance: 0.2 },
     ],
   },
 ].map((e) => EnemySchema.parse(e));

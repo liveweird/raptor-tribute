@@ -71,30 +71,92 @@ export function buildActorVisual(kind: string, color: string): ActorVisual {
       break;
     }
     case 'drone': {
-      const body = mesh(new THREE.OctahedronGeometry(0.42, 0), std(color));
-      const ring = mesh(new THREE.TorusGeometry(0.56, 0.05, 6, 18), glow(color, 1.4));
-      ring.rotation.x = Math.PI / 2;
-      g.add(body, ring);
+      // Attack drone: angular core, four rotor pods, hot sensor eye.
+      const hull = std(color, { metalness: 0.55, roughness: 0.35 });
+      const core = mesh(new THREE.BoxGeometry(0.4, 0.24, 0.5), hull, 0, 0.1, 0);
+      const eye = mesh(new THREE.SphereGeometry(0.09, 8, 6), glow('#ff4d4d', 2.4), 0, 0.12, -0.26);
+      g.add(core, eye);
+      const rotorMat = glow(color, 1.5);
+      const rotorGeo = new THREE.CylinderGeometry(0.24, 0.24, 0.045, 14);
+      const armGeo = new THREE.BoxGeometry(0.5, 0.05, 0.09);
+      for (let k = 0; k < 4; k++) {
+        const a = Math.PI / 4 + (k * Math.PI) / 2;
+        const cx = Math.cos(a) * 0.48;
+        const cz = Math.sin(a) * 0.48;
+        const arm = mesh(armGeo, hull, cx * 0.55, 0.08, cz * 0.55);
+        arm.rotation.y = -a;
+        g.add(arm, mesh(rotorGeo, rotorMat, cx, 0.1, cz));
+      }
       break;
     }
-    case 'weaver': {
-      const hull = std(color);
-      const boomL = mesh(new THREE.CylinderGeometry(0.07, 0.07, 1.15, 6), hull, -0.38, 0, 0);
-      const boomR = boomL.clone();
-      boomR.position.x = 0.38;
-      boomL.rotation.x = boomR.rotation.x = Math.PI / 2;
-      const bar = mesh(new THREE.BoxGeometry(0.95, 0.08, 0.3), hull, 0, 0, 0.1);
-      const nose = mesh(new THREE.ConeGeometry(0.2, 0.6, 5), glow(color, 1.5), 0, 0.05, -0.55);
-      nose.rotation.x = -Math.PI / 2;
-      g.add(boomL, boomR, bar, nose);
+    case 'fighter': {
+      // Enemy fighter: swept wings, twin engines, canopy glow.
+      const hull = std(color, { metalness: 0.5, roughness: 0.4 });
+      const fus = mesh(new THREE.ConeGeometry(0.24, 1.5, 6), hull, 0, 0.08, -0.1);
+      fus.rotation.x = -Math.PI / 2;
+      const wingGeo = new THREE.BoxGeometry(0.95, 0.05, 0.42);
+      const wingL = mesh(wingGeo, hull, -0.52, 0.05, 0.2);
+      wingL.rotation.y = -0.55; // sweep back
+      const wingR = mesh(wingGeo, hull, 0.52, 0.05, 0.2);
+      wingR.rotation.y = 0.55;
+      const finL = mesh(new THREE.BoxGeometry(0.06, 0.28, 0.36), hull, -0.24, 0.2, 0.45);
+      const finR = finL.clone();
+      finR.position.x = 0.24;
+      const canopy = mesh(new THREE.SphereGeometry(0.11, 10, 8), glow('#7df9ff', 1.6), 0, 0.18, -0.32);
+      const engL = mesh(new THREE.CylinderGeometry(0.08, 0.11, 0.3, 8), glow('#ff9d4d', 2.6), -0.16, 0.06, 0.6);
+      const engR = engL.clone();
+      engR.position.x = 0.16;
+      engL.rotation.x = engR.rotation.x = Math.PI / 2;
+      g.add(fus, wingL, wingR, finL, finR, canopy, engL, engR);
       break;
     }
     case 'turret': {
-      const base = mesh(new THREE.CylinderGeometry(0.72, 0.95, 0.5, 6), std(color));
-      const barrel = mesh(new THREE.ConeGeometry(0.26, 0.9, 6), std('#57606f'), 0, 0.3, -0.55);
+      // Heavy turret: armored octagonal base + skirt, thick barrel, core.
+      const armor = std(color, { metalness: 0.6, roughness: 0.35 });
+      const skirt = mesh(new THREE.CylinderGeometry(0.95, 1.08, 0.16, 8), std('#3d3d46'), 0, 0.06, 0);
+      const base = mesh(new THREE.CylinderGeometry(0.68, 0.92, 0.4, 8), armor, 0, 0.26, 0);
+      const mantlet = mesh(new THREE.BoxGeometry(0.5, 0.38, 0.4), armor, 0, 0.46, -0.18);
+      const barrel = mesh(new THREE.CylinderGeometry(0.13, 0.17, 1.0, 8), std('#57606f'), 0, 0.5, -0.78);
       barrel.rotation.x = -Math.PI / 2;
-      const core = mesh(new THREE.SphereGeometry(0.2, 10, 8), glow(color, 1.8), 0, 0.34, 0.1);
-      g.add(base, barrel, core);
+      const muzzle = mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.16, 8), glow(color, 1.8), 0, 0.5, -1.24);
+      muzzle.rotation.x = -Math.PI / 2;
+      const core = mesh(new THREE.SphereGeometry(0.16, 10, 8), glow(color, 1.8), 0, 0.5, 0.16);
+      g.add(skirt, base, mantlet, barrel, muzzle, core);
+      break;
+    }
+    case 'mech': {
+      // War mech: broad torso, twin arm cannons, splayed leg pistons.
+      const hull = std(color, { metalness: 0.6, roughness: 0.35 });
+      const torso = mesh(new THREE.BoxGeometry(0.85, 0.5, 0.9), hull, 0, 0.3, 0);
+      const cockpit = mesh(new THREE.SphereGeometry(0.16, 10, 8), glow('#ff4d4d', 2.2), 0, 0.5, -0.3);
+      const podL = mesh(new THREE.BoxGeometry(0.3, 0.34, 0.55), hull, -0.62, 0.34, -0.05);
+      const podR = podL.clone();
+      podR.position.x = 0.62;
+      const cannonL = mesh(new THREE.CylinderGeometry(0.09, 0.12, 0.7, 8), std('#57606f'), -0.62, 0.34, -0.55);
+      const cannonR = cannonL.clone();
+      cannonR.position.x = 0.62;
+      cannonL.rotation.x = cannonR.rotation.x = -Math.PI / 2;
+      const legL = mesh(new THREE.BoxGeometry(0.22, 0.22, 0.8), hull, -0.34, 0.1, 0.5);
+      legL.rotation.x = 0.5;
+      const legR = legL.clone();
+      legR.position.x = 0.34;
+      g.add(torso, cockpit, podL, podR, cannonL, cannonR, legL, legR);
+      break;
+    }
+    case 'robot': {
+      // Combat robot: sensor head, boxy torso, twin arm barrels.
+      const hull = std(color, { metalness: 0.5, roughness: 0.4 });
+      const torso = mesh(new THREE.BoxGeometry(0.55, 0.4, 0.6), hull, 0, 0.24, 0);
+      const head = mesh(new THREE.SphereGeometry(0.2, 10, 8), hull, 0, 0.5, -0.1);
+      const eye = mesh(new THREE.SphereGeometry(0.08, 8, 6), glow('#ff4d4d', 2.6), 0, 0.52, -0.28);
+      const armL = mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.55, 8), std('#57606f'), -0.38, 0.26, -0.2);
+      const armR = armL.clone();
+      armR.position.x = 0.38;
+      armL.rotation.x = armR.rotation.x = -Math.PI / 2;
+      const treadL = mesh(new THREE.BoxGeometry(0.18, 0.18, 0.7), hull, -0.24, 0.05, 0.1);
+      const treadR = treadL.clone();
+      treadR.position.x = 0.24;
+      g.add(torso, head, eye, armL, armR, treadL, treadR);
       break;
     }
     case 'carrier': {

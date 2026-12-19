@@ -125,6 +125,14 @@ export class AudioEngine {
     this.tone('square', 300, 120, t, 0.04, 0.06);
   }
 
+  /** Armor/i-frame deflection: quick metallic tink, clearly not a hit. */
+  ricochet(): void {
+    if (!this.ctx) return;
+    const t = this.now;
+    this.tone('square', 1900, 620, t, 0.05, 0.05);
+    this.noise(t, 0.04, 0.05, 'bandpass', 2600, 1400);
+  }
+
   explosion(scale: number): void {
     if (!this.ctx) return;
     const t = this.now;

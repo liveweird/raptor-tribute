@@ -14,19 +14,24 @@ export const MISSIONS: Mission[] = [
       { at: 18, spawns: [
         { enemy: 'wasp', count: 8, formation: 'vee' },
         { enemy: 'sidewinder', count: 2, formation: 'random' },
+        { enemy: 'sentry', count: 3, formation: 'random' },
       ] },
       { at: 28, spawns: [
         { enemy: 'bulwark', count: 2, formation: 'line' },
-        { enemy: 'wasp', count: 6, formation: 'random' },
+        { enemy: 'warden', count: 1, formation: 'random' },
+        { enemy: 'wasp', count: 5, formation: 'random' },
       ] },
       { at: 40, spawns: [
-        { enemy: 'sidewinder', count: 6, formation: 'vee' },
+        { enemy: 'sidewinder', count: 5, formation: 'vee' },
         { enemy: 'bulwark', count: 1, formation: 'random' },
+        { enemy: 'sentry', count: 3, formation: 'random' },
       ] },
       { at: 52, spawns: [
-        { enemy: 'wasp', count: 10, formation: 'random' },
+        { enemy: 'wasp', count: 8, formation: 'random' },
         { enemy: 'sidewinder', count: 4, formation: 'random' },
         { enemy: 'bulwark', count: 2, formation: 'random' },
+        { enemy: 'warden', count: 1, formation: 'random' },
+        { enemy: 'sentry', count: 2, formation: 'random' },
       ] },
     ],
   },

@@ -8,6 +8,7 @@ import { movePatterned, nearestPlayerAngle, sampleSpline } from './movement';
 import { spawnRing, spawnVolley } from './weapons';
 import type { BossPhase, Weapon } from '../content/schemas';
 import type { BossEntity, EnemyEntity, InputState, World } from './world';
+import { PHASE_INVULN } from './world';
 
 /** Damping responsiveness for player movement — high = razor snappy. */
 const PLAYER_K = 16;
@@ -66,6 +67,8 @@ export function stepEnemies(world: World, dt: number): void {
     if (e.dead) continue;
     e.t += dt;
     e.flash = Math.max(0, e.flash - dt);
+    e.armor = Math.max(0, e.armor - dt);
+    e.hpBar = Math.max(0, e.hpBar - dt);
     movePatterned(e, e.def.pattern, e.def.speed, dt, world);
 
     if (e.def.weapon && e.def.fireRate) {
@@ -99,6 +102,7 @@ export function stepBoss(world: World, dt: number): void {
   if (!boss || boss.dead) return;
   boss.t += dt;
   boss.flash = Math.max(0, boss.flash - dt);
+  boss.armor = Math.max(0, boss.armor - dt);
 
   const phase = boss.def.phases[boss.phaseIndex];
 
@@ -133,6 +137,7 @@ export function stepBoss(world: World, dt: number): void {
     boss.phaseIndex++;
     boss.burstQueue = 0;
     boss.fireTimer = Math.min(boss.fireTimer, 0.5); // breathing room between phases
+    boss.armor = PHASE_INVULN; // brief ricochet-only window while the phase settles
     world.events.push({ t: 'bossPhase', index: boss.phaseIndex, x: boss.x, z: boss.z });
     world.hitStop = Math.max(world.hitStop, 0.22);
   }

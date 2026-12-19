@@ -41,6 +41,8 @@ export function spawnEnemy(world: World, def: Enemy, x: number, z: number, scale
     spline: null,
     charging: false,
     cvx: 0, cvz: 0,
+    armor: def.armor,
+    hpBar: 0,
     dead: false,
   };
   world.enemies.push(e);
@@ -92,6 +94,7 @@ function spawnBoss(world: World): void {
     aimAngle: Math.PI / 2,
     spline: null,
     ringOffset: 0,
+    armor: 0,
     dead: false,
   };
   // index 0 doubles as the entrance cue for the presentation layer.

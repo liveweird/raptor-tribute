@@ -6,6 +6,30 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+### Added
+- Impact-VFX overhaul: damaging hits now throw a hot spark burst with a
+  white-hot core, a tight impact ring and micro screen-shake; cover
+  (rock/crate) impacts read as an absorbed dust puff in the cover's own
+  colour; armour/i-frame hits ricochet with metallic sparks — three distinct
+  impact languages instead of one.
+- Armour mechanic: enemies can carry spawn armour (`armor` seconds in the
+  enemy registry) and the boss gains a brief ricochet-only window on every
+  phase transition. Hits inside a window deal no damage, spark off a pulsing
+  shield shell and play a distinct metallic tink.
+- Overhead mini health bars: pooled billboard bars light up over an enemy
+  after it has been hit and slowly fade out once it stops being hit.
+- Two new enemy types — Sentry (orbiting patrol robot) and Warden (armored
+  war mech that deploys behind spawn armour) — plus mechanical redesigns of
+  the existing hulls: attack drone, swept-wing enemy fighter, armored turret.
+- Atmosphere layer: semi-transparent smoke/cloud puffs drift above the
+  action, while the ambient dust/debris layer now stays below the action
+  plane.
+
+### Changed
+- `hit` game events carry `target` + `dealt` so the presentation layer can
+  pick the right impact language (damaging / cover / ricochet). Enemy
+  bullets hitting cover and body-contact rams now emit hit events too.
+
 ## [0.7.0] - 2026-12-19
 
 ### Added

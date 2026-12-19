@@ -8,6 +8,7 @@
 import { circlesOverlap } from '../core/math';
 import type { Drop } from '../content/schemas';
 import type { BossEntity, EnemyEntity, PlayerEntity, PropEntity, World } from './world';
+import { HP_BAR_DURATION } from './world';
 import { steerHoming } from './weapons';
 
 const INVULN_ON_HIT = 0.7;
@@ -60,22 +61,26 @@ export function hurtPlayer(world: World, p: PlayerEntity, damage: number): void 
   }
 }
 
-export function damageEnemy(world: World, e: EnemyEntity, damage: number): void {
-  if (e.dead) return;
+export function damageEnemy(world: World, e: EnemyEntity, damage: number): number {
+  if (e.dead) return 0;
+  // Armor soaks the hit whole: zero damage, the caller renders a ricochet.
+  if (e.armor > 0) return 0;
   e.hp -= damage;
   e.flash = 0.12;
-  if (e.hp > 0) return;
+  e.hpBar = HP_BAR_DURATION;
+  if (e.hp > 0) return damage;
   e.dead = true;
   world.run.score += e.def.score;
   world.events.push({ t: 'kill', x: e.x, z: e.z, kind: 'enemy', color: e.def.color, scale: e.def.radius });
   dropLoot(world, e.x, e.z, e.def.credits, e.def.drops);
+  return damage;
 }
 
-export function damageProp(world: World, p: PropEntity, damage: number): void {
-  if (p.dead) return;
+export function damageProp(world: World, p: PropEntity, damage: number): number {
+  if (p.dead) return 0;
   p.hp -= damage;
   p.flash = 0.12;
-  if (p.hp > 0) return;
+  if (p.hp > 0) return damage;
   p.dead = true;
   world.events.push({ t: 'propBreak', x: p.x, z: p.z, color: p.def.color });
   world.events.push({ t: 'kill', x: p.x, z: p.z, kind: 'prop', color: p.def.color, scale: p.def.radius });
@@ -84,13 +89,16 @@ export function damageProp(world: World, p: PropEntity, damage: number): void {
     const value = d.kind === 'repair' ? REPAIR_VALUE : world.rng.int(3, 9);
     spawnPickup(world, d.kind, p.x, p.z, value);
   }
+  return damage;
 }
 
-export function damageBoss(world: World, boss: BossEntity, damage: number): void {
-  if (boss.dead) return;
+export function damageBoss(world: World, boss: BossEntity, damage: number): number {
+  if (boss.dead) return 0;
+  // Phase-transition armor: brief ricochet-only window (see stepBoss).
+  if (boss.armor > 0) return 0;
   boss.hp -= damage;
   boss.flash = 0.1;
-  if (boss.hp > 0) return;
+  if (boss.hp > 0) return damage;
   boss.dead = true;
   world.run.score += boss.def.score;
   world.events.push({ t: 'bossDown', x: boss.x, z: boss.z });
@@ -99,6 +107,7 @@ export function damageBoss(world: World, boss: BossEntity, damage: number): void
   dropLoot(world, boss.x, boss.z, boss.def.credits, []);
   world.hitStop = Math.max(world.hitStop, 0.35);
   world.over = 'mission_complete';
+  return damage;
 }
 
 // ----------------------------------------------------------------- loot
@@ -176,8 +185,9 @@ export function collide(world: World): void {
     for (const e of world.enemies) {
       if (e.dead || bullet.hit.includes(e.id)) continue;
       if (!circlesOverlap(bullet, bullet.radius, e, e.def.radius)) continue;
-      damageEnemy(world, e, bullet.damage);
-      world.events.push({ t: 'hit', x: bullet.x, z: bullet.z, color: bullet.color });
+      const dealt = damageEnemy(world, e, bullet.damage);
+      world.events.push({ t: 'hit', x: bullet.x, z: bullet.z, color: bullet.color, target: 'enemy', dealt });
+      if (dealt === 0) { bullet.dead = true; break; } // armor deflects the round
       if (bullet.pierce) bullet.hit.push(e.id);
       else { bullet.dead = true; break; }
     }
@@ -186,17 +196,17 @@ export function collide(world: World): void {
     const boss = world.boss;
     if (boss && !boss.dead && !bullet.hit.includes(boss.id)
       && circlesOverlap(bullet, bullet.radius, boss, boss.def.radius)) {
-      damageBoss(world, boss, bullet.damage);
-      world.events.push({ t: 'hit', x: bullet.x, z: bullet.z, color: bullet.color });
-      if (!bullet.pierce) bullet.dead = true;
+      const dealt = damageBoss(world, boss, bullet.damage);
+      world.events.push({ t: 'hit', x: bullet.x, z: bullet.z, color: bullet.color, target: 'boss', dealt });
+      if (dealt === 0 || !bullet.pierce) bullet.dead = true;
       continue;
     }
 
     for (const prop of world.props) {
       if (prop.dead) continue;
       if (!circlesOverlap(bullet, bullet.radius, prop, prop.def.radius)) continue;
-      damageProp(world, prop, bullet.damage);
-      world.events.push({ t: 'hit', x: bullet.x, z: bullet.z, color: bullet.color });
+      const dealt = damageProp(world, prop, bullet.damage);
+      world.events.push({ t: 'hit', x: bullet.x, z: bullet.z, color: prop.def.color, target: 'prop', dealt });
       if (!bullet.pierce) { bullet.dead = true; break; }
     }
   }
@@ -215,7 +225,8 @@ export function collide(world: World): void {
     for (const prop of world.props) {
       if (prop.dead) continue;
       if (!circlesOverlap(bullet, bullet.radius, prop, prop.def.radius)) continue;
-      damageProp(world, prop, bullet.damage);
+      const dealt = damageProp(world, prop, bullet.damage);
+      world.events.push({ t: 'hit', x: bullet.x, z: bullet.z, color: prop.def.color, target: 'prop', dealt });
       bullet.dead = true;
       break;
     }
@@ -228,7 +239,8 @@ export function collide(world: World): void {
       if (!p.alive || p.invuln > 0) continue;
       if (!circlesOverlap(e, e.def.radius, p, p.ship.radius)) continue;
       hurtPlayer(world, p, CONTACT_DAMAGE);
-      damageEnemy(world, e, CONTACT_ENEMY_DAMAGE);
+      const dealt = damageEnemy(world, e, CONTACT_ENEMY_DAMAGE);
+      world.events.push({ t: 'hit', x: e.x, z: e.z, color: e.def.color, target: 'enemy', dealt });
       break;
     }
   }

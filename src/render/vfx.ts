@@ -11,7 +11,7 @@ const LIGHT_POOL = 6;
 const RING_POOL = 5;
 
 interface LightSlot { light: THREE.PointLight; ttl: number; max: number; power: number }
-interface RingSlot { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; ttl: number; max: number }
+interface RingSlot { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; ttl: number; max: number; alpha: number }
 
 export class Vfx {
   private particles: ParticleSystem;
@@ -42,7 +42,7 @@ export class Vfx {
       mesh.position.y = 0.3;
       mesh.visible = false;
       scene.add(mesh);
-      this.rings.push({ mesh, mat, ttl: 0, max: 1 });
+      this.rings.push({ mesh, mat, ttl: 0, max: 1, alpha: 0.95 });
     }
   }
 
@@ -57,14 +57,18 @@ export class Vfx {
     slot.ttl = slot.max = ttl;
   }
 
-  private shockwave(x: number, z: number, color: string, grow: number, ttl: number): void {
+  private shockwave(
+    x: number, z: number, color: string, grow: number, ttl: number,
+    start = 0.6, alpha = 0.95,
+  ): void {
     let slot = this.rings[0];
     for (const r of this.rings) if (r.ttl < slot.ttl) slot = r;
     slot.mesh.visible = true;
     slot.mesh.position.set(x, 0.3, z);
-    slot.mesh.scale.setScalar(0.6);
+    slot.mesh.scale.setScalar(start);
     slot.mat.color.set(color);
-    slot.mat.opacity = 0.95;
+    slot.mat.opacity = alpha;
+    slot.alpha = alpha;
     slot.ttl = slot.max = ttl;
     (slot.mesh.userData as { grow?: number }).grow = grow;
   }
@@ -82,7 +86,26 @@ export class Vfx {
           break;
         }
         case 'hit': {
-          this.particles.burst(ev.x, 0.55, ev.z, 5, ev.color, 6.5, 0.22, 0.2);
+          if (ev.dealt === 0) {
+            // Ricochet: armor / i-frames ate the round — quick metallic
+            // sparks, deliberately not the "damage" language.
+            this.particles.burst(ev.x, 0.55, ev.z, 5, '#fff3c4', 6, 0.13, 0.3);
+            this.particles.burst(ev.x, 0.55, ev.z, 2, '#bfe9ff', 4, 0.1, 0.3);
+            this.addTrauma(0.02);
+          } else if (ev.target === 'prop') {
+            // Cover impact: scenery absorbs the round — a dust puff in the
+            // cover's own color plus a couple of chips-off sparks.
+            this.particles.burst(ev.x, 0.45, ev.z, 6, ev.color, 2.6, 0.38, 0.55);
+            this.particles.burst(ev.x, 0.55, ev.z, 3, '#ffe9b8', 4.5, 0.14, 0.25);
+            this.addTrauma(0.012);
+          } else {
+            // Damaging hit on an enemy / boss: hot spark burst with a
+            // white-hot core and a tight impact ring.
+            this.particles.burst(ev.x, 0.55, ev.z, 9, ev.color, 7.5, 0.2, 0.22);
+            this.particles.burst(ev.x, 0.55, ev.z, 4, '#fff7e0', 4.5, 0.12, 0.3);
+            this.shockwave(ev.x, ev.z, ev.color, 2.6, 0.13, 0.18, 0.7);
+            this.addTrauma(0.05);
+          }
           break;
         }
         case 'kill': {
@@ -165,7 +188,7 @@ export class Vfx {
       slot.ttl -= dt;
       const grow = (slot.mesh.userData as { grow?: number }).grow ?? 12;
       slot.mesh.scale.setScalar(slot.mesh.scale.x + grow * dt);
-      slot.mat.opacity = Math.max(0, 0.95 * (slot.ttl / slot.max));
+      slot.mat.opacity = Math.max(0, slot.alpha * (slot.ttl / slot.max));
       if (slot.ttl <= 0) slot.mesh.visible = false;
     }
 
