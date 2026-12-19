@@ -17,7 +17,7 @@ export class Screens {
       <p class="press">PRESS <b>ENTER</b> TO LAUNCH</p>
       <div class="controls">
         <span>MOVE — WASD / arrows</span>
-        <span>FIRE — SPACE / J</span>
+        <span>GUNS — AUTOFIRE</span>
         <span>PAUSE — P</span>
         <span>MUTE — M</span>
       </div>`;

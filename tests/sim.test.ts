@@ -32,6 +32,13 @@ function bulletAt(world: World, x: number, z: number, damage: number): void {
   });
 }
 
+/** Isolate a mechanics test from autofire: the player holds no guns. */
+function disarm(world: World): void {
+  const p = world.players[0];
+  p.weapons.length = 0;
+  p.cooldowns = {};
+}
+
 describe('simulation smoke', () => {
   it('spawns the first wave on schedule and keeps state finite', () => {
     const world = freshWorld();
@@ -122,6 +129,7 @@ describe('simulation smoke', () => {
 describe('armor & health bars', () => {
   it('ricochets shots off an armored enemy without damaging it', () => {
     const world = freshWorld();
+    disarm(world);
     const def = content.enemies.get('warden')!;
     const e = spawnEnemy(world, def, 0, 0, 1);
     expect(e.armor).toBeGreaterThan(0);
@@ -136,6 +144,7 @@ describe('armor & health bars', () => {
 
   it('damages the enemy once its spawn armor expires', () => {
     const world = freshWorld();
+    disarm(world);
     const def = content.enemies.get('warden')!;
     const e = spawnEnemy(world, def, 0, 0, 1);
     tick(world, def.armor + 0.2); // wait out the deploy armor
@@ -150,6 +159,7 @@ describe('armor & health bars', () => {
 
   it('lights the health bar on hit and lets it fade when untouched', () => {
     const world = freshWorld();
+    disarm(world);
     const def = content.enemies.get('bulwark')!; // anchored spline — never escapes
     const e = spawnEnemy(world, def, 0, 0, 1);
     expect(e.hpBar).toBe(0);

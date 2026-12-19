@@ -35,10 +35,10 @@ export function stepPlayers(world: World, dt: number, inputs: Record<string, Inp
     p.invuln = Math.max(0, p.invuln - dt);
     p.flash = Math.max(0, p.flash - dt);
 
-    // Guns: cooldowns always tick; firing consumes them.
+    // Guns: autofire — cooldowns are the only gate, no trigger needed.
     for (const wid of p.weapons) {
       p.cooldowns[wid] = Math.max(0, (p.cooldowns[wid] ?? 0) - dt);
-      if (!inp.fire || p.cooldowns[wid] > 0) continue;
+      if (p.cooldowns[wid] > 0) continue;
       const weapon = content.weapons.get(wid);
       if (!weapon) continue;
       spawnVolley(world, {
