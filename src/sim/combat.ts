@@ -12,7 +12,9 @@ import type {
   BossEntity, Bullet, EnemyEntity, PickupEntity, PlayerEntity, PropEntity, World,
 } from './world';
 import {
-  BOMB_CAP, HP_BAR_DURATION, SHIELD_REGEN_DELAY, SHIELD_DURATION, SPEED_DURATION,
+  BOMB_CAP, EXPLOSIVE_RADIUS, HP_BAR_DURATION, MAGNET_BASE, POISON_DURATION,
+  SHIELD_REGEN_DELAY, SHIELD_DURATION, SPEED_DURATION, WEAPON_DROP_CHANCE,
+  equipBonusWeapon,
 } from './world';
 import { grantXp } from './drafts';
 import { steerHoming } from './weapons';
@@ -21,7 +23,6 @@ const INVULN_ON_HIT = 0.7;
 const CONTACT_DAMAGE = 14;
 const CONTACT_BOSS_DAMAGE = 24;
 const CONTACT_ENEMY_DAMAGE = 60;
-const MAGNET_RADIUS_SQ = 5.5 * 5.5;
 const MAGNET_ACCEL = 55;
 const MAGNET_CAP = 20;
 const REPAIR_VALUE = 25;
@@ -113,6 +114,7 @@ export function damageProp(world: World, p: PropEntity, damage: number): number 
   if (p.dead) return 0;
   p.hp -= damage;
   p.flash = 0.12;
+  p.hpBar = HP_BAR_DURATION;
   if (p.hp > 0) return damage;
   p.dead = true;
   world.events.push({ t: 'propBreak', x: p.x, z: p.z, color: p.def.color });
@@ -172,6 +174,34 @@ function dropLoot(world: World, x: number, z: number, credits: [number, number],
         : 0; // power-up pickups carry no value
     spawnPickup(world, d.kind, x, z, value);
   }
+  maybeDropWeapon(world, x, z);
+}
+
+/**
+ * Unlocked shop weapons enter the field as rare drops. The drop pool skips
+ * whatever the player already carries, so a drop is never pure waste.
+ */
+function maybeDropWeapon(world: World, x: number, z: number): void {
+  if (world.run.unlockedWeapons.length === 0) return;
+  if (!world.rng.chance(WEAPON_DROP_CHANCE)) return;
+  const p = world.players.find((pl) => pl.alive);
+  if (!p) return;
+  const equipped = new Set(p.weapons);
+  const pool = world.run.unlockedWeapons.filter((w) => !equipped.has(w));
+  if (pool.length === 0) return;
+  const weaponId = pool[world.rng.int(0, pool.length - 1)];
+  const a = world.rng.range(0, Math.PI * 2);
+  const s = world.rng.range(1.5, 4);
+  world.pickups.push({
+    id: world.nextId++,
+    kind: 'weapon', x, z,
+    vx: Math.cos(a) * s,
+    vz: Math.sin(a) * s,
+    value: 0,
+    weaponId,
+    t: 0,
+    dead: false,
+  });
 }
 
 export function stepPickups(world: World, dt: number): void {
@@ -180,12 +210,15 @@ export function stepPickups(world: World, dt: number): void {
     pk.t += dt;
 
     // Magnetism: pull toward the nearest living player within range.
+    // Tractor Magnet drafts widen the radius per seat.
     let target: PlayerEntity | null = null;
-    let bestD = MAGNET_RADIUS_SQ;
+    let bestD = Infinity;
     for (const p of world.players) {
       if (!p.alive) continue;
+      const reach = MAGNET_BASE + p.stats.magnet;
+      const rSq = reach * reach;
       const d = (p.x - pk.x) ** 2 + (p.z - pk.z) ** 2;
-      if (d < bestD) { bestD = d; target = p; }
+      if (d < rSq && d < bestD) { bestD = d; target = p; }
     }
     if (target) {
       const d = Math.sqrt(bestD) || 1;
@@ -220,6 +253,10 @@ export function stepPickups(world: World, dt: number): void {
         case 'bomb':
           p.bombs = Math.min(BOMB_CAP, p.bombs + 1);
           break;
+        case 'weapon':
+          // One bonus slot: the drop replaces any previous bonus weapon.
+          if (pk.weaponId) equipBonusWeapon(p, pk.weaponId);
+          break;
       }
       world.events.push({ t: 'pickup', x: pk.x, z: pk.z, kind: pk.kind, value: pk.value });
       break;
@@ -248,7 +285,21 @@ export function collide(world: World): void {
       const dealt = damageEnemy(world, e, bullet.damage);
       world.events.push({ t: 'hit', x: bullet.x, z: bullet.z, color: bullet.color, target: 'enemy', dealt });
       if (dealt === 0) { bullet.dead = true; break; } // armor deflects the round
-      if (bullet.pierce) bullet.hit.push(e.id);
+      // Vulcan specializations (drafts): poison on hit, blasts on kill.
+      if (bullet.owner === 'player' && bullet.weaponId === 'vulcan') {
+        const shooter = world.players.find((pl) => pl.alive);
+        if (shooter) {
+          if (shooter.stats.poisonDps > 0 && !e.dead) {
+            e.poisonDps = shooter.stats.poisonDps;
+            e.poisonT = POISON_DURATION;
+            e.poisonTick = 0;
+          }
+          if (e.dead && shooter.stats.explosive > 0) {
+            vulcanBlast(world, e.x, e.z, shooter.stats.explosive);
+          }
+        }
+      }
+      if (bullet.pierceLeft > 0) { bullet.pierceLeft--; bullet.hit.push(e.id); }
       else { bullet.dead = true; break; }
     }
     if (bullet.dead) continue;
@@ -258,7 +309,7 @@ export function collide(world: World): void {
       && circlesOverlap(bullet, bullet.radius, boss, boss.def.radius)) {
       const dealt = damageBoss(world, boss, bullet.damage);
       world.events.push({ t: 'hit', x: bullet.x, z: bullet.z, color: bullet.color, target: 'boss', dealt });
-      if (dealt === 0 || !bullet.pierce) bullet.dead = true;
+      if (dealt === 0 || bullet.pierceLeft <= 0) bullet.dead = true;
       continue;
     }
 
@@ -267,7 +318,7 @@ export function collide(world: World): void {
       if (!circlesOverlap(bullet, bullet.radius, prop, prop.def.radius)) continue;
       const dealt = damageProp(world, prop, bullet.damage);
       world.events.push({ t: 'hit', x: bullet.x, z: bullet.z, color: prop.def.color, target: 'prop', dealt });
-      if (!bullet.pierce) { bullet.dead = true; break; }
+      if (bullet.pierceLeft <= 0) { bullet.dead = true; break; }
     }
   }
 
@@ -316,6 +367,23 @@ export function collide(world: World): void {
 }
 
 // ------------------------------------------------------------- mine blast
+
+/**
+ * Explosive Rounds: a vulcan kill detonates, hurting everything nearby.
+ * Blast kills do not chain (the blast is not a vulcan round).
+ */
+function vulcanBlast(world: World, x: number, z: number, damage: number): void {
+  world.events.push({ t: 'blast', x, z, radius: EXPLOSIVE_RADIUS, color: '#ffa502' });
+  for (const e of world.enemies) {
+    if (e.dead) continue;
+    const r = EXPLOSIVE_RADIUS + e.def.radius;
+    if ((e.x - x) ** 2 + (e.z - z) ** 2 > r * r) continue;
+    const dealt = damageEnemy(world, e, damage);
+    if (dealt > 0) {
+      world.events.push({ t: 'hit', x, z, color: '#ffa502', target: 'enemy', dealt });
+    }
+  }
+}
 
 /** True when an enemy or the boss has drifted into the mine's fuse. */
 function mineArmed(world: World, mine: Bullet): boolean {

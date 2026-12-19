@@ -32,6 +32,26 @@ export const DRAFTS: Draft[] = [
     desc: '+15 regenerating shield per tier, +2.5/s regen.',
     per: 15, per2: 2.5, maxTier: 3,
   },
+  {
+    id: 'pierce_rounds', name: 'Piercing Rounds', stat: 'pierce',
+    desc: 'Vulcan rounds punch through one extra target per tier.',
+    per: 1, maxTier: 3,
+  },
+  {
+    id: 'tractor_magnet', name: 'Tractor Magnet', stat: 'magnet',
+    desc: '+2.5 pickup attraction radius per tier.',
+    per: 2.5, maxTier: 3,
+  },
+  {
+    id: 'venom', name: 'Venom Rounds', stat: 'poison',
+    desc: 'Vulcan hits poison: 8 dmg/s for 3s per tier.',
+    per: 8, maxTier: 3,
+  },
+  {
+    id: 'explosive_rounds', name: 'Explosive Rounds', stat: 'explosive',
+    desc: 'Vulcan kills detonate, hurting nearby enemies.',
+    per: 18, maxTier: 3,
+  },
 ].map((d) => DraftSchema.parse(d));
 
 export const draftById = new Map(DRAFTS.map((d) => [d.id, d]));

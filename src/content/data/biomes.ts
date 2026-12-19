@@ -18,8 +18,8 @@ export const BIOMES: Biome[] = [
     decorCount: 150,
     decorKind: 'rock',
     props: [
-      { prop: 'rock', density: 0.55 },
-      { prop: 'crate', density: 0.3 },
+      { prop: 'rock', density: 0.25 },
+      { prop: 'crate', density: 0.15 },
     ],
     music: { bpm: 132, root: 45 },
   },

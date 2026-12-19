@@ -142,7 +142,7 @@ export class AudioEngine {
     if (scale > 1.6) this.noise(t + 0.06, dur, 0.14, 'lowpass', 500, 60);
   }
 
-  pickup(kind: 'credit' | 'repair' | 'shield' | 'speed' | 'bomb'): void {
+  pickup(kind: 'credit' | 'repair' | 'shield' | 'speed' | 'bomb' | 'weapon'): void {
     if (!this.ctx) return;
     const t = this.now;
     switch (kind) {
@@ -164,6 +164,12 @@ export class AudioEngine {
       case 'bomb':
         this.tone('sine', 220, 110, t, 0.14, 0.12);
         this.noise(t, 0.06, 0.08, 'highpass', 2000, 2000);
+        break;
+      case 'weapon':
+        // Rising three-note arpeggio — a gun acquired.
+        this.tone('square', 523, 523, t, 0.07, 0.08);
+        this.tone('square', 659, 659, t + 0.07, 0.07, 0.08);
+        this.tone('square', 880, 880, t + 0.14, 0.1, 0.09);
         break;
     }
   }

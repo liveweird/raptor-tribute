@@ -16,6 +16,10 @@ const CLOUD_COUNT = 14;
 /** Ambient dust lives BELOW the action plane (ships hover at y≈0.55). */
 const DUST_Y_MIN = 0.08;
 const DUST_Y_MAX = 0.5;
+/** Scenery rocks stay low ground features: their tops never cross the
+ *  action plane (ship y≈0.55). Dodecahedron vertex tops sit ≈ 0.22s up. */
+const DECOR_SCALE_MIN = 0.5;
+const DECOR_SCALE_MAX = 1.6;
 
 /** Soft radial puff used by the atmosphere sprites. */
 function smokeTexture(): THREE.CanvasTexture {
@@ -114,7 +118,7 @@ export class Background {
       this.decorState.push({
         x: THREE.MathUtils.randFloat(-GROUND_W / 2 + 3, GROUND_W / 2 - 3),
         z: THREE.MathUtils.randFloat(-DECOR_SPAN / 2, DECOR_SPAN / 2),
-        s: THREE.MathUtils.randFloat(0.5, 2.4),
+        s: THREE.MathUtils.randFloat(DECOR_SCALE_MIN, DECOR_SCALE_MAX),
         rot: Math.random() * Math.PI * 2,
       });
     }
@@ -173,18 +177,18 @@ export class Background {
     // so raising offset.y moves painted features down-field.
     this.tex.offset.y += (speed * dt) / TILE;
 
-    // Scenery recycling.
+    // Scenery recycling: low ground rocks streaming past below the ships.
     for (let i = 0; i < this.decorState.length; i++) {
       const d = this.decorState[i];
       d.z += speed * dt;
       if (d.z > DECOR_SPAN / 2 + 15) {
         d.z -= DECOR_SPAN;
         d.x = THREE.MathUtils.randFloat(-GROUND_W / 2 + 3, GROUND_W / 2 - 3);
-        d.s = THREE.MathUtils.randFloat(0.5, 2.4);
+        d.s = THREE.MathUtils.randFloat(DECOR_SCALE_MIN, DECOR_SCALE_MAX);
       }
       _q.setFromAxisAngle(_up, d.rot);
-      _pos.set(d.x, d.s * 0.3, d.z - 40);
-      _scl.set(d.s, d.s * 0.7, d.s);
+      _pos.set(d.x, d.s * 0.1, d.z - 40);
+      _scl.set(d.s, d.s * 0.2, d.s);
       _m.compose(_pos, _q, _scl);
       this.decor.setMatrixAt(i, _m);
     }

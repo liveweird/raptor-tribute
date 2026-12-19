@@ -10,8 +10,12 @@ import { spawnRing, spawnVolley } from './weapons';
 import type { BossPhase, Weapon } from '../content/schemas';
 import type { BossEntity, EnemyEntity, InputState, PlayerEntity, World } from './world';
 import {
-  BOMB_BOSS_DAMAGE, BOMB_CAP, BOMB_CD, BOMB_DAMAGE, COMPANION_RATE, PHASE_INVULN, SPEED_MULT,
+  BOMB_BOSS_DAMAGE, BOMB_CAP, BOMB_CD, BOMB_DAMAGE, COMPANION_RATE, PHASE_INVULN,
+  POISON_TICK, SPEED_MULT,
 } from './world';
+
+/** Poison tick colour (Venom Rounds draft). */
+const POISON_COLOR = '#7cfc00';
 
 /** Damping responsiveness for player movement — high = razor snappy. */
 const PLAYER_K = 16;
@@ -66,6 +70,8 @@ export function stepPlayers(world: World, dt: number, inputs: Record<string, Inp
         owner: 'player',
         damageMult: p.stats.damageMult,
         rangeMult: p.stats.rangeMult,
+        // Piercing Rounds draft: vulcan rounds punch through extra targets.
+        pierceLeft: wid === 'vulcan' ? p.stats.vulcanPierce : undefined,
       });
       p.cooldowns[wid] = 1 / (weapon.fireRate * p.stats.fireRateMult);
     }
@@ -158,6 +164,20 @@ export function stepEnemies(world: World, dt: number): void {
     e.flash = Math.max(0, e.flash - dt);
     e.armor = Math.max(0, e.armor - dt);
     e.hpBar = Math.max(0, e.hpBar - dt);
+    // Venom Rounds: poison ticks in chunks so kills/loot stay routable.
+    if (e.poisonT > 0) {
+      e.poisonT -= dt;
+      e.poisonTick += dt;
+      while (e.poisonTick >= POISON_TICK) {
+        e.poisonTick -= POISON_TICK;
+        const dealt = damageEnemy(world, e, e.poisonDps * POISON_TICK);
+        if (dealt > 0) {
+          world.events.push({
+            t: 'hit', x: e.x, z: e.z, color: POISON_COLOR, target: 'enemy', dealt,
+          });
+        }
+      }
+    }
     movePatterned(e, e.def.pattern, e.def.speed, dt, world);
 
     if (e.def.weapon && e.def.fireRate) {

@@ -244,7 +244,10 @@ export type Upgrade = z.infer<typeof UpgradeSchema>;
 // ----------------------------------------------------------------- drafts
 
 /** In-run tiered upgrades, drafted pick-1-of-3 on XP level-up. */
-export const DraftStat = z.enum(['fireRate', 'range', 'companions', 'hull', 'shield']);
+export const DraftStat = z.enum([
+  'fireRate', 'range', 'companions', 'hull', 'shield',
+  'pierce', 'magnet', 'poison', 'explosive',
+]);
 
 export const DraftSchema = z.object({
   id: Id,

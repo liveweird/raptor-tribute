@@ -138,8 +138,10 @@
 .shop-card.afford { border-color: rgba(125, 249, 255, 0.55); }
 .shop-card.afford:hover { background: rgba(125, 249, 255, 0.08); }
 .shop-card.maxed { opacity: 0.45; cursor: default; }
+.shop-card.owned { border-color: rgba(125, 249, 255, 0.35); cursor: default; }
 .shop-card-top { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
 .shop-cost { color: #ffc94d; white-space: nowrap; }
+.shop-card.owned .shop-cost { color: var(--cyan); }
 .shop-card p { margin: 6px 0 8px; font-size: 11px; opacity: 0.75; line-height: 1.4; }
 
 .pips { display: flex; gap: 4px; }

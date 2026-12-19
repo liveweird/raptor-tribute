@@ -6,6 +6,29 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-19
+
+### Added
+- Destructible cover rework: rocks are lighter (220 → 90 hull) and scarcer,
+  drift slowly down-field while new pieces enter from the top edge, tumble
+  on all three axes, and show the same overhead energy bar as enemies once
+  they have been hit.
+- Four new rogue-lite drafts: Piercing Rounds (vulcan rounds punch through
+  extra targets), Tractor Magnet (wider pickup attraction radius), Venom
+  Rounds (vulcan hits poison for damage over time) and Explosive Rounds
+  (vulcan kills detonate, hurting everything nearby).
+- Weapon unlocks now behave like unlocks: buying a weapon in the shop no
+  longer equips it — the gun starts dropping from kills as a rare glowing
+  pickup. Picking one up equips it, and the ship carries at most ONE bonus
+  weapon: a fresh drop replaces the previous bonus gun. Shop cards read
+  UNLOCKED once bought.
+
+### Changed
+- Vulcan Cannon has finite range again (it was de-facto infinite): the
+  Range Finder draft is what stretches its reach.
+- Background scenery rocks are lowered ground features: they stream past
+  below the action plane instead of levitating above it.
+
 ## [0.9.1] - 2026-12-19
 
 ### Added

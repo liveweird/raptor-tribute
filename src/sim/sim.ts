@@ -4,7 +4,7 @@
  * calls it from a fixed-timestep accumulator; tests call it directly.
  */
 import { collide, cullWorld, stepBullets, stepPickups } from './combat';
-import { directorUpdate } from './director';
+import { directorUpdate, stepProps } from './director';
 import { stepBoss, stepEnemies, stepPlayers } from './systems';
 import type { InputState, World } from './world';
 
@@ -16,6 +16,7 @@ export function stepSim(world: World, dt: number, inputs: Record<string, InputSt
 
   world.time += dt;
   directorUpdate(world, dt);
+  stepProps(world, dt);
   stepPlayers(world, dt, inputs);
   stepEnemies(world, dt);
   stepBoss(world, dt);

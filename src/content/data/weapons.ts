@@ -9,6 +9,8 @@ export const WEAPONS: Weapon[] = [
   {
     id: 'vulcan', name: 'Vulcan Cannon', kind: 'bullet',
     damage: 6, fireRate: 9, speed: 36, spread: 0.02,
+    // Finite range: the Range Finder draft is what stretches it.
+    life: 0.8,
     color: '#7df9ff', size: 0.14,
   },
   {

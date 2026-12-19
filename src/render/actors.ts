@@ -182,6 +182,19 @@ export class ActorView {
       () => 0, (p) => p.flash,
       0,
       (p) => p.def.radius * (p.def.mesh === 'rock' ? 1.15 : 1));
+    // Cover tumbles slowly on all three axes — per-prop seeded speeds.
+    for (const pr of world.props) {
+      const slot = this.live.get(pr.id);
+      if (!slot) continue;
+      const s1 = ((pr.id * 37) % 10) / 10;
+      const s2 = ((pr.id * 53) % 10) / 10;
+      const s3 = ((pr.id * 71) % 10) / 10;
+      slot.visual.group.rotation.set(
+        this.t * (0.25 + s1 * 0.45),
+        this.t * (0.3 + s2 * 0.5),
+        this.t * (0.2 + s3 * 0.4),
+      );
+    }
 
     track(world.pickups,
       (k) => k.kind, () => '#ffffff',

@@ -47,23 +47,33 @@ export class HealthBars {
   sync(world: World): void {
     const q = this.camera.quaternion; // billboard toward the camera
     let used = 0;
-    for (const e of world.enemies) {
-      if (e.dead || e.hpBar <= 0) continue;
-      if (used >= BAR_CAP) break;
+    const drawBar = (
+      x: number, z: number, hp: number, maxHp: number, hpBar: number, radius: number,
+    ): void => {
+      if (hpBar <= 0 || used >= BAR_CAP) return;
       const bar = this.bars[used++];
-      const frac = Math.max(0, Math.min(1, e.hp / e.maxHp));
-      const w = 0.7 + e.def.radius * 0.9;
+      const frac = Math.max(0, Math.min(1, hp / maxHp));
+      const w = 0.7 + radius * 0.9;
       // Backdrop spans the full width; the fill shrinks from the right.
       bar.bg.scale.set(w, BAR_H, 1);
       bar.fill.scale.set(Math.max(0.001, w * frac), BAR_H * 0.55, 1);
       bar.fill.position.x = -(w * (1 - frac)) / 2;
       bar.fillMat.color.setHSL(frac * 0.33, 0.95, 0.55); // red (low) → green (high)
-      const alpha = Math.min(1, e.hpBar / FADE_WINDOW);
+      const alpha = Math.min(1, hpBar / FADE_WINDOW);
       bar.bgMat.opacity = 0.72 * alpha;
       bar.fillMat.opacity = alpha;
       bar.group.visible = true;
-      bar.group.position.set(e.x, 1.35 + e.def.radius * 0.35, e.z);
+      bar.group.position.set(x, 1.35 + radius * 0.35, z);
       bar.group.quaternion.copy(q);
+    };
+    for (const e of world.enemies) {
+      if (e.dead) continue;
+      drawBar(e.x, e.z, e.hp, e.maxHp, e.hpBar, e.def.radius);
+    }
+    // Destructible cover shows the same energy bar once it has been hit.
+    for (const pr of world.props) {
+      if (pr.dead) continue;
+      drawBar(pr.x, pr.z, pr.hp, pr.maxHp, pr.hpBar, pr.def.radius);
     }
     for (let i = used; i < this.bars.length; i++) this.bars[i].group.visible = false;
   }

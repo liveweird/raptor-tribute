@@ -21,6 +21,14 @@ export interface PlayerStats {
   shieldMax: number;
   /** Shield regen rate, points/second once the delay lapses. */
   shieldRegen: number;
+  /** Extra targets vulcan rounds pass through (Piercing Rounds). */
+  vulcanPierce: number;
+  /** Pickup attraction radius beyond the base (Tractor Magnet). */
+  magnet: number;
+  /** Poison damage per second applied by vulcan hits (Venom Rounds). */
+  poisonDps: number;
+  /** Blast damage when a vulcan round kills (Explosive Rounds). */
+  explosive: number;
 }
 
 /** Cost of the *next* level. Infinity when maxed out. */
@@ -43,6 +51,10 @@ export function computeStats(
   let companions = 0;
   let shieldMax = 0;
   let shieldRegen = 0;
+  let vulcanPierce = 0;
+  let magnet = 0;
+  let poisonDps = 0;
+  let explosive = 0;
 
   for (const u of content.allUpgrades) {
     if (u.kind !== 'stat' || u.stat === undefined || u.per === undefined) continue;
@@ -68,6 +80,10 @@ export function computeStats(
         shieldMax += d.per * lvl;
         shieldRegen += (d.per2 ?? 0) * lvl;
         break;
+      case 'pierce': vulcanPierce += Math.round(d.per) * lvl; break;
+      case 'magnet': magnet += d.per * lvl; break;
+      case 'poison': poisonDps += d.per * lvl; break;
+      case 'explosive': explosive += d.per * lvl; break;
     }
   }
 
@@ -80,6 +96,10 @@ export function computeStats(
     companions,
     shieldMax: Math.round(shieldMax),
     shieldRegen,
+    vulcanPierce,
+    magnet,
+    poisonDps,
+    explosive,
   };
 }
 

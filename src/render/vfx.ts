@@ -184,7 +184,9 @@ export class Vfx {
           break;
         }
         case 'pickup': {
-          const color = ev.kind === 'credit' ? '#ffc94d' : '#6dff8f';
+          const color = ev.kind === 'credit' ? '#ffc94d'
+            : ev.kind === 'weapon' ? '#7df9ff'
+              : '#6dff8f';
           this.particles.burst(ev.x, 0.6, ev.z, 6, color, 4, 0.28, 0.3);
           break;
         }

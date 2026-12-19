@@ -16,6 +16,8 @@ export interface VolleyOpts {
   damageMult?: number;
   /** Projectile lifetime multiplier (Range Finder draft). */
   rangeMult?: number;
+  /** Extra targets a round may pass through (Piercing Rounds draft). */
+  pierceLeft?: number;
 }
 
 function makeBullet(opts: VolleyOpts, angle: number): Bullet {
@@ -30,7 +32,7 @@ function makeBullet(opts: VolleyOpts, angle: number): Bullet {
     life: w.life * (opts.rangeMult ?? 1),
     owner: opts.owner,
     weaponId: w.id,
-    pierce: w.pierce,
+    pierceLeft: w.pierce ? Number.POSITIVE_INFINITY : (opts.pierceLeft ?? 0),
     homing: w.kind === 'missile' ? w.homing : 0,
     hit: [],
     color: w.color,

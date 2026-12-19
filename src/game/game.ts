@@ -297,14 +297,10 @@ export class Game {
     this.audio.ui();
 
     if (def.kind === 'weapon' && def.weapon) {
-      if (!this.world.run.ownedWeapons.includes(def.weapon)) {
-        this.world.run.ownedWeapons.push(def.weapon);
-      }
-      for (const p of this.world.players) {
-        if (!p.weapons.includes(def.weapon)) {
-          p.weapons.push(def.weapon);
-          p.cooldowns[def.weapon] = 0;
-        }
+      // Unlocks only — the weapon enters the field as a drop, never
+      // auto-equips, and the ship carries at most one bonus gun.
+      if (!this.world.run.unlockedWeapons.includes(def.weapon)) {
+        this.world.run.unlockedWeapons.push(def.weapon);
       }
     } else {
       refreshPlayerStats(this.world);

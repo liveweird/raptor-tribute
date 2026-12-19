@@ -4,8 +4,9 @@
  */
 import { clamp } from '../core/math';
 import { content } from '../content/registry';
-import type { Biome, Enemy, Mission, Wave } from '../content/schemas';
+import type { Biome, Enemy, Mission, Prop, Wave } from '../content/schemas';
 import type { EnemyEntity, World } from './world';
+import { PROP_DRIFT } from './world';
 
 export interface DirectorState {
   phase: 'waves' | 'boss' | 'done';
@@ -43,6 +44,9 @@ export function spawnEnemy(world: World, def: Enemy, x: number, z: number, scale
     cvx: 0, cvz: 0,
     armor: def.armor,
     hpBar: 0,
+    poisonDps: 0,
+    poisonT: 0,
+    poisonTick: 0,
     dead: false,
   };
   world.enemies.push(e);
@@ -101,6 +105,25 @@ function spawnBoss(world: World): void {
   world.events.push({ t: 'bossPhase', index: 0, x: 0, z });
 }
 
+/** Place one prop piece at a random, uncrowded spot inside the field. */
+function spawnProp(world: World, def: Prop, z?: number): void {
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const x = world.rng.range(world.bounds.minX + 2, world.bounds.maxX - 2);
+    const pz = z ?? world.rng.range(world.bounds.minZ + 4, world.bounds.maxZ - 9);
+    const crowded = world.props.some((p) => (p.x - x) ** 2 + (p.z - pz) ** 2 < 9);
+    if (crowded) continue;
+    world.props.push({
+      id: world.nextId++,
+      def, x, z: pz,
+      hp: def.hull, maxHp: def.hull,
+      flash: 0,
+      hpBar: 0,
+      dead: false,
+    });
+    return;
+  }
+}
+
 /** Scatter destructible cover according to the biome's prop mix. */
 function seedProps(world: World, biome: Biome): void {
   const depth = world.bounds.maxZ - world.bounds.minZ;
@@ -109,20 +132,37 @@ function seedProps(world: World, biome: Biome): void {
     if (!def) continue;
     const count = Math.round(entry.density * depth);
     for (let i = 0; i < count; i++) {
-      for (let attempt = 0; attempt < 8; attempt++) {
-        const x = world.rng.range(world.bounds.minX + 2, world.bounds.maxX - 2);
-        const z = world.rng.range(world.bounds.minZ + 4, world.bounds.maxZ - 9);
-        const crowded = world.props.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < 9);
-        if (crowded) continue;
-        world.props.push({
-          id: world.nextId++,
-          def, x, z,
-          hp: def.hull, maxHp: def.hull,
-          flash: 0,
-          dead: false,
-        });
-        break;
-      }
+      spawnProp(world, def);
+    }
+  }
+}
+
+/**
+ * Cover drifts slowly down-field and is replenished from the top edge, so
+ * the field keeps its cover density for the whole sortie.
+ */
+export function stepProps(world: World, dt: number): void {
+  const b = world.bounds;
+  for (const p of world.props) {
+    if (p.dead) continue;
+    p.z += PROP_DRIFT * dt;
+    p.flash = Math.max(0, p.flash - dt);
+    p.hpBar = Math.max(0, p.hpBar - dt);
+    if (p.z > b.maxZ + 4) p.dead = true;
+  }
+  const biome = content.biomes.get(currentMission(world).biome);
+  if (!biome) return;
+  // Keep the biome's mix proportional while topping up (max 2 per tick).
+  const depth = b.maxZ - b.minZ;
+  let replenished = 0;
+  for (const entry of biome.props) {
+    const def = content.props.get(entry.prop);
+    if (!def) continue;
+    const want = Math.round(entry.density * depth);
+    const have = world.props.filter((p) => !p.dead && p.def.id === def.id).length;
+    for (let i = have; i < want && replenished < 2; i++) {
+      spawnProp(world, def, b.minZ - 2);
+      replenished++;
     }
   }
 }

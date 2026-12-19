@@ -49,6 +49,17 @@ export const BOMB_BOSS_DAMAGE = 80;
 export const SHIELD_REGEN_DELAY = 3;
 /** Companion drones: seconds between missile salvos. */
 export const COMPANION_RATE = 1.3;
+/** Destructible cover drifts down-field this fast (units/second). */
+export const PROP_DRIFT = 1.1;
+/** Vulcan poison: damage window and tick chunk. */
+export const POISON_DURATION = 3;
+export const POISON_TICK = 0.5;
+/** Explosive rounds: blast radius on a vulcan kill. */
+export const EXPLOSIVE_RADIUS = 2.6;
+/** Pickup magnetism: base attraction radius (drafts widen it). */
+export const MAGNET_BASE = 5.5;
+/** Chance a kill drops an unlocked bonus weapon. */
+export const WEAPON_DROP_CHANCE = 0.08;
 
 export interface Bullet {
   x: number; z: number;
@@ -58,7 +69,9 @@ export interface Bullet {
   life: number;
   owner: 'player' | 'enemy';
   weaponId: string;
-  pierce: boolean;
+  /** Extra targets this round may pass through; 0 = dies on first hit,
+   *  Infinity for weapons that pierce by definition. */
+  pierceLeft: number;
   /** Missile turn rate (rad/s); 0 = dumbfire. */
   homing: number;
   /** Ids already damaged by a piercing round. */
@@ -97,6 +110,11 @@ export interface EnemyEntity {
   armor: number;
   /** Seconds until the overhead health bar fades; refreshed on every hit. */
   hpBar: number;
+  /** Active poison (Venom Rounds draft): dps and seconds remaining. */
+  poisonDps: number;
+  poisonT: number;
+  /** Accumulator for poison damage chunks. */
+  poisonTick: number;
   dead: boolean;
 }
 
@@ -127,15 +145,19 @@ export interface PropEntity {
   x: number; z: number;
   hp: number; maxHp: number;
   flash: number;
+  /** Seconds until the overhead health bar fades; refreshed on every hit. */
+  hpBar: number;
   dead: boolean;
 }
 
 export interface PickupEntity {
   id: number;
-  kind: 'credit' | 'repair' | 'shield' | 'speed' | 'bomb';
+  kind: 'credit' | 'repair' | 'shield' | 'speed' | 'bomb' | 'weapon';
   x: number; z: number;
   vx: number; vz: number;
   value: number;
+  /** For 'weapon' pickups: the gun id this drop equips. */
+  weaponId?: string;
   t: number;
   dead: boolean;
 }
@@ -189,7 +211,7 @@ export type GameEvent =
     }
   | { t: 'kill'; x: number; z: number; kind: 'enemy' | 'boss' | 'prop'; color: string; scale: number }
   | { t: 'propBreak'; x: number; z: number; color: string }
-  | { t: 'pickup'; x: number; z: number; kind: 'credit' | 'repair' | 'shield' | 'speed' | 'bomb'; value: number }
+  | { t: 'pickup'; x: number; z: number; kind: 'credit' | 'repair' | 'shield' | 'speed' | 'bomb' | 'weapon'; value: number }
   | { t: 'blast'; x: number; z: number; radius: number; color: string }
   | { t: 'shieldHit'; x: number; z: number }
   | { t: 'bomb'; x: number; z: number }
@@ -207,7 +229,8 @@ export interface RunState {
   credits: number;
   score: number;
   upgradeLevels: Record<string, number>;
-  ownedWeapons: string[];
+  /** Weapons unlocked in the shop; they drop as pickups, never auto-equip. */
+  unlockedWeapons: string[];
   /** Rogue-lite progression: XP, level and drafted tier upgrades. */
   xp: number;
   xpLevel: number;
@@ -260,7 +283,7 @@ export function createWorld(seed = 1337): World {
       credits: 0,
       score: 0,
       upgradeLevels: {},
-      ownedWeapons: [],
+      unlockedWeapons: [],
       xp: 0,
       xpLevel: 1,
       draftLevels: {},
@@ -279,10 +302,8 @@ export function addPlayer(world: World, playerId: string, shipId: string): Playe
   const ship = content.ships.get(shipId);
   if (!ship) throw new Error(`[sim] unknown ship "${shipId}"`);
   const stats = computeStats(ship, world.run.upgradeLevels, world.run.draftLevels);
+  // Unlocked weapons do NOT auto-equip: they enter the field as drops.
   const weapons = [...ship.defaultWeapons];
-  for (const w of world.run.ownedWeapons) {
-    if (!weapons.includes(w)) weapons.push(w);
-  }
   const player: PlayerEntity = {
     id: playerId,
     ship,
@@ -326,6 +347,17 @@ export function refreshPlayerStats(world: World): void {
     if (p.stats.shieldMax > prevShieldMax) p.shield += p.stats.shieldMax - prevShieldMax;
     p.shield = Math.min(p.shield, p.stats.shieldMax);
   }
+}
+
+/**
+ * Equip a bonus weapon from a drop: the ship keeps its default guns and
+ * carries at most ONE additional weapon — the new gun replaces the old.
+ */
+export function equipBonusWeapon(p: PlayerEntity, weaponId: string): void {
+  if (p.ship.defaultWeapons.includes(weaponId)) return;
+  p.weapons = p.weapons.filter((w) => p.ship.defaultWeapons.includes(w));
+  if (!p.weapons.includes(weaponId)) p.weapons.push(weaponId);
+  p.cooldowns[weaponId] = 0;
 }
 
 export const patternOf = (e: EnemyEntity): MovePattern => e.def.pattern;

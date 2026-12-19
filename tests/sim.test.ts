@@ -7,7 +7,7 @@ import { STEP, stepSim } from '../src/sim/sim';
 import { spawnVolley } from '../src/sim/weapons';
 import {
   addPlayer, createWorld, refreshPlayerStats,
-  COMPANION_RATE, SHIELD_REGEN_DELAY,
+  COMPANION_RATE, HP_BAR_DURATION, SHIELD_REGEN_DELAY,
   type InputState, type PickupEntity, type World,
 } from '../src/sim/world';
 
@@ -36,7 +36,7 @@ function bulletAt(
   world.bullets.push({
     x, z, vx: 0, vz: 0,
     damage, radius: 0.2, life: opts.life ?? 1,
-    owner: 'player', weaponId: opts.weaponId ?? 'vulcan', pierce: false, homing: 0,
+    owner: 'player', weaponId: opts.weaponId ?? 'vulcan', pierceLeft: 0, homing: 0,
     hit: [], color: '#ffffff', size: 0.1, dead: false,
   });
 }
@@ -105,7 +105,7 @@ describe('simulation smoke', () => {
     world.bullets.push({
       x: boss.x, z: boss.z, vx: 0, vz: 0,
       damage: 1e9, radius: 0.2, life: 1,
-      owner: 'player', weaponId: 'vulcan', pierce: false, homing: 0,
+      owner: 'player', weaponId: 'vulcan', pierceLeft: 0, homing: 0,
       hit: [], color: '#ffffff', size: 0.1, dead: false,
     });
     tick(world, STEP);
@@ -251,8 +251,14 @@ describe('weapons', () => {
     const wave = content.weapons.get('wave')!;
     spawnVolley(world, { ...fire, weapon: wave });
     const w = world.bullets[world.bullets.length - 1];
-    expect(w.pierce).toBe(true);
+    expect(w.pierceLeft).toBe(Number.POSITIVE_INFINITY); // pierces by definition
     expect(w.radius).toBe(wave.size); // wide wall hitbox
+    // The vulcan does not pierce unless the draft says so.
+    const vulcan = content.weapons.get('vulcan')!;
+    spawnVolley(world, { ...fire, weapon: vulcan });
+    const v = world.bullets[world.bullets.length - 1];
+    expect(v.pierceLeft).toBe(0);
+    expect(v.life).toBe(vulcan.life); // finite range by default
     const hunter = content.weapons.get('hunter')!;
     spawnVolley(world, { ...fire, weapon: hunter });
     const h = world.bullets[world.bullets.length - 1];
@@ -300,7 +306,7 @@ describe('power-ups', () => {
     world.eBullets.push({
       x: p.x, z: p.z - 3, vx: 0, vz: 6,
       damage: 10, radius: 0.2, life: 5,
-      owner: 'enemy', weaponId: 'pulse', pierce: false, homing: 0,
+      owner: 'enemy', weaponId: 'pulse', pierceLeft: 0, homing: 0,
       hit: [], color: '#ff6b6b', size: 0.16, dead: false,
     });
     tick(world, STEP, { p1: { ...NO_INPUT, bomb: true } });
@@ -318,6 +324,22 @@ describe('power-ups', () => {
     for (let i = 0; i < 5; i++) pickupAt(world, 'bomb', p.x + i * 0.01, p.z);
     tick(world, STEP);
     expect(p.bombs).toBe(3);
+  });
+
+  it('the tractor magnet pulls pickups from further away', () => {
+    const world = freshWorld();
+    disarm(world);
+    const p = world.players[0];
+    // Just outside the base 5.5-unit radius: left alone…
+    pickupAt(world, 'credit', p.x + 7, p.z);
+    tick(world, 0.5);
+    expect(world.pickups.length).toBe(1);
+    // …until a magnet tier reaches it.
+    world.run.draftLevels.tractor_magnet = 1;
+    refreshPlayerStats(world);
+    expect(p.stats.magnet).toBeCloseTo(2.5);
+    tick(world, 1);
+    expect(world.pickups.length).toBe(0); // magnetised and collected
   });
 
   it('a held bomb cannot chain-detonate every tick', () => {
@@ -406,5 +428,157 @@ describe('rogue-lite drafts', () => {
     const missiles = world.bullets.filter((b) => b.weaponId === 'companion');
     expect(missiles.length).toBeGreaterThan(0);
     expect(missiles[0].homing).toBeGreaterThan(0);
+  });
+});
+
+describe('destructible cover', () => {
+  it('cover drifts down-field and is replenished from the top', () => {
+    const world = freshWorld();
+    disarm(world);
+    const before = world.props.map((p) => p.z);
+    tick(world, 2);
+    // Survivors have all drifted down-field.
+    for (const [i, p] of world.props.entries()) {
+      if (before[i] !== undefined) expect(p.z).toBeGreaterThan(before[i]);
+    }
+    // Push one piece off the bottom edge: it is culled and replaced.
+    const count = world.props.length;
+    world.props[0].z = world.bounds.maxZ + 5;
+    tick(world, 1);
+    expect(world.props.length).toBe(count);
+    expect(world.props.some((p) => p.z < world.bounds.minZ)).toBe(true);
+  });
+
+  it('cover lights an energy bar when hit and lets it fade', () => {
+    const world = freshWorld();
+    disarm(world);
+    const prop = world.props[0];
+    bulletAt(world, prop.x, prop.z, 10);
+    tick(world, STEP);
+    expect(prop.hp).toBe(prop.maxHp - 10);
+    expect(prop.hpBar).toBeGreaterThan(0);
+    tick(world, HP_BAR_DURATION + 0.5);
+    expect(prop.hpBar).toBe(0);
+  });
+});
+
+describe('vulcan specializations', () => {
+  it('vulcan rounds do not pierce by default', () => {
+    const world = freshWorld();
+    disarm(world);
+    const def = content.enemies.get('wasp')!;
+    const first = spawnEnemy(world, def, -0.5, -6, 1);
+    const second = spawnEnemy(world, def, 0.5, -6, 1);
+    world.bullets.push({
+      x: 0, z: -4, vx: 0, vz: -36,
+      damage: 6, radius: 0.14, life: 1,
+      owner: 'player', weaponId: 'vulcan', pierceLeft: 0, homing: 0,
+      hit: [], color: '#7df9ff', size: 0.14, dead: false,
+    });
+    tick(world, 0.5);
+    expect(first.hp).toBeLessThan(first.maxHp);
+    expect(second.hp).toBe(second.maxHp); // the round died on the first target
+  });
+
+  it('piercing vulcan rounds punch through extra targets', () => {
+    const world = freshWorld();
+    disarm(world);
+    const p = world.players[0];
+    world.run.draftLevels.pierce_rounds = 1;
+    refreshPlayerStats(world);
+    expect(p.stats.vulcanPierce).toBe(1);
+    const def = content.enemies.get('wasp')!;
+    const first = spawnEnemy(world, def, -0.5, -6, 1);
+    const second = spawnEnemy(world, def, 0.5, -6, 1);
+    world.bullets.push({
+      x: 0, z: -4, vx: 0, vz: -36,
+      damage: 6, radius: 0.14, life: 1,
+      owner: 'player', weaponId: 'vulcan', pierceLeft: p.stats.vulcanPierce, homing: 0,
+      hit: [], color: '#7df9ff', size: 0.14, dead: false,
+    });
+    tick(world, 0.5);
+    expect(first.hp).toBeLessThan(first.maxHp);
+    expect(second.hp).toBeLessThan(second.maxHp); // both punched through
+  });
+
+  it('venom rounds poison targets for damage over time', () => {
+    const world = freshWorld();
+    disarm(world);
+    const p = world.players[0];
+    world.run.draftLevels.venom = 1;
+    refreshPlayerStats(world);
+    expect(p.stats.poisonDps).toBe(8);
+    const def = content.enemies.get('wasp')!;
+    // Off to the side: the diver must not reach the player mid-test.
+    const e = spawnEnemy(world, def, -8, -6, 1);
+    bulletAt(world, e.x, e.z, 6);
+    tick(world, STEP);
+    expect(e.poisonT).toBeGreaterThan(0);
+    const hpAfterHit = e.hp;
+    tick(world, 1.6); // poison ticks; the bullet expired long ago
+    expect(e.hp).toBeLessThan(hpAfterHit);
+    expect(e.dead).toBe(false);
+  });
+
+  it('explosive rounds detonate vulcan kills and hurt the vicinity', () => {
+    const world = freshWorld();
+    disarm(world);
+    const p = world.players[0];
+    world.run.draftLevels.explosive_rounds = 1;
+    refreshPlayerStats(world);
+    expect(p.stats.explosive).toBe(18);
+    const def = content.enemies.get('wasp')!;
+    const kill = spawnEnemy(world, def, 0, -8, 1);
+    kill.hp = 1; // one hit finishes it
+    const bystander = spawnEnemy(world, def, 1.8, -8, 1);
+    const bystanderHp = bystander.hp;
+    bulletAt(world, kill.x, kill.z, 50);
+    tick(world, STEP);
+    expect(kill.dead).toBe(true);
+    expect(bystander.hp).toBeLessThan(bystanderHp); // caught in the blast
+    expect(hasEvent(world, 'blast')).toBe(true);
+  });
+});
+
+describe('weapon unlocks and drops', () => {
+  it('unlocked weapons never auto-equip at launch', () => {
+    const world = createWorld(7);
+    world.run.unlockedWeapons.push('scatter');
+    addPlayer(world, 'p1', 'raptor');
+    expect(world.players[0].weapons).toEqual(['vulcan']);
+  });
+
+  it('a weapon pickup swaps the single bonus slot', () => {
+    const world = freshWorld();
+    disarm(world);
+    const p = world.players[0];
+    p.weapons = ['vulcan']; // disarm stripped the guns; keep the default
+    const drop = (weaponId: string): void => {
+      world.pickups.push({
+        id: world.nextId++, kind: 'weapon', x: p.x, z: p.z - 1,
+        vx: 0, vz: 0, value: 0, weaponId, t: 0, dead: false,
+      });
+    };
+    drop('scatter');
+    tick(world, 0.5);
+    expect(p.weapons).toEqual(['vulcan', 'scatter']);
+    drop('lance');
+    tick(world, 0.5);
+    // One bonus slot: the new gun replaced the old one.
+    expect(p.weapons).toEqual(['vulcan', 'lance']);
+  });
+
+  it('unlocked weapons start dropping from kills', () => {
+    const world = freshWorld();
+    disarm(world);
+    world.run.unlockedWeapons.push('scatter');
+    const def = content.enemies.get('wasp')!;
+    for (let i = 0; i < 40; i++) {
+      const e = spawnEnemy(world, def, (i % 5) - 2, -8, 1);
+      e.hp = 1;
+      bulletAt(world, e.x, e.z, 50);
+      tick(world, STEP);
+    }
+    expect(world.pickups.some((pk) => pk.kind === 'weapon' && pk.weaponId === 'scatter')).toBe(true);
   });
 });

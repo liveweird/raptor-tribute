@@ -221,6 +221,16 @@ export function buildActorVisual(kind: string, color: string): ActorVisual {
       g.add(band);
       break;
     }
+    case 'weapon': {
+      // Bonus-weapon drop: a small glowing gun silhouette.
+      const body = mesh(new THREE.BoxGeometry(0.36, 0.15, 0.16), glow('#7df9ff', 2.0));
+      const barrel = mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.3, 6), glow('#ffffff', 1.7));
+      barrel.rotation.z = Math.PI / 2;
+      barrel.position.set(0.3, 0.02, 0);
+      const grip = mesh(new THREE.BoxGeometry(0.1, 0.16, 0.12), glow('#7df9ff', 1.6), -0.1, -0.12, 0);
+      g.add(body, barrel, grip);
+      break;
+    }
     default: {
       // Unknown kind: fallback prism so nothing ever renders invisible.
       g.add(mesh(new THREE.TetrahedronGeometry(0.5, 0), std(color)));

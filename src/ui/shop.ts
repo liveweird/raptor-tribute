@@ -62,14 +62,22 @@ export class ShopView {
       const u = content.allUpgrades[i];
       const level = world.run.upgradeLevels[u.id] ?? 0;
       const costEl = card.querySelector('.shop-cost')!;
+      if (u.kind === 'weapon' && level > 0) {
+        // Unlocked: it now drops in the field — nothing more to buy.
+        costEl.textContent = 'UNLOCKED';
+        card.classList.add('owned');
+        card.classList.remove('afford', 'maxed');
+        continue;
+      }
       const r = tryPurchase(world.run.credits, u, level);
       if (r.reason === 'maxed') {
         costEl.textContent = 'MAX';
         card.classList.add('maxed');
-        card.classList.remove('afford');
+        card.classList.remove('afford', 'owned');
       } else {
         costEl.textContent = `◈ ${upgradeCost(u, level).toLocaleString('en-US')}`;
         card.classList.toggle('maxed', false);
+        card.classList.toggle('owned', false);
         card.classList.toggle('afford', r.reason === 'ok');
       }
     }
