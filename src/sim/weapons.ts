@@ -21,8 +21,8 @@ function makeBullet(opts: VolleyOpts, angle: number): Bullet {
   return {
     x: opts.x,
     z: opts.z,
-    vx: Math.cos(angle) * w.speed,
-    vz: Math.sin(angle) * w.speed,
+    vx: Math.cos(angle) * (w.speed ?? 0),
+    vz: Math.sin(angle) * (w.speed ?? 0),
     damage: w.damage * (opts.damageMult ?? 1),
     radius: w.size,
     life: w.life,
@@ -40,6 +40,7 @@ function makeBullet(opts: VolleyOpts, angle: number): Bullet {
 /** Fire one volley: `count` projectiles spread across `spread` radians. */
 export function spawnVolley(world: World, opts: VolleyOpts): void {
   const w = opts.weapon;
+  if (w.kind === 'beam') return; // beams are sustained corridors, not volleys
   const pool = opts.owner === 'player' ? world.bullets : world.eBullets;
   for (let i = 0; i < w.count; i++) {
     const frac = w.count === 1 ? 0 : i / (w.count - 1) - 0.5;

@@ -8,6 +8,7 @@ import { buildActorVisual, yawForAngle, type ActorVisual } from './ships';
 
 const SHIP_Y = 0.55;
 const SHIELD_CAP = 24;
+const BEAM_CAP = 4;
 
 interface Slot {
   key: string;
@@ -15,6 +16,11 @@ interface Slot {
 }
 
 interface ShieldSlot {
+  mesh: THREE.Mesh;
+  mat: THREE.MeshBasicMaterial;
+}
+
+interface BeamSlot {
   mesh: THREE.Mesh;
   mat: THREE.MeshBasicMaterial;
 }
@@ -28,6 +34,8 @@ export class ActorView {
   private playerViews = new Map<string, ActorVisual>();
   /** Translucent shells shown while an entity's armor is up. */
   private shields: ShieldSlot[] = [];
+  /** Sustained-beam corridors, one per player seat. */
+  private beams: BeamSlot[] = [];
   private t = 0;
 
   constructor(scene: THREE.Scene) {
@@ -43,6 +51,19 @@ export class ActorView {
       mesh.visible = false;
       scene.add(mesh);
       this.shields.push({ mesh, mat });
+    }
+    const beamGeo = new THREE.PlaneGeometry(1, 1);
+    for (let i = 0; i < BEAM_CAP; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0xffffff, transparent: true, opacity: 0.5,
+        blending: THREE.AdditiveBlending, depthWrite: false,
+        side: THREE.DoubleSide, toneMapped: false,
+      });
+      const mesh = new THREE.Mesh(beamGeo, mat);
+      mesh.rotation.x = -Math.PI / 2; // lie flat over the play field
+      mesh.visible = false;
+      scene.add(mesh);
+      this.beams.push({ mesh, mat });
     }
   }
 
@@ -171,6 +192,24 @@ export class ActorView {
     }
 
     this.syncShields(world);
+    this.syncBeams(world);
+  }
+
+  /** Sustained beams: glowing corridors from each ship to the top edge. */
+  private syncBeams(world: World): void {
+    let used = 0;
+    const top = world.bounds.minZ - 2;
+    for (const p of world.players) {
+      if (!p.alive || !p.beam || used >= BEAM_CAP) continue;
+      const s = this.beams[used++];
+      const length = Math.max(0.5, p.z - top);
+      s.mat.color.set(p.beam.color);
+      s.mat.opacity = 0.42 + 0.14 * Math.sin(this.t * 26);
+      s.mesh.visible = true;
+      s.mesh.position.set(p.x, SHIP_Y + 0.05, p.z - length / 2);
+      s.mesh.scale.set(p.beam.halfWidth * 2, length, 1);
+    }
+    for (let i = used; i < BEAM_CAP; i++) this.beams[i].mesh.visible = false;
   }
 
   /** Armor telegraph: pulsing shells over entities that currently ricochet. */
@@ -202,5 +241,6 @@ export class ActorView {
     for (const visual of this.playerViews.values()) this.release({ key: 'interceptor|#aebfd0', visual });
     this.playerViews.clear();
     for (const s of this.shields) s.mesh.visible = false;
+    for (const s of this.beams) s.mesh.visible = false;
   }
 }

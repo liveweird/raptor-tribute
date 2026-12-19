@@ -156,6 +156,16 @@ export class Vfx {
           this.addTrauma(1);
           break;
         }
+        case 'blast': {
+          // Mine detonation: expanding ring, flash and a kick of debris.
+          this.particles.burst(ev.x, 0.6, ev.z, 26, ev.color, 9, 0.4);
+          this.particles.burst(ev.x, 0.6, ev.z, 10, '#fff3d6', 5, 0.25);
+          this.flashLight(ev.x, ev.z, ev.color, 42, 0.3);
+          this.shockwave(ev.x, ev.z, ev.color, ev.radius * 4.5, 0.32, ev.radius * 0.4, 0.9);
+          this.debris.burst(ev.x, ev.z, ev.color, 8, 6, 0.7);
+          this.addTrauma(0.3);
+          break;
+        }
         case 'pickup': {
           const color = ev.kind === 'credit' ? '#ffc94d' : '#6dff8f';
           this.particles.burst(ev.x, 0.6, ev.z, 6, color, 4, 0.28, 0.3);

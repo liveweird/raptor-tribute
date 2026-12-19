@@ -41,6 +41,36 @@ export const UPGRADES: Upgrade[] = [
     desc: 'Unlock homing missile pods.',
     weapon: 'swarm', baseCost: 1400, growth: 1, maxLevel: 1,
   },
+  {
+    id: 'w_mine', name: 'Hornet Mines', kind: 'weapon',
+    desc: 'Unlock proximity mines that hover and blast.',
+    weapon: 'mine', baseCost: 550, growth: 1, maxLevel: 1,
+  },
+  {
+    id: 'w_rocket', name: 'Rocket Salvo', kind: 'weapon',
+    desc: 'Unlock a six-rocket wave per volley.',
+    weapon: 'rocket', baseCost: 650, growth: 1, maxLevel: 1,
+  },
+  {
+    id: 'w_hunter', name: 'Hunter Missiles', kind: 'weapon',
+    desc: 'Unlock heavy single-shot homing missiles.',
+    weapon: 'hunter', baseCost: 750, growth: 1, maxLevel: 1,
+  },
+  {
+    id: 'w_torpedo', name: 'Wisp Torpedoes', kind: 'weapon',
+    desc: 'Unlock shimmering torpedoes that vanish mid-flight.',
+    weapon: 'torpedo', baseCost: 850, growth: 1, maxLevel: 1,
+  },
+  {
+    id: 'w_wave', name: 'Tidal Wave', kind: 'weapon',
+    desc: 'Unlock a sweeping wall of piercing energy.',
+    weapon: 'wave', baseCost: 950, growth: 1, maxLevel: 1,
+  },
+  {
+    id: 'w_ray', name: 'Prism Laser', kind: 'weapon',
+    desc: 'Unlock a sustained cutting beam.',
+    weapon: 'ray', baseCost: 1100, growth: 1, maxLevel: 1,
+  },
 ].map((u) => UpgradeSchema.parse(u));
 
 export const upgradeById = new Map(UPGRADES.map((u) => [u.id, u]));

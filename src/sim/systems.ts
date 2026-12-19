@@ -4,15 +4,18 @@
  */
 import { clamp, damp } from '../core/math';
 import { content } from '../content/registry';
+import { damageBoss, damageEnemy } from './combat';
 import { movePatterned, nearestPlayerAngle, sampleSpline } from './movement';
 import { spawnRing, spawnVolley } from './weapons';
 import type { BossPhase, Weapon } from '../content/schemas';
-import type { BossEntity, EnemyEntity, InputState, World } from './world';
+import type { BossEntity, EnemyEntity, InputState, PlayerEntity, World } from './world';
 import { PHASE_INVULN } from './world';
 
 /** Damping responsiveness for player movement — high = razor snappy. */
 const PLAYER_K = 16;
 const BURST_GAP = 0.13;
+/** Beam damage chunks land this often (seconds) — keeps events sane. */
+const BEAM_TICK = 0.1;
 
 const NO_INPUT: InputState = { up: false, down: false, left: false, right: false, fire: false, alt: false };
 
@@ -36,11 +39,18 @@ export function stepPlayers(world: World, dt: number, inputs: Record<string, Inp
     p.flash = Math.max(0, p.flash - dt);
 
     // Guns: autofire — cooldowns are the only gate, no trigger needed.
+    // Beam weapons bypass cooldowns entirely: sustained corridors.
+    p.beam = null;
     for (const wid of p.weapons) {
-      p.cooldowns[wid] = Math.max(0, (p.cooldowns[wid] ?? 0) - dt);
-      if (p.cooldowns[wid] > 0) continue;
       const weapon = content.weapons.get(wid);
       if (!weapon) continue;
+      if (weapon.kind === 'beam') {
+        stepBeam(world, p, weapon, dt);
+        p.beam ??= { color: weapon.color, halfWidth: weapon.size };
+        continue;
+      }
+      p.cooldowns[wid] = Math.max(0, (p.cooldowns[wid] ?? 0) - dt);
+      if (p.cooldowns[wid] > 0 || weapon.fireRate == null) continue;
       spawnVolley(world, {
         x: p.x, z: p.z - 0.6,
         angle: -Math.PI / 2, // up-field
@@ -50,6 +60,27 @@ export function stepPlayers(world: World, dt: number, inputs: Record<string, Inp
       });
       p.cooldowns[wid] = 1 / (weapon.fireRate * p.stats.fireRateMult);
     }
+  }
+}
+
+/** Sustained beam: chunk damage into the up-field corridor every BEAM_TICK. */
+function stepBeam(world: World, p: PlayerEntity, weapon: Weapon, dt: number): void {
+  p.beamTick += dt;
+  if (p.beamTick < BEAM_TICK) return;
+  p.beamTick -= BEAM_TICK;
+  const half = weapon.size;
+  const chunk = weapon.damage * BEAM_TICK;
+  for (const e of world.enemies) {
+    if (e.dead || e.z > p.z) continue; // the beam only cuts up-field
+    if (Math.abs(e.x - p.x) > half + e.def.radius) continue;
+    const dealt = damageEnemy(world, e, chunk);
+    world.events.push({ t: 'hit', x: e.x, z: e.z, color: weapon.color, target: 'enemy', dealt });
+  }
+  const boss = world.boss;
+  if (boss && !boss.dead && boss.z <= p.z
+    && Math.abs(boss.x - p.x) <= half + boss.def.radius) {
+    const dealt = damageBoss(world, boss, chunk);
+    world.events.push({ t: 'hit', x: boss.x, z: boss.z, color: weapon.color, target: 'boss', dealt });
   }
 }
 

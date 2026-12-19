@@ -18,30 +18,42 @@ export const Id = z.string().regex(/^[a-z][a-z0-9_]*$/, 'expected lowercase_snak
 
 // ---------------------------------------------------------------- weapons
 
-export const WeaponKind = z.enum(['bullet', 'laser', 'missile']);
+export const WeaponKind = z.enum(['bullet', 'laser', 'missile', 'beam']);
 
-export const WeaponSchema = z.object({
-  id: Id,
-  name: z.string().min(1),
-  kind: WeaponKind,
-  damage: z.number().positive(),
-  /** Volleys per second. */
-  fireRate: z.number().positive(),
-  /** Projectile speed, units/second. */
-  speed: z.number().positive(),
-  /** Projectiles per volley. */
-  count: z.number().int().min(1).max(16).default(1),
-  /** Total cone angle in radians; 0 = straight. */
-  spread: z.number().min(0).max(Math.PI).default(0),
-  /** Piercing rounds pass through the first target they hit. */
-  pierce: z.boolean().default(false),
-  /** Missile turn rate in rad/s; 0 = dumbfire. */
-  homing: z.number().min(0).default(0),
-  /** Projectile lifetime in seconds. */
-  life: z.number().positive().default(2.5),
-  color: Color,
-  size: z.number().positive().default(0.16),
-});
+/** Special projectile rules beyond plain ballistic flight. */
+export const WeaponBehavior = z.enum(['standard', 'mine', 'torpedo', 'wave']);
+
+export const WeaponSchema = z
+  .object({
+    id: Id,
+    name: z.string().min(1),
+    kind: WeaponKind,
+    /** Beam: damage per second. Others: damage per projectile. */
+    damage: z.number().positive(),
+    /** Volleys per second (beams: damage ticks per second). */
+    fireRate: z.number().positive().optional(),
+    /** Projectile speed, units/second. */
+    speed: z.number().positive().optional(),
+    /** Projectiles per volley. */
+    count: z.number().int().min(1).max(16).default(1),
+    /** Total cone angle in radians; 0 = straight. */
+    spread: z.number().min(0).max(Math.PI).default(0),
+    /** Piercing rounds pass through the first target they hit. */
+    pierce: z.boolean().default(false),
+    /** Missile turn rate in rad/s; 0 = dumbfire. */
+    homing: z.number().min(0).default(0),
+    /** Projectile lifetime in seconds. */
+    life: z.number().positive().default(2.5),
+    /** Special rules: mine = proximity fuse + blast, torpedo/wave = render rules. */
+    behavior: WeaponBehavior.default('standard'),
+    color: Color,
+    /** Beam: corridor half-width. Others: projectile size. */
+    size: z.number().positive().default(0.16),
+  })
+  .refine(
+    (w) => w.kind === 'beam' || (w.fireRate != null && w.speed != null),
+    { message: 'non-beam weapons need fireRate and speed' },
+  );
 export type Weapon = z.infer<typeof WeaponSchema>;
 
 // ------------------------------------------------------------------ ships

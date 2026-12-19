@@ -140,6 +140,10 @@ export interface PlayerEntity {
   flash: number;
   /** Visual bank angle from strafing, consumed by the renderer. */
   bank: number;
+  /** Active sustained-beam weapon, or null. Renderer draws the corridor. */
+  beam: { color: string; halfWidth: number } | null;
+  /** Accumulator for beam damage ticks (beams chunk, not per-frame). */
+  beamTick: number;
 }
 
 export type GameEvent =
@@ -156,6 +160,7 @@ export type GameEvent =
   | { t: 'kill'; x: number; z: number; kind: 'enemy' | 'boss' | 'prop'; color: string; scale: number }
   | { t: 'propBreak'; x: number; z: number; color: string }
   | { t: 'pickup'; x: number; z: number; kind: 'credit' | 'repair'; value: number }
+  | { t: 'blast'; x: number; z: number; radius: number; color: string }
   | { t: 'playerHurt'; x: number; z: number }
   | { t: 'playerDown'; x: number; z: number }
   | { t: 'bossPhase'; index: number; x: number; z: number }
@@ -248,6 +253,8 @@ export function addPlayer(world: World, playerId: string, shipId: string): Playe
     invuln: 1.5, // brief spawn protection
     flash: 0,
     bank: 0,
+    beam: null,
+    beamTick: 0,
   };
   world.players.push(player);
   return player;

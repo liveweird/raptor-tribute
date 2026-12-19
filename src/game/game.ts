@@ -194,6 +194,9 @@ export class Game {
         case 'bossDown':
           this.audio.explosion(3);
           break;
+        case 'blast':
+          this.audio.explosion(1.3);
+          break;
         case 'pickup':
           this.audio.pickup(ev.kind);
           break;
@@ -318,7 +321,7 @@ export class Game {
     this.background?.update(realDt);
     this.vfx.update(realDt);
     this.actors.sync(this.world, realDt);
-    this.bullets.sync(this.world.bullets, this.world.eBullets);
+    this.bullets.sync(this.world.bullets, this.world.eBullets, this.world.time);
     this.healthbars.sync(this.world);
     const shake = this.vfx.shakeOffset();
     this.rig.setShake(shake.x, shake.y, shake.z);

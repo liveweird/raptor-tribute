@@ -26,6 +26,42 @@ export const WEAPONS: Weapon[] = [
     damage: 16, fireRate: 1.5, speed: 22, count: 2, spread: 0.7, homing: 3.4,
     color: '#b3ff66', size: 0.18, life: 3.5,
   },
+  {
+    // Sustained laser: a damaging corridor, not a projectile.
+    id: 'ray', name: 'Prism Laser', kind: 'beam',
+    damage: 62, fireRate: 10,
+    color: '#ff3b6b', size: 0.85,
+  },
+  {
+    // Thrown mines decelerate, hover, and proximity-detonate.
+    id: 'mine', name: 'Hornet Mines', kind: 'bullet', behavior: 'mine',
+    damage: 48, fireRate: 0.9, speed: 7, count: 2, spread: 0.6,
+    color: '#f6b93b', size: 0.22, life: 6.5,
+  },
+  {
+    // Heavy single-shot homing missile.
+    id: 'hunter', name: 'Hunter Missiles', kind: 'missile',
+    damage: 34, fireRate: 1.2, speed: 20, homing: 4.5,
+    color: '#ff6b81', size: 0.2, life: 3.4,
+  },
+  {
+    // A wave of unguided rockets.
+    id: 'rocket', name: 'Rocket Salvo', kind: 'bullet',
+    damage: 9, fireRate: 1.7, speed: 26, count: 6, spread: 1.05,
+    color: '#ffa502', size: 0.15, life: 1.8,
+  },
+  {
+    // Slow heavy energy torpedo that shimmers and vanishes mid-flight.
+    id: 'torpedo', name: 'Wisp Torpedoes', kind: 'bullet', behavior: 'torpedo',
+    damage: 42, fireRate: 0.85, speed: 8.5,
+    color: '#7d5fff', size: 0.3, life: 1.5,
+  },
+  {
+    // Wide piercing wall of energy; hits everything it sweeps over once.
+    id: 'wave', name: 'Tidal Wave', kind: 'bullet', behavior: 'wave',
+    damage: 28, fireRate: 0.75, speed: 15, pierce: true,
+    color: '#3ad1ff', size: 3, life: 1.7,
+  },
   // --- enemy arms ---
   {
     id: 'pulse', name: 'Pulse', kind: 'bullet',

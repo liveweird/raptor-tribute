@@ -6,8 +6,9 @@
  * presentation, so dodging stays razor-sharp and fair.
  */
 import { circlesOverlap } from '../core/math';
+import { content } from '../content/registry';
 import type { Drop } from '../content/schemas';
-import type { BossEntity, EnemyEntity, PlayerEntity, PropEntity, World } from './world';
+import type { BossEntity, Bullet, EnemyEntity, PlayerEntity, PropEntity, World } from './world';
 import { HP_BAR_DURATION } from './world';
 import { steerHoming } from './weapons';
 
@@ -19,6 +20,12 @@ const MAGNET_RADIUS_SQ = 5.5 * 5.5;
 const MAGNET_ACCEL = 55;
 const MAGNET_CAP = 20;
 const REPAIR_VALUE = 25;
+/** Mines arm instantly; these shape their fuse and blast. */
+const MINE_TRIGGER = 1.7;
+const MINE_BLAST = 3.6;
+
+const behaviorOf = (b: Bullet): string =>
+  content.weapons.get(b.weaponId)?.behavior ?? 'standard';
 
 // ---------------------------------------------------------------- bullets
 
@@ -28,6 +35,12 @@ export function stepBullets(world: World, dt: number): void {
     for (const bullet of arr) {
       if (bullet.dead) continue;
       steerHoming(bullet, world, dt);
+      // Mines decelerate to a hover once thrown.
+      if (bullet.owner === 'player' && behaviorOf(bullet) === 'mine') {
+        const drag = Math.exp(-2.6 * dt);
+        bullet.vx *= drag;
+        bullet.vz *= drag;
+      }
       bullet.x += bullet.vx * dt;
       bullet.z += bullet.vz * dt;
       bullet.life -= dt;
@@ -182,6 +195,14 @@ export function collide(world: World): void {
   // Player bullets → enemies → boss → cover.
   for (const bullet of world.bullets) {
     if (bullet.dead) continue;
+
+    // Proximity mines: spot a target, detonate, done — they never use the
+    // normal collision path.
+    if (behaviorOf(bullet) === 'mine') {
+      if (mineArmed(world, bullet)) detonateMine(world, bullet);
+      continue;
+    }
+
     for (const e of world.enemies) {
       if (e.dead || bullet.hit.includes(e.id)) continue;
       if (!circlesOverlap(bullet, bullet.radius, e, e.def.radius)) continue;
@@ -251,6 +272,44 @@ export function collide(world: World): void {
       if (!circlesOverlap(boss, boss.def.radius, p, p.ship.radius)) continue;
       hurtPlayer(world, p, CONTACT_BOSS_DAMAGE);
       break;
+    }
+  }
+}
+
+// ------------------------------------------------------------- mine blast
+
+/** True when an enemy or the boss has drifted into the mine's fuse. */
+function mineArmed(world: World, mine: Bullet): boolean {
+  for (const e of world.enemies) {
+    if (e.dead) continue;
+    const r = MINE_TRIGGER + e.def.radius;
+    if ((e.x - mine.x) ** 2 + (e.z - mine.z) ** 2 <= r * r) return true;
+  }
+  const boss = world.boss;
+  if (boss && !boss.dead) {
+    const r = MINE_TRIGGER + boss.def.radius;
+    if ((boss.x - mine.x) ** 2 + (boss.z - mine.z) ** 2 <= r * r) return true;
+  }
+  return false;
+}
+
+/** Detonate: full damage to everything inside the blast radius. */
+function detonateMine(world: World, mine: Bullet): void {
+  mine.dead = true;
+  world.events.push({ t: 'blast', x: mine.x, z: mine.z, radius: MINE_BLAST, color: mine.color });
+  for (const e of world.enemies) {
+    if (e.dead) continue;
+    const r = MINE_BLAST + e.def.radius;
+    if ((e.x - mine.x) ** 2 + (e.z - mine.z) ** 2 > r * r) continue;
+    const dealt = damageEnemy(world, e, mine.damage);
+    world.events.push({ t: 'hit', x: e.x, z: e.z, color: mine.color, target: 'enemy', dealt });
+  }
+  const boss = world.boss;
+  if (boss && !boss.dead) {
+    const r = MINE_BLAST + boss.def.radius;
+    if ((boss.x - mine.x) ** 2 + (boss.z - mine.z) ** 2 <= r * r) {
+      const dealt = damageBoss(world, boss, mine.damage);
+      world.events.push({ t: 'hit', x: boss.x, z: boss.z, color: mine.color, target: 'boss', dealt });
     }
   }
 }

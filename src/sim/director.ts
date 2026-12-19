@@ -155,6 +155,8 @@ export function startMission(world: World): void {
     p.invuln = 1.5;
     p.flash = 0;
     p.bank = 0;
+    p.beam = null;
+    p.beamTick = 0;
   });
 }
 

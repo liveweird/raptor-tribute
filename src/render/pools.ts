@@ -3,12 +3,14 @@
  * Fixed capacities, ring-buffer allocation, zero per-frame GC.
  */
 import * as THREE from 'three';
+import { content } from '../content/registry';
 import type { Bullet } from '../sim/world';
 
 const BULLET_CAP = 640;
 const PARTICLE_CAP = 2048;
 const DEBRIS_CAP = 320;
 const BULLET_Y = 0.55;
+const WAVE_SEGMENTS = 7;
 
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
@@ -30,12 +32,42 @@ export class BulletPool {
     scene.add(this.mesh);
   }
 
-  sync(player: readonly Bullet[], enemy: readonly Bullet[]): void {
+  /**
+   * `t` is world time, used for mine pulsing and torpedo shimmer.
+   * Behavior-specific rules: mines pulse, waves render as a sweeping arc,
+   * torpedoes shimmer and dissolve at the end of their flight.
+   */
+  sync(player: readonly Bullet[], enemy: readonly Bullet[], t = 0): void {
     let i = 0;
+    const behavior = (b: Bullet): string =>
+      b.owner === 'player' ? content.weapons.get(b.weaponId)?.behavior ?? 'standard' : 'standard';
+
+    const putWave = (b: Bullet): void => {
+      for (let k = 0; k < WAVE_SEGMENTS; k++) {
+        if (i >= BULLET_CAP) return;
+        const frac = k / (WAVE_SEGMENTS - 1) - 0.5;
+        _v.set(b.x + frac * 2 * b.radius, BULLET_Y, b.z - (1 - Math.abs(frac) * 2) * 0.55);
+        _s.setScalar(b.size * 0.24);
+        _m.compose(_v, _q.identity(), _s);
+        this.mesh.setMatrixAt(i, _m);
+        this.mesh.setColorAt(i, _c.set(b.color));
+        i++;
+      }
+    };
+
     const put = (b: Bullet): void => {
+      const beh = behavior(b);
+      if (beh === 'wave') { putWave(b); return; }
       if (i >= BULLET_CAP) return;
+      let scale = b.size * 1.6;
+      if (beh === 'mine') {
+        scale *= 0.78 + 0.3 * Math.sin(t * 9 + b.x * 2.3); // arming pulse
+      } else if (beh === 'torpedo') {
+        const fade = Math.min(1, b.life * 2.2); // vanish at end of flight
+        scale *= (0.82 + 0.22 * Math.sin(t * 15)) * (0.3 + 0.7 * fade);
+      }
       _v.set(b.x, BULLET_Y, b.z);
-      _s.setScalar(b.size * 1.6);
+      _s.setScalar(scale);
       _m.compose(_v, _q.identity(), _s);
       this.mesh.setMatrixAt(i, _m);
       this.mesh.setColorAt(i, _c.set(b.color));

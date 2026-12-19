@@ -3,6 +3,7 @@ import { content } from '../src/content/registry';
 import { hurtPlayer } from '../src/sim/combat';
 import { currentMission, spawnEnemy, startMission } from '../src/sim/director';
 import { STEP, stepSim } from '../src/sim/sim';
+import { spawnVolley } from '../src/sim/weapons';
 import { addPlayer, createWorld, type InputState, type World } from '../src/sim/world';
 
 const NO_INPUT: InputState = { up: false, down: false, left: false, right: false, fire: false, alt: false };
@@ -23,11 +24,14 @@ function freshWorld(): World {
 const hasEvent = (world: World, t: string) => world.events.some((e) => e.t === t);
 
 /** A stationary player bullet parked at (x, z). */
-function bulletAt(world: World, x: number, z: number, damage: number): void {
+function bulletAt(
+  world: World, x: number, z: number, damage: number,
+  opts: { weaponId?: string; life?: number } = {},
+): void {
   world.bullets.push({
     x, z, vx: 0, vz: 0,
-    damage, radius: 0.2, life: 1,
-    owner: 'player', weaponId: 'vulcan', pierce: false, homing: 0,
+    damage, radius: 0.2, life: opts.life ?? 1,
+    owner: 'player', weaponId: opts.weaponId ?? 'vulcan', pierce: false, homing: 0,
     hit: [], color: '#ffffff', size: 0.1, dead: false,
   });
 }
@@ -181,5 +185,69 @@ describe('armor & health bars', () => {
     tick(world, STEP);
     expect(boss.phaseIndex).toBe(1);
     expect(boss.armor).toBeGreaterThan(0); // ricochet-only window opened
+  });
+});
+
+describe('weapons', () => {
+  it('mines hover, spot a target and detonate for blast damage', () => {
+    const world = freshWorld();
+    disarm(world);
+    const def = content.enemies.get('wasp')!;
+    const e = spawnEnemy(world, def, 0, 0.4, 1);
+    bulletAt(world, 0, 0, 48, { weaponId: 'mine', life: 5 });
+    tick(world, STEP);
+    expect(world.bullets.length).toBe(0); // the mine was consumed
+    expect(hasEvent(world, 'blast')).toBe(true);
+    expect(e.dead).toBe(true); // 48 blast >= wasp hull
+  });
+
+  it('mines ignore targets outside the fuse radius', () => {
+    const world = freshWorld();
+    disarm(world);
+    const def = content.enemies.get('wasp')!;
+    const e = spawnEnemy(world, def, 6, 0, 1); // well clear of the mine
+    bulletAt(world, 0, 0, 48, { weaponId: 'mine', life: 5 });
+    tick(world, STEP);
+    expect(e.hp).toBe(e.maxHp);
+    expect(hasEvent(world, 'blast')).toBe(false);
+    expect(world.bullets.length).toBe(1); // the mine is still hovering
+  });
+
+  it('the prism laser cuts everything in its corridor', () => {
+    const world = freshWorld();
+    disarm(world);
+    const p = world.players[0];
+    p.weapons.push('ray');
+    p.cooldowns.ray = 0;
+    const def = content.enemies.get('wasp')!;
+    const ahead = spawnEnemy(world, def, p.x, p.z - 4, 1); // in the corridor
+    const behind = spawnEnemy(world, def, p.x, p.z + 2, 1); // behind — safe
+    tick(world, 0.25);
+    expect(ahead.hp).toBeLessThan(ahead.maxHp);
+    expect(behind.hp).toBe(behind.maxHp);
+    expect(p.beam).not.toBeNull();
+  });
+
+  it('volley shapes match their weapon definitions', () => {
+    const world = freshWorld();
+    disarm(world);
+    const fire = { x: 0, z: 0, angle: -Math.PI / 2, owner: 'player' } as const;
+    const rocket = content.weapons.get('rocket')!;
+    spawnVolley(world, { ...fire, weapon: rocket });
+    expect(world.bullets.length).toBe(6); // a wave of rockets
+    const wave = content.weapons.get('wave')!;
+    spawnVolley(world, { ...fire, weapon: wave });
+    const w = world.bullets[world.bullets.length - 1];
+    expect(w.pierce).toBe(true);
+    expect(w.radius).toBe(wave.size); // wide wall hitbox
+    const hunter = content.weapons.get('hunter')!;
+    spawnVolley(world, { ...fire, weapon: hunter });
+    const h = world.bullets[world.bullets.length - 1];
+    expect(h.homing).toBeGreaterThan(0);
+    // Beams never produce projectiles.
+    const ray = content.weapons.get('ray')!;
+    const before = world.bullets.length;
+    spawnVolley(world, { ...fire, weapon: ray });
+    expect(world.bullets.length).toBe(before);
   });
 });
