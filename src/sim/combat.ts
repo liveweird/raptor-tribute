@@ -66,7 +66,8 @@ export function stepBullets(world: World, dt: number): void {
 
 export function hurtPlayer(world: World, p: PlayerEntity, damage: number): void {
   if (!p.alive || p.invuln > 0) return;
-  // Everything that hurts a player is enemy-sourced: difficulty scales it.
+  // Everything that hurts a player is enemy- or hazard-sourced: the
+  // difficulty knob scales it all.
   damage *= world.difficulty.damage;
   if (p.shieldT > 0) {
     // Shield bubble: total absorption, the hull is untouched.

@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { content } from '../src/content/registry';
 import { hurtPlayer, damageSegment } from '../src/sim/combat';
-import { currentMission, spawnEnemy, startMission } from '../src/sim/director';
+import { currentMission, directorUpdate, spawnBoss, spawnEnemy, startMission } from '../src/sim/director';
 import { applyDraft, grantXp, rollDraftOptions, xpNeeded } from '../src/sim/drafts';
 import { STEP, stepSim } from '../src/sim/sim';
 import { spawnVolley } from '../src/sim/weapons';
 import {
-  addPlayer, createWorld, refreshPlayerStats,
-  COMPANION_RATE, HP_BAR_DURATION, SHIELD_PICKUP, SHIELD_REGEN_DELAY, XP_PICKUP,
+  addPlayer, createWorld, equipBonusWeapon, refreshPlayerStats,
+  ALT_COOLDOWN, ALT_DURATION, ALT_FIRE_RATE,
+  COMPANION_RATE, HP_BAR_DURATION, MAX_ENEMIES, MAX_PROPS,
+  ROCK_DAMAGE, SHIELD_PICKUP, SHIELD_REGEN_DELAY, XP_PICKUP,
   type InputState, type PickupEntity, type World,
 } from '../src/sim/world';
 
@@ -870,5 +872,176 @@ describe('difficulty levels', () => {
     expect(hullLost('recruit')).toBeCloseTo(7);
     expect(hullLost('pilot')).toBeCloseTo(10);
     expect(hullLost('ace')).toBeCloseTo(13.5);
+  });
+
+  it('difficulty scales enemy and boss hulls', () => {
+    const hullOf = (id: string): number => {
+      const world = createWorld(9, id);
+      addPlayer(world, 'p1', 'raptor');
+      const def = content.enemies.get('wasp')!;
+      return spawnEnemy(world, def, 0, 0, 1).maxHp;
+    };
+    const base = content.enemies.get('wasp')!.hull;
+    expect(hullOf('recruit')).toBe(Math.round(base * 0.8));
+    expect(hullOf('pilot')).toBe(base);
+    expect(hullOf('ace')).toBe(Math.round(base * 1.3));
+  });
+
+  it('segmented mobs scale piece by piece with difficulty', () => {
+    const world = createWorld(9, 'ace');
+    addPlayer(world, 'p1', 'raptor');
+    const def = content.enemies.get('centipede')!;
+    const mob = spawnEnemy(world, def, 0, 0, 1);
+    for (const s of mob.segments) {
+      expect(s.maxHp).toBe(Math.round(s.def.hull * 1.3));
+    }
+  });
+
+  it('the boss hull scales with difficulty too', () => {
+    const bossHp = (id: string): number => {
+      const world = createWorld(9, id);
+      addPlayer(world, 'p1', 'raptor');
+      startMission(world);
+      spawnBoss(world);
+      return world.boss!.maxHp;
+    };
+    const base = content.bosses.get(currentMission(createWorld(9)).boss)!.hull;
+    expect(bossHp('pilot')).toBe(base);
+    expect(bossHp('ace')).toBe(Math.round(base * 1.3));
+  });
+});
+
+describe('field caps', () => {
+  it('waves stop spawning once the difficulty-scaled ceiling is hit', () => {
+    const world = createWorld(9, 'recruit');
+    addPlayer(world, 'p1', 'raptor');
+    startMission(world);
+    const cap = Math.round(MAX_ENEMIES * world.difficulty.spawns);
+    // Fill the field to the brim with stand-ins, then try to land a wave.
+    const def = content.enemies.get('wasp')!;
+    for (let i = 0; i < cap; i++) spawnEnemy(world, def, -40, -40, 1);
+    directorUpdate(world, 2.5); // wave one is due at t=2
+    expect(world.enemies.length).toBe(cap);
+  });
+
+  it('cover seeding respects the difficulty-scaled prop ceiling', () => {
+    const count = (id: string): number => {
+      const world = createWorld(9, id);
+      addPlayer(world, 'p1', 'raptor');
+      startMission(world);
+      return world.props.length;
+    };
+    expect(count('recruit')).toBeLessThanOrEqual(Math.round(MAX_PROPS * 0.75));
+    expect(count('pilot')).toBeLessThanOrEqual(MAX_PROPS);
+    expect(count('ace')).toBeLessThanOrEqual(Math.round(MAX_PROPS * 1.35));
+  });
+});
+
+describe('rock collisions', () => {
+  it('ramming a rock hurts the hull and shatters it', () => {
+    const world = freshWorld();
+    disarm(world);
+    const p = world.players[0];
+    p.invuln = 0; // spawn protection would mask the collision
+    const rock = content.props.get('rock')!;
+    world.props.push({
+      id: world.nextId++, def: rock, x: p.x, z: p.z,
+      hp: rock.hull, maxHp: rock.hull, flash: 0, hpBar: 0, dead: false,
+    });
+    const hull = p.hull;
+    tick(world, STEP);
+    expect(p.hull).toBe(hull - ROCK_DAMAGE);
+    expect(hasEvent(world, 'propBreak')).toBe(true); // the rock shattered
+    expect(p.invuln).toBeGreaterThan(0); // grace window after the ram
+  });
+
+  it('a crate bursts harmlessly when rammed', () => {
+    const world = freshWorld();
+    disarm(world);
+    const p = world.players[0];
+    p.invuln = 0;
+    const crate = content.props.get('crate')!;
+    world.props.push({
+      id: world.nextId++, def: crate, x: p.x, z: p.z,
+      hp: crate.hull, maxHp: crate.hull, flash: 0, hpBar: 0, dead: false,
+    });
+    const hull = p.hull;
+    tick(world, STEP);
+    expect(p.hull).toBe(hull); // no damage from a supply crate
+    expect(hasEvent(world, 'propBreak')).toBe(true); // …but it burst anyway
+  });
+
+  it('rock damage scales with the difficulty knob', () => {
+    const lost = (id: string): number => {
+      const world = createWorld(9, id);
+      addPlayer(world, 'p1', 'raptor');
+      const p = world.players[0];
+      p.invuln = 0;
+      const rock = content.props.get('rock')!;
+      world.props.push({
+        id: world.nextId++, def: rock, x: p.x, z: p.z,
+        hp: rock.hull, maxHp: rock.hull, flash: 0, hpBar: 0, dead: false,
+      });
+      const hull = p.hull;
+      tick(world, STEP);
+      return hull - p.hull;
+    };
+    expect(lost('recruit')).toBeCloseTo(ROCK_DAMAGE * 0.7);
+    expect(lost('ace')).toBeCloseTo(ROCK_DAMAGE * 1.35);
+  });
+});
+
+describe('alt fire', () => {
+  it('alt fire is off by default and engages while the key is held', () => {
+    const world = freshWorld();
+    disarm(world);
+    const p = world.players[0];
+    tick(world, STEP);
+    expect(p.altActive).toBe(false);
+    tick(world, STEP, { p1: { ...NO_INPUT, alt: true } });
+    expect(p.altActive).toBe(true);
+    tick(world, STEP); // released
+    expect(p.altActive).toBe(false);
+  });
+
+  it('alt fire overruns every gun at once — vulcan and the bonus weapon', () => {
+    const world = freshWorld(); // guns stay equipped: both must overrun
+    const p = world.players[0];
+    equipBonusWeapon(p, 'scatter');
+    const vulcan = content.weapons.get('vulcan')!;
+    const scatter = content.weapons.get('scatter')!;
+    tick(world, STEP, { p1: { ...NO_INPUT, alt: true } });
+    // Both guns reload at the alt rate, not their baseline.
+    expect(p.cooldowns.vulcan).toBeCloseTo(1 / (vulcan.fireRate! * ALT_FIRE_RATE));
+    expect(p.cooldowns.scatter).toBeCloseTo(1 / (scatter.fireRate! * ALT_FIRE_RATE));
+  });
+
+  it('the tank drains while engaged, then a cooldown refreshes it', () => {
+    const world = freshWorld();
+    disarm(world);
+    const p = world.players[0];
+    const held = { ...NO_INPUT, alt: true };
+    tick(world, 1, { p1: held });
+    expect(p.altCharge).toBeCloseTo(ALT_DURATION - 1);
+    // Burn the rest: the tank empties and the cooldown starts.
+    tick(world, ALT_DURATION, { p1: held });
+    expect(p.altCharge).toBe(0);
+    expect(p.altCd).toBeGreaterThan(0);
+    expect(p.altActive).toBe(false);
+    // After the cooldown the tank is refreshed in full.
+    tick(world, ALT_COOLDOWN + 0.1);
+    expect(p.altCd).toBe(0);
+    expect(p.altCharge).toBe(ALT_DURATION);
+  });
+
+  it('a beam corridor widens while alt fire is engaged', () => {
+    const world = freshWorld();
+    disarm(world);
+    const p = world.players[0];
+    equipBonusWeapon(p, 'ray'); // Prism Laser: a sustained beam
+    const ray = content.weapons.get('ray')!;
+    tick(world, STEP, { p1: { ...NO_INPUT, alt: true } });
+    expect(p.beam).not.toBeNull();
+    expect(p.beam!.halfWidth).toBeCloseTo(ray.size * 1.5);
   });
 });

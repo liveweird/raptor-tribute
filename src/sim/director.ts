@@ -6,7 +6,9 @@ import { clamp } from '../core/math';
 import { content } from '../content/registry';
 import type { Biome, Enemy, Mission, Prop, Wave } from '../content/schemas';
 import type { EnemyEntity, World } from './world';
-import { PROP_DRIFT, SEGMENT_SPACING } from './world';
+import {
+  ALT_DURATION, MAX_ENEMIES, MAX_PROPS, PROP_DRIFT, SEGMENT_SPACING,
+} from './world';
 
 export interface DirectorState {
   phase: 'waves' | 'boss' | 'done';
@@ -26,9 +28,10 @@ export function currentMission(world: World): Mission {
 export const hpScale = (world: World): number => 1 + 0.4 * (world.run.sector - 1);
 
 export function spawnEnemy(world: World, def: Enemy, x: number, z: number, scale = 1): EnemyEntity {
-  const hp = Math.round(def.hull * scale);
+  // Difficulty toughens or softens every hull, mobs included.
+  const hp = Math.round(def.hull * scale * world.difficulty.hp);
   const segments = def.segments.map((seg, i) => {
-    const segHp = Math.round(seg.hull * scale);
+    const segHp = Math.round(seg.hull * scale * world.difficulty.hp);
     return {
       id: world.nextId++,
       def: seg,
@@ -75,11 +78,18 @@ export function spawnEnemy(world: World, def: Enemy, x: number, z: number, scale
 function spawnWave(world: World, wave: Wave, scale: number): void {
   const b = world.bounds;
   const width = b.maxX - b.minX;
+  // On-screen ceiling: the difficulty's spawn knob scales it too.
+  const cap = Math.round(MAX_ENEMIES * world.difficulty.spawns);
   for (const s of wave.spawns) {
     const def = content.enemies.get(s.enemy);
     if (!def) continue; // registry-validated; belt and braces
+    const slots = cap - world.enemies.length;
+    if (slots <= 0) break; // the field is full
     // Difficulty thickens or thins the wave.
-    const count = Math.max(1, Math.round(s.count * world.difficulty.spawns));
+    const count = Math.min(
+      Math.max(1, Math.round(s.count * world.difficulty.spawns)),
+      slots,
+    );
     for (let i = 0; i < count; i++) {
       let x: number;
       switch (s.formation) {
@@ -98,11 +108,11 @@ function spawnWave(world: World, wave: Wave, scale: number): void {
   }
 }
 
-function spawnBoss(world: World): void {
+export function spawnBoss(world: World): void {
   const mission = currentMission(world);
   const def = content.bosses.get(mission.boss);
   if (!def) return;
-  const hp = Math.round(def.hull * hpScale(world));
+  const hp = Math.round(def.hull * hpScale(world) * world.difficulty.hp);
   const z = world.bounds.minZ + 6;
   world.boss = {
     id: world.nextId++,
@@ -148,11 +158,12 @@ function spawnProp(world: World, def: Prop, z?: number): void {
 /** Scatter destructible cover according to the biome's prop mix. */
 function seedProps(world: World, biome: Biome): void {
   const depth = world.bounds.maxZ - world.bounds.minZ;
+  const cap = Math.round(MAX_PROPS * world.difficulty.spawns);
   for (const entry of biome.props) {
     const def = content.props.get(entry.prop);
     if (!def) continue;
     const count = Math.round(entry.density * depth);
-    for (let i = 0; i < count; i++) {
+    for (let i = 0; i < count && world.props.length < cap; i++) {
       spawnProp(world, def);
     }
   }
@@ -173,17 +184,22 @@ export function stepProps(world: World, dt: number): void {
   }
   const biome = content.biomes.get(currentMission(world).biome);
   if (!biome) return;
-  // Keep the biome's mix proportional while topping up (max 2 per tick).
+  // Keep the biome's mix proportional while topping up (max 2 per tick),
+  // never past the difficulty-scaled on-screen ceiling.
   const depth = b.maxZ - b.minZ;
+  const cap = Math.round(MAX_PROPS * world.difficulty.spawns);
+  let alive = 0;
+  for (const p of world.props) if (!p.dead) alive++;
   let replenished = 0;
   for (const entry of biome.props) {
     const def = content.props.get(entry.prop);
     if (!def) continue;
     const want = Math.round(entry.density * depth);
     const have = world.props.filter((p) => !p.dead && p.def.id === def.id).length;
-    for (let i = have; i < want && replenished < 2; i++) {
+    for (let i = have; i < want && replenished < 2 && alive < cap; i++) {
       spawnProp(world, def, b.minZ - 2);
       replenished++;
+      alive++;
     }
   }
 }
@@ -223,6 +239,9 @@ export function startMission(world: World): void {
     p.rayT = 0;
     p.cloakT = 0;
     p.bombCd = 0; // carried power-up charges survive the sortie break
+    p.altCharge = ALT_DURATION; // the alt-fire tank refills between missions
+    p.altCd = 0;
+    p.altActive = false;
   });
 }
 

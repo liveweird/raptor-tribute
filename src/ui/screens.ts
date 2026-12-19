@@ -25,6 +25,7 @@ export class Screens {
         <span>MOVE — WASD / arrows</span>
         <span>GUNS — AUTOFIRE</span>
         <span>POWER-UPS — SPACE</span>
+        <span>ALT FIRE — K (hold)</span>
         <span>DIFFICULTY — ← → / 1-3</span>
         <span>PAUSE — P</span>
         <span>MUTE — M</span>

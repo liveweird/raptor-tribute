@@ -6,6 +6,27 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-19
+
+### Added
+- Alternate fire mode: hold the alt key (K / left Shift) to overrun every
+  equipped gun at once — vulcan and the bonus weapon together, plus a
+  widened beam corridor. It runs on a shared tank: 3s of engage time, and
+  spending it all forces a 5s cooldown before the tank refills in full.
+  Releasing early keeps whatever is left. The HUD carries an ALT meter
+  (tank level, or recharge progress while cooling).
+- Ramming destructible cover now bites: colliding with a basalt rock hurts
+  the hull (25, difficulty-scaled) and shatters the rock with a short
+  grace window; supply crates burst harmlessly and spill their contents.
+- On-screen ceilings for the field: waves stop spawning past a difficulty-
+  scaled enemy cap, and cover seeding/replenishment respects a difficulty-
+  scaled prop cap — Recruit runs a thinner, calmer field than Ace.
+
+### Changed
+- The difficulty knob-set grows an `hp` multiplier: it scales enemy hulls,
+  every segment of a segmented mob, and boss hulls (Recruit 0.8×, Pilot 1×,
+  Ace 1.3×).
+
 ## [0.12.0] - 2026-12-19
 
 ### Added

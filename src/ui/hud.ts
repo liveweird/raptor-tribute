@@ -3,7 +3,7 @@
  * messages and a low-hull vignette. Pure DOM over the sim state.
  */
 import type { World } from '../sim/world';
-import { shieldCap } from '../sim/world';
+import { ALT_COOLDOWN, ALT_DURATION, shieldCap } from '../sim/world';
 import { content } from '../content/registry';
 import { xpNeeded } from '../sim/drafts';
 
@@ -21,6 +21,8 @@ export class Hud {
   private buffRay: HTMLElement;
   private buffSpeed: HTMLElement;
   private powerUps: HTMLElement;
+  private altBar: HTMLElement;
+  private altFill: HTMLElement;
   private xpLevel: HTMLElement;
   private xpFill: HTMLElement;
   private bossWrap: HTMLElement;
@@ -45,6 +47,10 @@ export class Hud {
           <span class="buff speed" title="Overdrive"></span>
         </div>
         <div class="hud-powerups" title="Power-up charges — SPACE looses the highest priority"></div>
+        <div class="hud-alt" title="Alt fire — hold K: every gun overruns, on a budget">
+          <span class="hud-alt-label">ALT</span>
+          <div class="bar alt-bar"><div class="fill"></div></div>
+        </div>
         <div class="hud-xp">
           <span class="hud-xp-level">LV 1</span>
           <div class="bar xp-bar"><div class="fill"></div></div>
@@ -75,6 +81,8 @@ export class Hud {
     this.buffRay = this.root.querySelector('.buff.ray')!;
     this.buffSpeed = this.root.querySelector('.buff.speed')!;
     this.powerUps = this.root.querySelector('.hud-powerups')!;
+    this.altBar = this.root.querySelector('.alt-bar')!;
+    this.altFill = this.root.querySelector('.alt-bar .fill')!;
     this.xpLevel = this.root.querySelector('.hud-xp-level')!;
     this.xpFill = this.root.querySelector('.xp-bar .fill')!;
     this.bossWrap = this.root.querySelector('.hud-boss')!;
@@ -121,6 +129,16 @@ export class Hud {
         return `<span class="pu${n > 0 ? '' : ' empty'}" title="${pu.name}">${pu.name[0]}${n}</span>`;
       }).join('');
       if (this.powerUps.innerHTML !== pips) this.powerUps.innerHTML = pips;
+      // Alt fire: tank level while ready, recharge progress while cooling.
+      if (p.altCd > 0) {
+        this.altBar.classList.add('cooling');
+        this.altBar.classList.remove('on');
+        this.altFill.style.width = `${(1 - p.altCd / ALT_COOLDOWN) * 100}%`;
+      } else {
+        this.altBar.classList.remove('cooling');
+        this.altBar.classList.toggle('on', p.altActive);
+        this.altFill.style.width = `${(p.altCharge / ALT_DURATION) * 100}%`;
+      }
       // Rogue-lite progress: level + XP toward the next draft.
       const lvText = `LV ${world.run.xpLevel}`;
       if (this.xpLevel.textContent !== lvText) this.xpLevel.textContent = lvText;

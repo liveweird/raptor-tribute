@@ -4,14 +4,15 @@
  */
 import { clamp, damp } from '../core/math';
 import { content } from '../content/registry';
-import { damageBoss, damageEnemyPart } from './combat';
+import { damageBoss, damageEnemyPart, damageProp, hurtPlayer } from './combat';
 import { movePatterned, nearestPlayerAngle, sampleSpline } from './movement';
 import { spawnRing, spawnVolley } from './weapons';
 import type { BossPhase, Weapon } from '../content/schemas';
 import type { BossEntity, EnemyEntity, InputState, PlayerEntity, World } from './world';
 import {
+  ALT_COOLDOWN, ALT_DURATION, ALT_BEAM_WIDEN, ALT_FIRE_RATE,
   BOMB_BOSS_DAMAGE, BOMB_CD, BOMB_DAMAGE, COMPANION_RATE, ENGINE_SLOW,
-  ERRATIC_JITTER, PHASE_INVULN, POISON_TICK, SPEED_MULT,
+  ERRATIC_JITTER, PHASE_INVULN, POISON_TICK, ROCK_DAMAGE, SPEED_MULT,
 } from './world';
 
 /** Poison tick colour (Venom Rounds draft). */
@@ -54,15 +55,33 @@ export function stepPlayers(world: World, dt: number, inputs: Record<string, Inp
     if (inp.power && !p.powerHeld) activatePowerUp(world, p);
     p.powerHeld = inp.power;
 
+    // Alt fire: hold the alt key to overrun every gun at once. The tank
+    // drains while engaged; spending it all forces a cooldown, and when
+    // the cooldown ends the tank refills in full.
+    if (p.altCd > 0) {
+      p.altCd = Math.max(0, p.altCd - dt);
+      if (p.altCd === 0) p.altCharge = ALT_DURATION;
+    }
+    p.altActive = inp.alt && p.altCd <= 0 && p.altCharge > 0;
+    if (p.altActive) {
+      p.altCharge = Math.max(0, p.altCharge - dt);
+      if (p.altCharge === 0) p.altCd = ALT_COOLDOWN;
+    }
+
     // Guns: autofire — cooldowns are the only gate, no trigger needed.
     // Beam weapons bypass cooldowns entirely: sustained corridors.
+    // Alt fire overruns every gun at once (and widens beam corridors).
     p.beam = null;
+    const altRate = p.altActive ? ALT_FIRE_RATE : 1;
     for (const wid of p.weapons) {
       const weapon = content.weapons.get(wid);
       if (!weapon) continue;
       if (weapon.kind === 'beam') {
         stepBeam(world, p, weapon, dt);
-        p.beam ??= { color: weapon.color, halfWidth: weapon.size };
+        p.beam ??= {
+          color: weapon.color,
+          halfWidth: weapon.size * (p.altActive ? ALT_BEAM_WIDEN : 1),
+        };
         continue;
       }
       p.cooldowns[wid] = Math.max(0, (p.cooldowns[wid] ?? 0) - dt);
@@ -77,7 +96,7 @@ export function stepPlayers(world: World, dt: number, inputs: Record<string, Inp
         // Piercing Rounds draft: vulcan rounds punch through extra targets.
         pierceLeft: wid === 'vulcan' ? p.stats.vulcanPierce : undefined,
       });
-      p.cooldowns[wid] = 1 / (weapon.fireRate * p.stats.fireRateMult);
+      p.cooldowns[wid] = 1 / (weapon.fireRate * p.stats.fireRateMult * altRate);
     }
 
     // Prism Lance power-up: a temporary sustained corridor while it burns.
@@ -117,6 +136,28 @@ export function stepPlayers(world: World, dt: number, inputs: Record<string, Inp
       if (p.shieldDelay <= 0 && p.shield < p.stats.shieldMax) {
         p.shield = Math.min(p.stats.shieldMax, p.shield + p.stats.shieldRegen * dt);
       }
+    }
+  }
+}
+
+/**
+ * Ramming cover: rocks bite the hull (and shatter); crates burst
+ * harmlessly and spill their contents. One prop per seat per tick.
+ */
+export function stepPropCollisions(world: World): void {
+  for (const p of world.players) {
+    if (!p.alive) continue;
+    for (const prop of world.props) {
+      if (prop.dead) continue;
+      const r = p.ship.radius + prop.def.radius;
+      if ((p.x - prop.x) ** 2 + (p.z - prop.z) ** 2 > r * r) continue;
+      if (prop.def.id === 'rock') {
+        hurtPlayer(world, p, ROCK_DAMAGE);
+        // A short grace window so one rock cannot chain into the next.
+        p.invuln = Math.max(p.invuln, 0.6);
+      }
+      damageProp(world, prop, prop.hp); // the prop shatters either way
+      break;
     }
   }
 }

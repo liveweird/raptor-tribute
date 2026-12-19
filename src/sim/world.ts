@@ -73,6 +73,16 @@ export const ERRATIC_JITTER = 6; // rad/s-equivalent wander once radar dies
 export const MAGNET_BASE = 5.5;
 /** Chance a kill drops an unlocked bonus weapon. */
 export const WEAPON_DROP_CHANCE = 0.08;
+/** Alt fire: budget seconds, cooldown seconds, rate and beam multipliers. */
+export const ALT_DURATION = 3;
+export const ALT_COOLDOWN = 5;
+export const ALT_FIRE_RATE = 1.8;
+export const ALT_BEAM_WIDEN = 1.5;
+/** Ramming a rock: hull damage. Crates burst harmlessly instead. */
+export const ROCK_DAMAGE = 25;
+/** On-screen ceilings, scaled by the difficulty's spawn knob. */
+export const MAX_ENEMIES = 32;
+export const MAX_PROPS = 16;
 
 export interface Bullet {
   x: number; z: number;
@@ -241,6 +251,12 @@ export interface PlayerEntity {
   powerHeld: boolean;
   /** Inter-detonation cooldown. */
   bombCd: number;
+  /** Alt-fire budget: seconds of alternate fire left in the tank. */
+  altCharge: number;
+  /** Alt-fire cooldown: seconds until the budget refreshes (0 = ready). */
+  altCd: number;
+  /** True while alternate fire is engaged this tick (renderer/HUD). */
+  altActive: boolean;
   /** Regenerating shield pool (Aegis Matrix draft); 0 without the draft. */
   shield: number;
   /** Countdown to shield regen resuming after the last hit. */
@@ -385,6 +401,9 @@ export function addPlayer(world: World, playerId: string, shipId: string): Playe
     powerups: {},
     powerHeld: false,
     bombCd: 0,
+    altCharge: ALT_DURATION,
+    altCd: 0,
+    altActive: false,
     shield: 0,
     shieldDelay: 0,
     companionTimer: 0,

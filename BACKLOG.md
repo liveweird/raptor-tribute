@@ -14,7 +14,10 @@ Done items get removed (history lives in CHANGELOG / git tags).
   projectile-vs-projectile exchanges, frost particles on frozen targets,
   boss freeze interaction.
 - [new] Balance pass after playtest: draft XP curve, new-weapon shop costs,
-  power-up drop rates and activation priority.
+  power-up drop rates and activation priority, alt-fire tank/cooldown values,
+  rock-collision damage.
+- [new] Alt-fire flavour per weapon (distinct alternate attack patterns
+  instead of the uniform rate/width surge) once the shared tank feels right.
 - [new] Tune vulcan specialization drafts + weapon drop chance after playtest
   (pierce tiers, poison dps, blast damage, 8% drop roll).
 - [new] Sustained-beam audio hum while the Prism Laser is cutting.

@@ -5,7 +5,7 @@
  */
 import { collide, cullWorld, stepBullets, stepPickups } from './combat';
 import { directorUpdate, stepProps } from './director';
-import { stepBoss, stepEnemies, stepPlayers } from './systems';
+import { stepBoss, stepEnemies, stepPlayers, stepPropCollisions } from './systems';
 import type { InputState, World } from './world';
 
 /** Fixed simulation frequency. */
@@ -18,6 +18,7 @@ export function stepSim(world: World, dt: number, inputs: Record<string, InputSt
   directorUpdate(world, dt);
   stepProps(world, dt);
   stepPlayers(world, dt, inputs);
+  stepPropCollisions(world);
   stepEnemies(world, dt);
   stepBoss(world, dt);
   stepBullets(world, dt);

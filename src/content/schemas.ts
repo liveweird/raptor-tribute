@@ -197,6 +197,8 @@ export const DifficultySchema = z.object({
   damage: z.number().positive(),
   /** Wave enemy-count multiplier. */
   spawns: z.number().positive(),
+  /** Enemy/boss hull multiplier (mobs scale piece by piece). */
+  hp: z.number().positive(),
   /** Angular jitter (radians) added to aimed shots; 0 = laser-true. */
   aim: z.number().min(0),
   /** Homing-missile turn-rate multiplier. */
