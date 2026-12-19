@@ -6,6 +6,16 @@
 name: raptor-tribute
 
 services:
+  # Deployed game: production bundle served by nginx.
+  # Port is configurable to avoid collisions: RT_GAME_PORT=9000 docker compose up -d game
+  game:
+    build:
+      context: .
+      dockerfile: Dockerfile.prod
+    ports:
+      - "${RT_GAME_PORT:-8787}:80"
+    restart: unless-stopped
+
   dev:
     build: .
     volumes:

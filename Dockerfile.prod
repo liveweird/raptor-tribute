@@ -1,0 +1,16 @@
+# Production image: build the bundle in Node, serve it with nginx.
+# The host only ever sees the final ~1 MB static image layers.
+
+# ---- build ----
+FROM node:26-slim AS build
+WORKDIR /workspace
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . .
+RUN npm run build
+
+# ---- serve ----
+FROM nginx:alpine
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /workspace/dist /usr/share/nginx/html
+EXPOSE 80

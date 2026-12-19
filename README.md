@@ -8,6 +8,16 @@ project: snappy game feel, modern lighting/VFX, clean hackable code.
 **Sim model:** fixed 60 Hz headless simulation, fully decoupled from rendering.
 Single-player first; inputs are structured by `player_id` so local co-op drops in later.
 
+## Deploy (production image)
+
+A multi-stage production image builds the bundle in Node and serves it via
+nginx — no dev server involved:
+
+```sh
+docker compose up -d game        # → http://localhost:8787
+RT_GAME_PORT=9000 docker compose up -d game   # pick any free port
+```
+
 ## Quickstart
 
 Everything runs in Docker — the host machine stays clean (`node_modules`

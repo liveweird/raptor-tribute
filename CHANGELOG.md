@@ -6,6 +6,16 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-19
+
+### Added
+- Production deployment: multi-stage `Dockerfile.prod` (Node build →
+  nginx:alpine serve, gzip + immutable asset caching) as the `game`
+  compose service. Default port 8787 (chosen free of collisions —
+  voxel-strike holds 5173), overridable via `RT_GAME_PORT`.
+- Deploy verified: HTTP 200 + headless Chrome boots the deployed bundle
+  with zero JS errors.
+
 ## [0.6.0] - 2026-12-19
 
 ### Added
