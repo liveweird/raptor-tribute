@@ -6,6 +6,8 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-19
+
 ### Added
 - Autofire: the guns stay hot without holding the trigger — cooldowns are
   the only firing gate.
