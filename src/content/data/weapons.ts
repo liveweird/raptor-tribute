@@ -1,0 +1,52 @@
+import { WeaponSchema, type Weapon } from '../schemas';
+
+/**
+ * Weapon registry. Player guns and enemy guns live in the same table —
+ * an enemy just references a weapon id (see EnemySchema.weapon).
+ */
+export const WEAPONS: Weapon[] = [
+  // --- player arms ---
+  {
+    id: 'vulcan', name: 'Vulcan Cannon', kind: 'bullet',
+    damage: 6, fireRate: 9, speed: 36, spread: 0.02,
+    color: '#7df9ff', size: 0.14,
+  },
+  {
+    id: 'scatter', name: 'Scatter Shot', kind: 'bullet',
+    damage: 4, fireRate: 5, speed: 30, count: 5, spread: 0.55,
+    color: '#ffd166', size: 0.12,
+  },
+  {
+    id: 'lance', name: 'Lance Beam', kind: 'laser',
+    damage: 24, fireRate: 2.2, speed: 62, pierce: true,
+    color: '#ff5d8f', size: 0.2, life: 1.4,
+  },
+  {
+    id: 'swarm', name: 'Swarm Missiles', kind: 'missile',
+    damage: 16, fireRate: 1.5, speed: 22, count: 2, spread: 0.7, homing: 3.4,
+    color: '#b3ff66', size: 0.18, life: 3.5,
+  },
+  // --- enemy arms ---
+  {
+    id: 'pulse', name: 'Pulse', kind: 'bullet',
+    damage: 8, fireRate: 1.1, speed: 16,
+    color: '#ff6b6b', size: 0.16,
+  },
+  {
+    id: 'spit', name: 'Spit', kind: 'bullet',
+    damage: 5, fireRate: 1.6, speed: 20,
+    color: '#ff9f43', size: 0.13,
+  },
+  {
+    id: 'fan', name: 'Fan Spray', kind: 'bullet',
+    damage: 6, fireRate: 0.9, speed: 15, count: 5, spread: 0.95,
+    color: '#f368e0', size: 0.15,
+  },
+  {
+    id: 'stinger', name: 'Stinger Missile', kind: 'missile',
+    damage: 10, fireRate: 0.8, speed: 14, homing: 2.0,
+    color: '#ff4d4d', size: 0.17, life: 4,
+  },
+].map((w) => WeaponSchema.parse(w));
+
+export const weaponById = new Map(WEAPONS.map((w) => [w.id, w]));

@@ -1,0 +1,118 @@
+import { describe, expect, it } from 'vitest';
+import { content } from '../src/content/registry';
+import { BossSchema, UpgradeSchema, WeaponSchema } from '../src/content/schemas';
+
+/**
+ * Contract tests: the registry import itself runs schema + cross-reference
+ * validation (it throws on bad data), so a green import is the first gate.
+ * These tests pin the invariants the rest of the codebase relies on.
+ */
+describe('content registry', () => {
+  it('exposes every registry, non-empty', () => {
+    expect(content.weapons.size).toBeGreaterThan(0);
+    expect(content.ships.size).toBeGreaterThan(0);
+    expect(content.enemies.size).toBeGreaterThan(0);
+    expect(content.bosses.size).toBeGreaterThan(0);
+    expect(content.props.size).toBeGreaterThan(0);
+    expect(content.biomes.size).toBeGreaterThan(0);
+    expect(content.upgrades.size).toBeGreaterThan(0);
+    expect(content.missions.size).toBeGreaterThan(0);
+  });
+
+  it('ships only reference known weapons', () => {
+    for (const ship of content.ships.values()) {
+      for (const w of ship.defaultWeapons) {
+        expect(content.weapons.has(w), `${ship.id} → ${w}`).toBe(true);
+      }
+    }
+  });
+
+  it('enemies with guns define a fire rate and known weapon', () => {
+    for (const e of content.enemies.values()) {
+      if (e.weapon) {
+        expect(content.weapons.has(e.weapon), `${e.id} → ${e.weapon}`).toBe(true);
+        expect(e.fireRate).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('boss phases start at full HP and descend', () => {
+    for (const b of content.bosses.values()) {
+      expect(b.phases[0].at).toBe(1);
+      for (let i = 1; i < b.phases.length; i++) {
+        expect(b.phases[i].at).toBeLessThan(b.phases[i - 1].at);
+        expect(content.weapons.has(b.phases[i].weapon)).toBe(true);
+      }
+    }
+  });
+
+  it('missions reference known biome, boss and enemies, waves ascending', () => {
+    for (const m of content.missions.values()) {
+      expect(content.biomes.has(m.biome)).toBe(true);
+      expect(content.bosses.has(m.boss)).toBe(true);
+      for (let i = 1; i < m.waves.length; i++) {
+        expect(m.waves[i].at).toBeGreaterThanOrEqual(m.waves[i - 1].at);
+      }
+      for (const w of m.waves) {
+        for (const s of w.spawns) expect(content.enemies.has(s.enemy)).toBe(true);
+      }
+    }
+  });
+
+  it('biomes only scatter known props', () => {
+    for (const b of content.biomes.values()) {
+      for (const p of b.props) expect(content.props.has(p.prop)).toBe(true);
+    }
+  });
+
+  it('weapon unlocks are one-time and reference known weapons', () => {
+    for (const u of content.upgrades.values()) {
+      if (u.kind === 'weapon') {
+        expect(u.maxLevel).toBe(1);
+        expect(u.weapon).toBeDefined();
+        expect(content.weapons.has(u.weapon!)).toBe(true);
+      }
+    }
+  });
+});
+
+describe('schema guards', () => {
+  const minimalWeapon = {
+    id: 'test_gun', name: 'Test', kind: 'bullet',
+    damage: 1, fireRate: 1, speed: 10, color: '#ffffff',
+  };
+
+  it('fills weapon defaults', () => {
+    const w = WeaponSchema.parse(minimalWeapon);
+    expect(w.count).toBe(1);
+    expect(w.spread).toBe(0);
+    expect(w.pierce).toBe(false);
+    expect(w.homing).toBe(0);
+  });
+
+  it('rejects bad ids and colors', () => {
+    expect(WeaponSchema.safeParse({ ...minimalWeapon, id: 'Not Valid' }).success).toBe(false);
+    expect(WeaponSchema.safeParse({ ...minimalWeapon, color: 'red' }).success).toBe(false);
+    expect(WeaponSchema.safeParse({ ...minimalWeapon, damage: 0 }).success).toBe(false);
+  });
+
+  it('rejects stat upgrades missing stat/per and weapon upgrades missing weapon', () => {
+    const base = { id: 'u', name: 'U', desc: 'd', baseCost: 10 };
+    expect(UpgradeSchema.safeParse({ ...base, kind: 'stat' }).success).toBe(false);
+    expect(UpgradeSchema.safeParse({ ...base, kind: 'weapon' }).success).toBe(false);
+    expect(UpgradeSchema.safeParse({ ...base, kind: 'stat', stat: 'hull', per: 1 }).success).toBe(true);
+    expect(UpgradeSchema.safeParse({ ...base, kind: 'weapon', weapon: 'vulcan' }).success).toBe(true);
+  });
+
+  it('bounds boss phase thresholds and requires at least one phase', () => {
+    const phase = { pattern: { kind: 'straight' }, weapon: 'vulcan', fireRate: 1 };
+    const boss = {
+      id: 'b', name: 'B', hull: 10, radius: 1, mesh: 'm', color: '#ffffff',
+      score: 1, credits: [0, 0],
+    };
+    expect(BossSchema.safeParse({ ...boss, phases: [] }).success).toBe(false);
+    expect(BossSchema.safeParse({ ...boss, phases: [{ ...phase, at: 1.5 }] }).success).toBe(false);
+    // Ordering (first phase at=1, descending) is enforced by the registry,
+    // which throws at import — pinned by the registry test above.
+  });
+});

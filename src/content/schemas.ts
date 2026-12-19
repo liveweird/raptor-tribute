@@ -1,0 +1,254 @@
+/**
+ * Content contracts.
+ *
+ * Every piece of game content (weapons, ships, enemies, bosses, biomes,
+ * props, upgrades, missions) is defined by one of these schemas. The
+ * registry validates + cross-references all entries at load time, so bad
+ * data fails fast with a readable error instead of exploding mid-flight.
+ *
+ * Conventions:
+ *  - ids are lowercase snake_case, unique per registry
+ *  - colors are '#rrggbb'
+ *  - world units: 1 unit ≈ 1 meter; the play field is ~26 x 36 units
+ */
+import { z } from 'zod';
+
+export const Color = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'expected #rrggbb');
+export const Id = z.string().regex(/^[a-z][a-z0-9_]*$/, 'expected lowercase_snake_case id');
+
+// ---------------------------------------------------------------- weapons
+
+export const WeaponKind = z.enum(['bullet', 'laser', 'missile']);
+
+export const WeaponSchema = z.object({
+  id: Id,
+  name: z.string().min(1),
+  kind: WeaponKind,
+  damage: z.number().positive(),
+  /** Volleys per second. */
+  fireRate: z.number().positive(),
+  /** Projectile speed, units/second. */
+  speed: z.number().positive(),
+  /** Projectiles per volley. */
+  count: z.number().int().min(1).max(16).default(1),
+  /** Total cone angle in radians; 0 = straight. */
+  spread: z.number().min(0).max(Math.PI).default(0),
+  /** Piercing rounds pass through the first target they hit. */
+  pierce: z.boolean().default(false),
+  /** Missile turn rate in rad/s; 0 = dumbfire. */
+  homing: z.number().min(0).default(0),
+  /** Projectile lifetime in seconds. */
+  life: z.number().positive().default(2.5),
+  color: Color,
+  size: z.number().positive().default(0.16),
+});
+export type Weapon = z.infer<typeof WeaponSchema>;
+
+// ------------------------------------------------------------------ ships
+
+export const ShipSchema = z.object({
+  id: Id,
+  name: z.string().min(1),
+  hull: z.number().int().positive(),
+  /** Top movement speed, units/second. */
+  speed: z.number().positive(),
+  /** Cylinder hitbox radius — dodge-critical, keep it honest. */
+  radius: z.number().positive(),
+  /** Key into the render-side mesh factory. */
+  mesh: z.string().min(1),
+  defaultWeapons: z.array(Id).min(1),
+});
+export type Ship = z.infer<typeof ShipSchema>;
+
+// ------------------------------------------------------- movement patterns
+
+/**
+ * Parametric movement. Everything an enemy/boss does position-wise is one
+ * of these; new patterns are added here and handled in sim/movement.ts.
+ * Spline waypoints are [x, z] offsets from the spawn point.
+ */
+export const MovePatternSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('straight') }),
+  z.object({
+    kind: z.literal('sine'),
+    amp: z.number().positive(),
+    freq: z.number().positive(),
+    phase: z.number().default(0),
+  }),
+  z.object({
+    kind: z.literal('orbit'),
+    radius: z.number().positive(),
+    /** Angular velocity, rad/s (sign = direction). */
+    omega: z.number(),
+    phase: z.number().default(0),
+  }),
+  z.object({
+    kind: z.literal('charge'),
+    /** Seconds of approach before the dash. */
+    delay: z.number().min(0),
+    accel: z.number().positive(),
+  }),
+  z.object({
+    kind: z.literal('spline'),
+    points: z.array(z.tuple([z.number(), z.number()])).min(2),
+    speed: z.number().positive(),
+    loop: z.boolean().default(false),
+  }),
+]);
+export type MovePattern = z.infer<typeof MovePatternSchema>;
+
+// ---------------------------------------------------------------- enemies
+
+export const DropSchema = z.object({
+  kind: z.enum(['credit', 'repair']),
+  chance: z.number().min(0).max(1),
+});
+export type Drop = z.infer<typeof DropSchema>;
+
+export const EnemySchema = z.object({
+  id: Id,
+  name: z.string().min(1),
+  hull: z.number().positive(),
+  speed: z.number().positive(),
+  radius: z.number().positive(),
+  score: z.number().int().positive(),
+  /** Credit pickup value range on kill, [min, max]. */
+  credits: z.tuple([z.number().min(0), z.number().min(0)]),
+  pattern: MovePatternSchema,
+  /** Optional gun: id from the weapon registry. */
+  weapon: Id.optional(),
+  fireRate: z.number().positive().optional(),
+  /** Shots per volley when firing. */
+  burst: z.number().int().min(1).max(16).default(1),
+  /** Aim volleys at the nearest living player instead of straight ahead. */
+  aimed: z.boolean().default(false),
+  mesh: z.string().min(1),
+  color: Color,
+  drops: z.array(DropSchema).default([]),
+});
+export type Enemy = z.infer<typeof EnemySchema>;
+
+// ------------------------------------------------------------------ bosses
+
+export const BossPhaseSchema = z.object({
+  /** HP fraction (0..1] at which this phase starts; phases run descending. */
+  at: z.number().min(0).max(1),
+  pattern: MovePatternSchema,
+  weapon: Id,
+  fireRate: z.number().positive(),
+  burst: z.number().int().min(1).max(16).default(1),
+  aimed: z.boolean().default(false),
+  /** Extra radial ring of `ring` bullets fired with each volley. */
+  ring: z.number().int().min(0).max(48).default(0),
+});
+
+export const BossSchema = z.object({
+  id: Id,
+  name: z.string().min(1),
+  hull: z.number().positive(),
+  radius: z.number().positive(),
+  mesh: z.string().min(1),
+  color: Color,
+  score: z.number().int().positive(),
+  credits: z.tuple([z.number().min(0), z.number().min(0)]),
+  phases: z.array(BossPhaseSchema).min(1),
+});
+export type Boss = z.infer<typeof BossSchema>;
+export type BossPhase = z.infer<typeof BossPhaseSchema>;
+
+// ------------------------------------------------------------------- props
+
+export const PropSchema = z.object({
+  id: Id,
+  name: z.string().min(1),
+  hull: z.number().positive(),
+  radius: z.number().positive(),
+  mesh: z.enum(['rock', 'crate', 'pillar']),
+  color: Color,
+  /** Cover: blocks bullets from both sides while alive. */
+  blocksBullets: z.boolean().default(true),
+  drops: z.array(DropSchema).default([]),
+});
+export type Prop = z.infer<typeof PropSchema>;
+
+// ------------------------------------------------------------------ biome
+
+export const BiomeSchema = z.object({
+  id: Id,
+  name: z.string().min(1),
+  palette: z.object({
+    ground: Color,
+    fog: Color,
+    sky: Color,
+    accent: Color,
+    prop: Color,
+  }),
+  /** Background scroll speed, units/second. */
+  scrollSpeed: z.number().positive(),
+  /** Number of instanced scenery pieces recycled through the camera. */
+  decorCount: z.number().int().min(0).default(120),
+  decorKind: z.enum(['rock', 'dune', 'crystal', 'wreck']),
+  /** Destructible cover placement: density = props per 100 units of depth. */
+  props: z.array(z.object({ prop: Id, density: z.number().min(0) })).default([]),
+  music: z.object({
+    bpm: z.number().positive().default(132),
+    /** MIDI root note for the generative music engine. */
+    root: z.number().int().min(24).max(72).default(45),
+  }),
+});
+export type Biome = z.infer<typeof BiomeSchema>;
+
+// --------------------------------------------------------------- upgrades
+
+export const UpgradeStat = z.enum(['hull', 'speed', 'fireRate', 'damage']);
+
+export const UpgradeSchema = z
+  .object({
+    id: Id,
+    name: z.string().min(1),
+    desc: z.string().min(1),
+    kind: z.enum(['stat', 'weapon']),
+    /** For 'stat': which player stat it boosts. */
+    stat: UpgradeStat.optional(),
+    /**
+     * Effect per level. hull/speed are additive units;
+     * fireRate/damage are fractional (0.1 = +10% per level).
+     */
+    per: z.number().optional(),
+    baseCost: z.number().positive(),
+    /** Cost multiplier per level already bought. */
+    growth: z.number().min(1).default(1.6),
+    maxLevel: z.number().int().min(1).default(5),
+    /** For 'weapon': weapon id unlocked (one-time purchase). */
+    weapon: Id.optional(),
+  })
+  .refine((u) => (u.kind === 'stat' ? u.stat != null && u.per != null : u.weapon != null), {
+    message: "stat upgrades need stat+per; weapon upgrades need weapon",
+  });
+export type Upgrade = z.infer<typeof UpgradeSchema>;
+
+// ---------------------------------------------------------------- missions
+
+export const WaveSchema = z.object({
+  /** Mission clock (seconds) at which the wave spawns. */
+  at: z.number().min(0),
+  spawns: z
+    .array(
+      z.object({
+        enemy: Id,
+        count: z.number().int().min(1).max(24),
+        formation: z.enum(['line', 'vee', 'random']).default('random'),
+      }),
+    )
+    .min(1),
+});
+
+export const MissionSchema = z.object({
+  id: Id,
+  name: z.string().min(1),
+  biome: Id,
+  boss: Id,
+  waves: z.array(WaveSchema).min(1),
+});
+export type Mission = z.infer<typeof MissionSchema>;
+export type Wave = z.infer<typeof WaveSchema>;
