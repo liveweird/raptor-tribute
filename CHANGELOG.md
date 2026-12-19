@@ -6,6 +6,8 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-19
+
 ### Added
 - Impact-VFX overhaul: damaging hits now throw a hot spark burst with a
   white-hot core, a tight impact ring and micro screen-shake; cover
