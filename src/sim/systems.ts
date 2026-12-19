@@ -1,0 +1,168 @@
+/**
+ * Actor systems: player control, enemy behaviour, boss phases.
+ * Positional movement lives in movement.ts; damage lives in combat.ts.
+ */
+import { clamp, damp } from '../core/math';
+import { content } from '../content/registry';
+import { movePatterned, nearestPlayerAngle, sampleSpline } from './movement';
+import { spawnRing, spawnVolley } from './weapons';
+import type { BossPhase, Weapon } from '../content/schemas';
+import type { BossEntity, EnemyEntity, InputState, World } from './world';
+
+/** Damping responsiveness for player movement — high = razor snappy. */
+const PLAYER_K = 16;
+const BURST_GAP = 0.13;
+
+const NO_INPUT: InputState = { up: false, down: false, left: false, right: false, fire: false, alt: false };
+
+export function stepPlayers(world: World, dt: number, inputs: Record<string, InputState>): void {
+  const b = world.bounds;
+  for (const p of world.players) {
+    if (!p.alive) continue;
+    const inp = inputs[p.id] ?? NO_INPUT;
+    let ix = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
+    let iz = (inp.down ? 1 : 0) - (inp.up ? 1 : 0);
+    const len = Math.hypot(ix, iz);
+    if (len > 0) { ix /= len; iz /= len; }
+
+    p.vx = damp(p.vx, ix * p.stats.speed, PLAYER_K, dt);
+    p.vz = damp(p.vz, iz * p.stats.speed, PLAYER_K, dt);
+    const r = p.ship.radius;
+    p.x = clamp(p.x + p.vx * dt, b.minX + r, b.maxX - r);
+    p.z = clamp(p.z + p.vz * dt, b.minZ + 2, b.maxZ - r);
+    p.bank = damp(p.bank, ix * 0.45, 10, dt);
+    p.invuln = Math.max(0, p.invuln - dt);
+    p.flash = Math.max(0, p.flash - dt);
+
+    // Guns: cooldowns always tick; firing consumes them.
+    for (const wid of p.weapons) {
+      p.cooldowns[wid] = Math.max(0, (p.cooldowns[wid] ?? 0) - dt);
+      if (!inp.fire || p.cooldowns[wid] > 0) continue;
+      const weapon = content.weapons.get(wid);
+      if (!weapon) continue;
+      spawnVolley(world, {
+        x: p.x, z: p.z - 0.6,
+        angle: -Math.PI / 2, // up-field
+        weapon,
+        owner: 'player',
+        damageMult: p.stats.damageMult,
+      });
+      p.cooldowns[wid] = 1 / (weapon.fireRate * p.stats.fireRateMult);
+    }
+  }
+}
+
+function fireEnemyVolley(world: World, e: EnemyEntity): void {
+  if (!e.def.weapon || !e.def.fireRate) return;
+  const weapon = content.weapons.get(e.def.weapon);
+  if (!weapon) return;
+  const angle = e.def.aimed ? nearestPlayerAngle(world, e.x, e.z) : e.aimAngle;
+  spawnVolley(world, { x: e.x, z: e.z, angle, weapon, owner: 'enemy' });
+}
+
+export function stepEnemies(world: World, dt: number): void {
+  const b = world.bounds;
+  for (const e of world.enemies) {
+    if (e.dead) continue;
+    e.t += dt;
+    e.flash = Math.max(0, e.flash - dt);
+    movePatterned(e, e.def.pattern, e.def.speed, dt, world);
+
+    if (e.def.weapon && e.def.fireRate) {
+      if (e.burstQueue > 0) {
+        e.burstTimer -= dt;
+        if (e.burstTimer <= 0) {
+          fireEnemyVolley(world, e);
+          e.burstQueue--;
+          e.burstTimer = BURST_GAP;
+        }
+      } else {
+        e.fireTimer -= dt;
+        const onScreen = e.z > b.minZ - 1 && e.z < b.maxZ;
+        if (e.fireTimer <= 0 && onScreen) {
+          fireEnemyVolley(world, e);
+          e.burstQueue = e.def.burst - 1;
+          e.burstTimer = BURST_GAP;
+          e.fireTimer = 1 / e.def.fireRate;
+        }
+      }
+    }
+    if (e.z > b.maxZ + 6) e.dead = true; // escaped past the player
+  }
+}
+
+const easeOut = (t: number) => 1 - (1 - t) * (1 - t);
+const SPLINE_TMP = { x: 0, z: 0, angle: 0 };
+
+export function stepBoss(world: World, dt: number): void {
+  const boss = world.boss;
+  if (!boss || boss.dead) return;
+  boss.t += dt;
+  boss.flash = Math.max(0, boss.flash - dt);
+
+  const phase = boss.def.phases[boss.phaseIndex];
+
+  // Entry: anchor glides down-field over 2s, then holds hover depth.
+  const anchorZ = boss.baseZ + 7 * easeOut(Math.min(1, boss.t / 2));
+
+  switch (phase.pattern.kind) {
+    case 'spline': {
+      sampleSpline(phase.pattern, boss.t * phase.pattern.speed, SPLINE_TMP);
+      boss.x = boss.baseX + SPLINE_TMP.x;
+      boss.z = anchorZ + SPLINE_TMP.z;
+      boss.aimAngle = SPLINE_TMP.angle;
+      break;
+    }
+    case 'sine': {
+      boss.x = boss.baseX + phase.pattern.amp * Math.sin(phase.pattern.freq * boss.t + phase.pattern.phase);
+      boss.z = anchorZ + 1.2 * Math.sin(boss.t * 0.6);
+      boss.aimAngle = Math.PI / 2;
+      break;
+    }
+    default: {
+      boss.x = boss.baseX;
+      boss.z = anchorZ;
+      boss.aimAngle = Math.PI / 2;
+    }
+  }
+
+  // Phase transitions when HP crosses the next threshold.
+  const frac = boss.hp / boss.maxHp;
+  while (boss.phaseIndex + 1 < boss.def.phases.length
+    && frac <= boss.def.phases[boss.phaseIndex + 1].at) {
+    boss.phaseIndex++;
+    boss.burstQueue = 0;
+    boss.fireTimer = Math.min(boss.fireTimer, 0.5); // breathing room between phases
+    world.events.push({ t: 'bossPhase', index: boss.phaseIndex, x: boss.x, z: boss.z });
+    world.hitStop = Math.max(world.hitStop, 0.22);
+  }
+
+  // Guns: bursts + optional radial rings.
+  const weapon = content.weapons.get(phase.weapon);
+  if (!weapon) return;
+  if (boss.burstQueue > 0) {
+    boss.burstTimer -= dt;
+    if (boss.burstTimer <= 0) {
+      fireBossVolley(world, boss, phase, weapon);
+      boss.burstQueue--;
+      boss.burstTimer = BURST_GAP;
+    }
+  } else {
+    boss.fireTimer -= dt;
+    if (boss.fireTimer <= 0) {
+      fireBossVolley(world, boss, phase, weapon);
+      boss.burstQueue = phase.burst - 1;
+      boss.burstTimer = BURST_GAP;
+      boss.fireTimer = 1 / phase.fireRate;
+    }
+  }
+}
+
+function fireBossVolley(world: World, boss: BossEntity, phase: BossPhase, weapon: Weapon): void {
+  const angle = phase.aimed ? nearestPlayerAngle(world, boss.x, boss.z) : boss.aimAngle;
+  spawnVolley(world, { x: boss.x, z: boss.z, angle, weapon, owner: 'enemy' });
+  if (phase.ring > 0) {
+    boss.ringOffset += 0.35;
+    spawnRing(world, boss.x, boss.z, phase.ring, boss.ringOffset, weapon, 'enemy');
+  }
+}

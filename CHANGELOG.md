@@ -6,6 +6,20 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-19
+
+### Added
+- Headless simulation (`src/sim/`), pure TS — no DOM, no three.js:
+  - fixed-step `stepSim` entry point (60 Hz) with a mission director
+    (wave schedule, prop seeding, boss trigger, sector scaling)
+  - parametric movement patterns incl. Catmull-Rom spline followers
+  - volley/ring weapon spawners with pierce + homing missiles
+  - cylinder-hitbox collisions, burst fire, contact damage, i-frames
+  - destructible cover that blocks bullets both ways, loot + magnet pickups
+  - pure economy module (cost curves, stat derivation, purchases)
+- Integration smoke tests: wave scheduling, boss phases, mission complete,
+  game over, seed determinism; economy unit tests. 35 tests total.
+
 ## [0.2.0] - 2026-12-19
 
 ### Added

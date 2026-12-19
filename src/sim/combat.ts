@@ -1,0 +1,263 @@
+/**
+ * Combat resolution: bullet integration, cylinder-hitbox collisions,
+ * damage/kill handling, loot drops and pickup magnetism.
+ *
+ * All hitboxes are 2D circles in the XZ plane — the 3D meshes are purely
+ * presentation, so dodging stays razor-sharp and fair.
+ */
+import { circlesOverlap } from '../core/math';
+import type { Drop } from '../content/schemas';
+import type { BossEntity, EnemyEntity, PlayerEntity, PropEntity, World } from './world';
+import { steerHoming } from './weapons';
+
+const INVULN_ON_HIT = 0.7;
+const CONTACT_DAMAGE = 14;
+const CONTACT_BOSS_DAMAGE = 24;
+const CONTACT_ENEMY_DAMAGE = 60;
+const MAGNET_RADIUS_SQ = 5.5 * 5.5;
+const MAGNET_ACCEL = 55;
+const MAGNET_CAP = 20;
+const REPAIR_VALUE = 25;
+
+// ---------------------------------------------------------------- bullets
+
+export function stepBullets(world: World, dt: number): void {
+  const b = world.bounds;
+  for (const arr of [world.bullets, world.eBullets]) {
+    for (const bullet of arr) {
+      if (bullet.dead) continue;
+      steerHoming(bullet, world, dt);
+      bullet.x += bullet.vx * dt;
+      bullet.z += bullet.vz * dt;
+      bullet.life -= dt;
+      if (bullet.life <= 0
+        || bullet.x < b.minX - 4 || bullet.x > b.maxX + 4
+        || bullet.z < b.minZ - 8 || bullet.z > b.maxZ + 4) {
+        bullet.dead = true;
+      }
+    }
+  }
+}
+
+// ---------------------------------------------------------------- damage
+
+export function hurtPlayer(world: World, p: PlayerEntity, damage: number): void {
+  if (!p.alive || p.invuln > 0) return;
+  p.hull -= damage;
+  p.flash = 0.25;
+  p.invuln = INVULN_ON_HIT;
+  world.events.push({ t: 'playerHurt', x: p.x, z: p.z });
+  world.hitStop = Math.max(world.hitStop, 0.04);
+  if (p.hull > 0) return;
+
+  p.hull = 0;
+  p.alive = false;
+  world.events.push({ t: 'playerDown', x: p.x, z: p.z });
+  world.hitStop = Math.max(world.hitStop, 0.3);
+  if (world.players.every((pl) => !pl.alive)) {
+    world.over = 'gameover';
+    world.events.push({ t: 'gameOver' });
+  }
+}
+
+export function damageEnemy(world: World, e: EnemyEntity, damage: number): void {
+  if (e.dead) return;
+  e.hp -= damage;
+  e.flash = 0.12;
+  if (e.hp > 0) return;
+  e.dead = true;
+  world.run.score += e.def.score;
+  world.events.push({ t: 'kill', x: e.x, z: e.z, kind: 'enemy', color: e.def.color, scale: e.def.radius });
+  dropLoot(world, e.x, e.z, e.def.credits, e.def.drops);
+}
+
+export function damageProp(world: World, p: PropEntity, damage: number): void {
+  if (p.dead) return;
+  p.hp -= damage;
+  p.flash = 0.12;
+  if (p.hp > 0) return;
+  p.dead = true;
+  world.events.push({ t: 'propBreak', x: p.x, z: p.z, color: p.def.color });
+  world.events.push({ t: 'kill', x: p.x, z: p.z, kind: 'prop', color: p.def.color, scale: p.def.radius });
+  for (const d of p.def.drops) {
+    if (!world.rng.chance(d.chance)) continue;
+    const value = d.kind === 'repair' ? REPAIR_VALUE : world.rng.int(3, 9);
+    spawnPickup(world, d.kind, p.x, p.z, value);
+  }
+}
+
+export function damageBoss(world: World, boss: BossEntity, damage: number): void {
+  if (boss.dead) return;
+  boss.hp -= damage;
+  boss.flash = 0.1;
+  if (boss.hp > 0) return;
+  boss.dead = true;
+  world.run.score += boss.def.score;
+  world.events.push({ t: 'bossDown', x: boss.x, z: boss.z });
+  world.events.push({ t: 'kill', x: boss.x, z: boss.z, kind: 'boss', color: boss.def.color, scale: boss.def.radius * 2 });
+  world.events.push({ t: 'missionComplete', x: boss.x, z: boss.z });
+  dropLoot(world, boss.x, boss.z, boss.def.credits, []);
+  world.hitStop = Math.max(world.hitStop, 0.35);
+  world.over = 'mission_complete';
+}
+
+// ----------------------------------------------------------------- loot
+
+function spawnPickup(world: World, kind: 'credit' | 'repair', x: number, z: number, value: number): void {
+  const a = world.rng.range(0, Math.PI * 2);
+  const s = world.rng.range(1.5, 4);
+  world.pickups.push({
+    id: world.nextId++,
+    kind, x, z,
+    vx: Math.cos(a) * s,
+    vz: Math.sin(a) * s,
+    value,
+    t: 0,
+    dead: false,
+  });
+}
+
+/** Kills always drop their credit purse; extra drops roll per-table. */
+function dropLoot(world: World, x: number, z: number, credits: [number, number], drops: readonly Drop[]): void {
+  const purse = world.rng.int(credits[0], credits[1]);
+  if (purse > 0) spawnPickup(world, 'credit', x, z, purse);
+  for (const d of drops) {
+    if (!world.rng.chance(d.chance)) continue;
+    const value = d.kind === 'repair' ? REPAIR_VALUE : Math.max(1, Math.round(purse / 2));
+    spawnPickup(world, d.kind, x, z, value);
+  }
+}
+
+export function stepPickups(world: World, dt: number): void {
+  for (const pk of world.pickups) {
+    if (pk.dead) continue;
+    pk.t += dt;
+
+    // Magnetism: pull toward the nearest living player within range.
+    let target: PlayerEntity | null = null;
+    let bestD = MAGNET_RADIUS_SQ;
+    for (const p of world.players) {
+      if (!p.alive) continue;
+      const d = (p.x - pk.x) ** 2 + (p.z - pk.z) ** 2;
+      if (d < bestD) { bestD = d; target = p; }
+    }
+    if (target) {
+      const d = Math.sqrt(bestD) || 1;
+      pk.vx += ((target.x - pk.x) / d) * MAGNET_ACCEL * dt;
+      pk.vz += ((target.z - pk.z) / d) * MAGNET_ACCEL * dt;
+      const v = Math.hypot(pk.vx, pk.vz);
+      if (v > MAGNET_CAP) { pk.vx *= MAGNET_CAP / v; pk.vz *= MAGNET_CAP / v; }
+    }
+    const drag = Math.exp(-1.2 * dt);
+    pk.vx *= drag;
+    pk.vz *= drag;
+    pk.x += pk.vx * dt;
+    pk.z += pk.vz * dt;
+
+    for (const p of world.players) {
+      if (!p.alive) continue;
+      if (!circlesOverlap(pk, 0.5, p, p.ship.radius + 0.6)) continue;
+      pk.dead = true;
+      if (pk.kind === 'credit') world.run.credits += pk.value;
+      else p.hull = Math.min(p.maxHull, p.hull + pk.value);
+      world.events.push({ t: 'pickup', x: pk.x, z: pk.z, kind: pk.kind, value: pk.value });
+      break;
+    }
+    if (pk.t > 14) pk.dead = true; // stale loot expires
+  }
+}
+
+// ----------------------------------------------------------- collisions
+
+export function collide(world: World): void {
+  // Player bullets → enemies → boss → cover.
+  for (const bullet of world.bullets) {
+    if (bullet.dead) continue;
+    for (const e of world.enemies) {
+      if (e.dead || bullet.hit.includes(e.id)) continue;
+      if (!circlesOverlap(bullet, bullet.radius, e, e.def.radius)) continue;
+      damageEnemy(world, e, bullet.damage);
+      world.events.push({ t: 'hit', x: bullet.x, z: bullet.z, color: bullet.color });
+      if (bullet.pierce) bullet.hit.push(e.id);
+      else { bullet.dead = true; break; }
+    }
+    if (bullet.dead) continue;
+
+    const boss = world.boss;
+    if (boss && !boss.dead && !bullet.hit.includes(boss.id)
+      && circlesOverlap(bullet, bullet.radius, boss, boss.def.radius)) {
+      damageBoss(world, boss, bullet.damage);
+      world.events.push({ t: 'hit', x: bullet.x, z: bullet.z, color: bullet.color });
+      if (!bullet.pierce) bullet.dead = true;
+      continue;
+    }
+
+    for (const prop of world.props) {
+      if (prop.dead) continue;
+      if (!circlesOverlap(bullet, bullet.radius, prop, prop.def.radius)) continue;
+      damageProp(world, prop, bullet.damage);
+      world.events.push({ t: 'hit', x: bullet.x, z: bullet.z, color: bullet.color });
+      if (!bullet.pierce) { bullet.dead = true; break; }
+    }
+  }
+
+  // Enemy bullets → players → cover (cover works both ways).
+  for (const bullet of world.eBullets) {
+    if (bullet.dead) continue;
+    for (const p of world.players) {
+      if (!p.alive || p.invuln > 0) continue;
+      if (!circlesOverlap(bullet, bullet.radius, p, p.ship.radius)) continue;
+      bullet.dead = true;
+      hurtPlayer(world, p, bullet.damage);
+      break;
+    }
+    if (bullet.dead) continue;
+    for (const prop of world.props) {
+      if (prop.dead) continue;
+      if (!circlesOverlap(bullet, bullet.radius, prop, prop.def.radius)) continue;
+      damageProp(world, prop, bullet.damage);
+      bullet.dead = true;
+      break;
+    }
+  }
+
+  // Body contact: ramming hurts both sides.
+  for (const e of world.enemies) {
+    if (e.dead) continue;
+    for (const p of world.players) {
+      if (!p.alive || p.invuln > 0) continue;
+      if (!circlesOverlap(e, e.def.radius, p, p.ship.radius)) continue;
+      hurtPlayer(world, p, CONTACT_DAMAGE);
+      damageEnemy(world, e, CONTACT_ENEMY_DAMAGE);
+      break;
+    }
+  }
+  const boss = world.boss;
+  if (boss && !boss.dead) {
+    for (const p of world.players) {
+      if (!p.alive || p.invuln > 0) continue;
+      if (!circlesOverlap(boss, boss.def.radius, p, p.ship.radius)) continue;
+      hurtPlayer(world, p, CONTACT_BOSS_DAMAGE);
+      break;
+    }
+  }
+}
+
+// ----------------------------------------------------------------- cull
+
+/** Compact an entity array in place, dropping dead entries. */
+export function cull<T extends { dead: boolean }>(arr: T[]): void {
+  let w = 0;
+  for (let i = 0; i < arr.length; i++) {
+    if (!arr[i].dead) arr[w++] = arr[i];
+  }
+  arr.length = w;
+}
+
+export function cullWorld(world: World): void {
+  cull(world.enemies);
+  cull(world.bullets);
+  cull(world.eBullets);
+  cull(world.props);
+  cull(world.pickups);
+}

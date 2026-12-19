@@ -1,0 +1,68 @@
+/**
+ * Economy — pure math for the between-mission shop.
+ *
+ * No world access in here: cost curves and stat derivation are plain
+ * functions so they are trivially unit-testable (tests/economy.test.ts).
+ */
+import { content } from '../content/registry';
+import type { Ship, Upgrade } from '../content/schemas';
+
+/** Derived player combat/movement stats (ship base + upgrades). */
+export interface PlayerStats {
+  maxHull: number;
+  speed: number;
+  fireRateMult: number;
+  damageMult: number;
+}
+
+/** Cost of the *next* level. Infinity when maxed out. */
+export function upgradeCost(def: Upgrade, level: number): number {
+  if (level >= def.maxLevel) return Infinity;
+  return Math.round(def.baseCost * Math.pow(def.growth, level));
+}
+
+/** Ship base stats + every purchased stat upgrade. */
+export function computeStats(ship: Ship, levels: Record<string, number>): PlayerStats {
+  let maxHull = ship.hull;
+  let speed = ship.speed;
+  let fireRateMult = 1;
+  let damageMult = 1;
+
+  for (const u of content.allUpgrades) {
+    if (u.kind !== 'stat' || u.stat === undefined || u.per === undefined) continue;
+    const lvl = levels[u.id] ?? 0;
+    if (lvl <= 0) continue;
+    switch (u.stat) {
+      case 'hull': maxHull += u.per * lvl; break;
+      case 'speed': speed += u.per * lvl; break;
+      case 'fireRate': fireRateMult += u.per * lvl; break;
+      case 'damage': damageMult += u.per * lvl; break;
+    }
+  }
+  return {
+    maxHull: Math.round(maxHull),
+    speed,
+    fireRateMult,
+    damageMult,
+  };
+}
+
+export type PurchaseReason = 'maxed' | 'funds' | 'ok';
+
+export interface PurchaseResult {
+  reason: PurchaseReason;
+  credits: number;
+  level: number;
+}
+
+/** Attempt a purchase; returns the new wallet/level or why it failed. */
+export function tryPurchase(credits: number, def: Upgrade, level: number): PurchaseResult {
+  if (level >= def.maxLevel) {
+    return { reason: 'maxed', credits, level };
+  }
+  const cost = upgradeCost(def, level);
+  if (credits < cost) {
+    return { reason: 'funds', credits, level };
+  }
+  return { reason: 'ok', credits: credits - cost, level: level + 1 };
+}

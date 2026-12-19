@@ -1,0 +1,179 @@
+/**
+ * Mission director: owns the wave schedule, prop seeding, boss trigger
+ * and per-mission field setup. The only module that spawns content.
+ */
+import { clamp } from '../core/math';
+import { content } from '../content/registry';
+import type { Biome, Enemy, Mission, Wave } from '../content/schemas';
+import type { EnemyEntity, World } from './world';
+
+export interface DirectorState {
+  phase: 'waves' | 'boss' | 'done';
+  waveIndex: number;
+  /** Seconds since the current mission started. */
+  clock: number;
+  /** Grace period after the field clears before the boss arrives. */
+  bossCountdown: number;
+}
+
+export function currentMission(world: World): Mission {
+  const missions = [...content.missions.values()];
+  return missions[world.run.missionIndex % missions.length];
+}
+
+/** Enemy toughness scales with the sector loop counter. */
+export const hpScale = (world: World): number => 1 + 0.4 * (world.run.sector - 1);
+
+export function spawnEnemy(world: World, def: Enemy, x: number, z: number, scale = 1): EnemyEntity {
+  const hp = Math.round(def.hull * scale);
+  const e: EnemyEntity = {
+    id: world.nextId++,
+    def,
+    x, z,
+    baseX: x, baseZ: z,
+    t: 0,
+    hp, maxHp: hp,
+    fireTimer: world.rng.range(0.4, 1.2), // desync volleys
+    burstQueue: 0,
+    burstTimer: 0,
+    flash: 0,
+    aimAngle: Math.PI / 2,
+    spline: null,
+    charging: false,
+    cvx: 0, cvz: 0,
+    dead: false,
+  };
+  world.enemies.push(e);
+  return e;
+}
+
+function spawnWave(world: World, wave: Wave, scale: number): void {
+  const b = world.bounds;
+  const width = b.maxX - b.minX;
+  for (const s of wave.spawns) {
+    const def = content.enemies.get(s.enemy);
+    if (!def) continue; // registry-validated; belt and braces
+    for (let i = 0; i < s.count; i++) {
+      let x: number;
+      switch (s.formation) {
+        case 'line':
+          x = b.minX + 2 + ((i + 0.5) / s.count) * (width - 4);
+          break;
+        case 'vee':
+          x = clamp((i - (s.count - 1) / 2) * 2.4, b.minX + 1.5, b.maxX - 1.5);
+          break;
+        default:
+          x = world.rng.range(b.minX + 1.5, b.maxX - 1.5);
+      }
+      const z = b.minZ - 2 - i * 1.4; // staggered entry off the top edge
+      spawnEnemy(world, def, x, z, scale);
+    }
+  }
+}
+
+function spawnBoss(world: World): void {
+  const mission = currentMission(world);
+  const def = content.bosses.get(mission.boss);
+  if (!def) return;
+  const hp = Math.round(def.hull * hpScale(world));
+  const z = world.bounds.minZ + 6;
+  world.boss = {
+    id: world.nextId++,
+    def,
+    x: 0, z,
+    baseX: 0, baseZ: z,
+    t: 0,
+    hp, maxHp: hp,
+    phaseIndex: 0,
+    fireTimer: 1.4,
+    burstQueue: 0,
+    burstTimer: 0,
+    flash: 0,
+    aimAngle: Math.PI / 2,
+    spline: null,
+    ringOffset: 0,
+    dead: false,
+  };
+  // index 0 doubles as the entrance cue for the presentation layer.
+  world.events.push({ t: 'bossPhase', index: 0, x: 0, z });
+}
+
+/** Scatter destructible cover according to the biome's prop mix. */
+function seedProps(world: World, biome: Biome): void {
+  const depth = world.bounds.maxZ - world.bounds.minZ;
+  for (const entry of biome.props) {
+    const def = content.props.get(entry.prop);
+    if (!def) continue;
+    const count = Math.round(entry.density * depth);
+    for (let i = 0; i < count; i++) {
+      for (let attempt = 0; attempt < 8; attempt++) {
+        const x = world.rng.range(world.bounds.minX + 2, world.bounds.maxX - 2);
+        const z = world.rng.range(world.bounds.minZ + 4, world.bounds.maxZ - 9);
+        const crowded = world.props.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < 9);
+        if (crowded) continue;
+        world.props.push({
+          id: world.nextId++,
+          def, x, z,
+          hp: def.hull, maxHp: def.hull,
+          flash: 0,
+          dead: false,
+        });
+        break;
+      }
+    }
+  }
+}
+
+/** Fresh field for the current mission: clear, seed cover, reposition players. */
+export function startMission(world: World): void {
+  const mission = currentMission(world);
+  const biome = content.biomes.get(mission.biome);
+  if (!biome) throw new Error(`[director] mission "${mission.id}" references unknown biome`);
+
+  world.enemies.length = 0;
+  world.bullets.length = 0;
+  world.eBullets.length = 0;
+  world.pickups.length = 0;
+  world.props.length = 0;
+  world.boss = null;
+  world.director = { phase: 'waves', waveIndex: 0, clock: 0, bossCountdown: 2.5 };
+  world.time = 0;
+  world.over = 'none';
+
+  seedProps(world, biome);
+
+  const n = world.players.length;
+  world.players.forEach((p, i) => {
+    p.x = (i - (n - 1) / 2) * 3;
+    p.z = world.bounds.maxZ - 3.5;
+    p.vx = 0; p.vz = 0;
+    p.hull = p.maxHull;
+    p.alive = true;
+    p.invuln = 1.5;
+    p.flash = 0;
+    p.bank = 0;
+  });
+}
+
+export function directorUpdate(world: World, dt: number): void {
+  const d = world.director;
+  if (world.over !== 'none') return;
+  const mission = currentMission(world);
+  d.clock += dt;
+
+  if (d.phase !== 'waves') return;
+
+  while (d.waveIndex < mission.waves.length && d.clock >= mission.waves[d.waveIndex].at) {
+    spawnWave(world, mission.waves[d.waveIndex], hpScale(world));
+    d.waveIndex++;
+  }
+
+  // All waves spent and the field is clear → bring out the boss.
+  if (d.waveIndex >= mission.waves.length && world.enemies.length === 0 && !world.boss) {
+    d.bossCountdown -= dt;
+    if (d.bossCountdown <= 0) {
+      spawnBoss(world);
+      d.phase = 'boss';
+    }
+  }
+}

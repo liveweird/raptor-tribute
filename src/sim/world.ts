@@ -1,0 +1,249 @@
+/**
+ * World state — the single source of truth for the simulation.
+ *
+ * This module (and everything under sim/) is pure TypeScript: no DOM, no
+ * three.js, no timers. The presentation layers read this state and drain
+ * `events` once per rendered frame.
+ */
+import type { RNG } from '../core/rng';
+import { makeRng } from '../core/rng';
+import { content } from '../content/registry';
+import type {
+  Boss, Enemy, MovePattern, Prop, Ship,
+} from '../content/schemas';
+import type { DirectorState } from './director';
+import { computeStats, type PlayerStats } from './economy';
+
+/** Per-player input snapshot, produced by game/input.ts. */
+export interface InputState {
+  up: boolean;
+  down: boolean;
+  left: boolean;
+  right: boolean;
+  fire: boolean;
+  alt: boolean;
+}
+
+export interface Bounds { minX: number; maxX: number; minZ: number; maxZ: number }
+
+/** The play field. Enemies enter from minZ (top of screen). */
+export const PLAY_BOUNDS: Bounds = { minX: -13, maxX: 13, minZ: -24, maxZ: 11 };
+
+export interface Bullet {
+  x: number; z: number;
+  vx: number; vz: number;
+  damage: number;
+  radius: number;
+  life: number;
+  owner: 'player' | 'enemy';
+  weaponId: string;
+  pierce: boolean;
+  /** Missile turn rate (rad/s); 0 = dumbfire. */
+  homing: number;
+  /** Ids already damaged by a piercing round. */
+  hit: number[];
+  color: string;
+  size: number;
+  dead: boolean;
+}
+
+/** Spline follower state shared by enemies and bosses. */
+export interface SplineState {
+  /** Distance travelled along the path, units. */
+  dist: number;
+}
+
+export interface EnemyEntity {
+  id: number;
+  def: Enemy;
+  x: number; z: number;
+  /** Pattern anchor (spawn point). */
+  baseX: number; baseZ: number;
+  t: number;
+  hp: number; maxHp: number;
+  fireTimer: number;
+  /** Pending burst shots + inter-shot timer (bursty guns). */
+  burstQueue: number;
+  burstTimer: number;
+  /** Hit-flash timer consumed by the renderer. */
+  flash: number;
+  aimAngle: number;
+  spline: SplineState | null;
+  /** 'charge' pattern state. */
+  charging: boolean;
+  cvx: number; cvz: number;
+  dead: boolean;
+}
+
+export interface BossEntity {
+  id: number;
+  def: Boss;
+  x: number; z: number;
+  baseX: number; baseZ: number;
+  t: number;
+  hp: number; maxHp: number;
+  phaseIndex: number;
+  fireTimer: number;
+  burstQueue: number;
+  burstTimer: number;
+  flash: number;
+  aimAngle: number;
+  spline: SplineState | null;
+  /** Slowly rotating offset so radial rings don't repeat verbatim. */
+  ringOffset: number;
+  dead: boolean;
+}
+
+export interface PropEntity {
+  id: number;
+  def: Prop;
+  x: number; z: number;
+  hp: number; maxHp: number;
+  flash: number;
+  dead: boolean;
+}
+
+export interface PickupEntity {
+  id: number;
+  kind: 'credit' | 'repair';
+  x: number; z: number;
+  vx: number; vz: number;
+  value: number;
+  t: number;
+  dead: boolean;
+}
+
+export interface PlayerEntity {
+  /** Structured by player_id so local co-op can add seats later. */
+  id: string;
+  ship: Ship;
+  x: number; z: number;
+  vx: number; vz: number;
+  hull: number; maxHull: number;
+  stats: PlayerStats;
+  /** Equipped weapon ids; all fire simultaneously (Raptor-style). */
+  weapons: string[];
+  cooldowns: Record<string, number>;
+  alive: boolean;
+  invuln: number;
+  flash: number;
+  /** Visual bank angle from strafing, consumed by the renderer. */
+  bank: number;
+}
+
+export type GameEvent =
+  | { t: 'shot'; x: number; z: number; weaponId: string; owner: 'player' | 'enemy' }
+  | { t: 'hit'; x: number; z: number; color: string }
+  | { t: 'kill'; x: number; z: number; kind: 'enemy' | 'boss' | 'prop'; color: string; scale: number }
+  | { t: 'propBreak'; x: number; z: number; color: string }
+  | { t: 'pickup'; x: number; z: number; kind: 'credit' | 'repair'; value: number }
+  | { t: 'playerHurt'; x: number; z: number }
+  | { t: 'playerDown'; x: number; z: number }
+  | { t: 'bossPhase'; index: number; x: number; z: number }
+  | { t: 'bossDown'; x: number; z: number }
+  | { t: 'missionComplete'; x: number; z: number }
+  | { t: 'gameOver' };
+
+export interface RunState {
+  missionIndex: number;
+  /** Loop counter: each full mission cycle scales enemies up. */
+  sector: number;
+  credits: number;
+  score: number;
+  upgradeLevels: Record<string, number>;
+  ownedWeapons: string[];
+}
+
+export interface World {
+  time: number;
+  rng: RNG;
+  bounds: Bounds;
+  players: PlayerEntity[];
+  enemies: EnemyEntity[];
+  /** Player-owned bullets. */
+  bullets: Bullet[];
+  /** Enemy-owned bullets. */
+  eBullets: Bullet[];
+  props: PropEntity[];
+  pickups: PickupEntity[];
+  boss: BossEntity | null;
+  director: DirectorState;
+  run: RunState;
+  /** Presentation drains this once per frame. */
+  events: GameEvent[];
+  /** Seconds of frozen simulation requested by big moments. */
+  hitStop: number;
+  over: 'none' | 'gameover' | 'mission_complete';
+  nextId: number;
+}
+
+export function createWorld(seed = 1337): World {
+  return {
+    time: 0,
+    rng: makeRng(seed),
+    bounds: { ...PLAY_BOUNDS },
+    players: [],
+    enemies: [],
+    bullets: [],
+    eBullets: [],
+    props: [],
+    pickups: [],
+    boss: null,
+    director: { phase: 'waves', waveIndex: 0, clock: 0, bossCountdown: 2.5 },
+    run: {
+      missionIndex: 0,
+      sector: 1,
+      credits: 0,
+      score: 0,
+      upgradeLevels: {},
+      ownedWeapons: [],
+    },
+    events: [],
+    hitStop: 0,
+    over: 'none',
+    nextId: 1,
+  };
+}
+
+/** Add a player seat. Ids are stable ('p1', 'p2', ...). */
+export function addPlayer(world: World, playerId: string, shipId: string): PlayerEntity {
+  const ship = content.ships.get(shipId);
+  if (!ship) throw new Error(`[sim] unknown ship "${shipId}"`);
+  const stats = computeStats(ship, world.run.upgradeLevels);
+  const weapons = [...ship.defaultWeapons];
+  for (const w of world.run.ownedWeapons) {
+    if (!weapons.includes(w)) weapons.push(w);
+  }
+  const player: PlayerEntity = {
+    id: playerId,
+    ship,
+    x: 0,
+    z: world.bounds.maxZ - 3.5,
+    vx: 0, vz: 0,
+    hull: stats.maxHull,
+    maxHull: stats.maxHull,
+    stats,
+    weapons,
+    cooldowns: Object.fromEntries(weapons.map((w) => [w, 0])),
+    alive: true,
+    invuln: 1.5, // brief spawn protection
+    flash: 0,
+    bank: 0,
+  };
+  world.players.push(player);
+  return player;
+}
+
+/** Re-derive player stats after an upgrade purchase (mid-run safe). */
+export function refreshPlayerStats(world: World): void {
+  for (const p of world.players) {
+    const prevMax = p.maxHull;
+    p.stats = computeStats(p.ship, world.run.upgradeLevels);
+    p.maxHull = p.stats.maxHull;
+    // Keep the hull delta when max hull grows; never heal on purchase.
+    if (p.maxHull > prevMax) p.hull += p.maxHull - prevMax;
+    p.hull = Math.min(p.hull, p.maxHull);
+  }
+}
+
+export const patternOf = (e: EnemyEntity): MovePattern => e.def.pattern;
