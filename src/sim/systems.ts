@@ -10,7 +10,7 @@ import { spawnRing, spawnVolley } from './weapons';
 import type { BossPhase, Weapon } from '../content/schemas';
 import type { BossEntity, EnemyEntity, InputState, PlayerEntity, World } from './world';
 import {
-  BOMB_BOSS_DAMAGE, BOMB_CAP, BOMB_CD, BOMB_DAMAGE, PHASE_INVULN, SPEED_MULT,
+  BOMB_BOSS_DAMAGE, BOMB_CAP, BOMB_CD, BOMB_DAMAGE, COMPANION_RATE, PHASE_INVULN, SPEED_MULT,
 } from './world';
 
 /** Damping responsiveness for player movement — high = razor snappy. */
@@ -65,8 +65,39 @@ export function stepPlayers(world: World, dt: number, inputs: Record<string, Inp
         weapon,
         owner: 'player',
         damageMult: p.stats.damageMult,
+        rangeMult: p.stats.rangeMult,
       });
       p.cooldowns[wid] = 1 / (weapon.fireRate * p.stats.fireRateMult);
+    }
+
+    // Companion drones: periodic homing salvos from orbit.
+    if (p.stats.companions > 0) {
+      p.companionTimer -= dt;
+      if (p.companionTimer <= 0) {
+        p.companionTimer = COMPANION_RATE;
+        const drone = content.weapons.get('companion');
+        if (drone) {
+          const n = p.stats.companions;
+          for (let i = 0; i < n; i++) {
+            spawnVolley(world, {
+              x: p.x + (i - (n - 1) / 2) * 0.9, z: p.z - 0.4,
+              angle: -Math.PI / 2,
+              weapon: drone,
+              owner: 'player',
+              damageMult: p.stats.damageMult,
+              rangeMult: p.stats.rangeMult,
+            });
+          }
+        }
+      }
+    }
+
+    // Aegis pool: regen resumes after a quiet period.
+    if (p.stats.shieldMax > 0) {
+      p.shieldDelay = Math.max(0, p.shieldDelay - dt);
+      if (p.shieldDelay <= 0 && p.shield < p.stats.shieldMax) {
+        p.shield = Math.min(p.stats.shieldMax, p.shield + p.stats.shieldRegen * dt);
+      }
     }
   }
 }

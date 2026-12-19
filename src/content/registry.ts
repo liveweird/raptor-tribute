@@ -10,6 +10,7 @@ import {
   BIOMES, biomeById,
 } from './data/biomes';
 import { BOSSES, bossById } from './data/bosses';
+import { DRAFTS, draftById } from './data/drafts';
 import { ENEMIES, enemyById } from './data/enemies';
 import { MISSIONS, missionById } from './data/missions';
 import { PROPS, propById } from './data/props';
@@ -17,7 +18,7 @@ import { SHIPS, shipById } from './data/ships';
 import { UPGRADES, upgradeById } from './data/upgrades';
 import { WEAPONS, weaponById } from './data/weapons';
 import type {
-  Biome, Boss, Enemy, Mission, Prop, Ship, Upgrade, Weapon,
+  Biome, Boss, Draft, Enemy, Mission, Prop, Ship, Upgrade, Weapon,
 } from './schemas';
 
 export interface Content {
@@ -29,9 +30,12 @@ export interface Content {
   biomes: ReadonlyMap<string, Biome>;
   upgrades: ReadonlyMap<string, Upgrade>;
   missions: ReadonlyMap<string, Mission>;
+  /** Rogue-lite draft pool (pick-1-of-3 on XP level-up). */
+  drafts: ReadonlyMap<string, Draft>;
   /** Flat lists, handy for iteration/spawning. */
   allUpgrades: readonly Upgrade[];
   allEnemies: readonly Enemy[];
+  allDrafts: readonly Draft[];
 }
 
 function fail(what: string, detail: string): never {
@@ -61,6 +65,7 @@ function validateCrossReferences(): void {
   uniqueIds('biome', BIOMES.map((b) => b.id));
   uniqueIds('upgrade', UPGRADES.map((u) => u.id));
   uniqueIds('mission', MISSIONS.map((m) => m.id));
+  uniqueIds('draft', DRAFTS.map((d) => d.id));
 
   for (const s of SHIPS) {
     for (const w of s.defaultWeapons) requireRef('ship', `defaultWeapons of ${s.id}`, w, weaponById);
@@ -114,6 +119,8 @@ export const content: Content = {
   biomes: biomeById,
   upgrades: upgradeById,
   missions: missionById,
+  drafts: draftById,
   allUpgrades: UPGRADES,
   allEnemies: ENEMIES,
+  allDrafts: DRAFTS,
 };

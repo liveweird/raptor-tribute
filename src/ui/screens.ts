@@ -1,12 +1,16 @@
 /**
- * Full-screen states: title, pause, game over. DOM overlays.
+ * Full-screen states: title, pause, game over, draft picks. DOM overlays.
  */
+import { content } from '../content/registry';
 import type { World } from '../sim/world';
+
+const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
 
 export class Screens {
   private title: HTMLElement;
   private pause: HTMLElement;
   private over: HTMLElement;
+  private draft: HTMLElement;
 
   constructor(parent: HTMLElement) {
     this.title = document.createElement('div');
@@ -34,6 +38,10 @@ export class Screens {
     this.over = document.createElement('div');
     this.over.className = 'screen over hidden';
     parent.appendChild(this.over);
+
+    this.draft = document.createElement('div');
+    this.draft.className = 'screen draft hidden';
+    parent.appendChild(this.draft);
   }
 
   showTitle(): void {
@@ -44,6 +52,7 @@ export class Screens {
     this.title.classList.add('hidden');
     this.pause.classList.add('hidden');
     this.over.classList.add('hidden');
+    this.draft.classList.add('hidden');
   }
 
   showPause(on: boolean): void {
@@ -58,5 +67,38 @@ export class Screens {
       <p class="press">PRESS <b>ENTER</b> TO RETRY THE SORTIE</p>
       <p class="hint">upgrades &amp; credits are kept</p>`;
     this.over.classList.remove('hidden');
+  }
+
+  /** Pick-1-of-3 rogue-lite draft offer. */
+  showDraft(
+    options: readonly string[],
+    levels: Record<string, number>,
+    level: number,
+  ): void {
+    const cards = options
+      .map((id, i) => {
+        const d = content.drafts.get(id);
+        if (!d) return '';
+        const lvl = levels[id] ?? 0;
+        const tier = lvl > 0 ? ROMAN[lvl - 1] : '—';
+        const next = ROMAN[lvl] ?? 'MAX';
+        return `
+          <div class="draft-card">
+            <div class="draft-key">${i + 1}</div>
+            <h3>${d.name}</h3>
+            <p class="draft-tier">TIER ${tier} → ${next}</p>
+            <p class="draft-desc">${d.desc}</p>
+          </div>`;
+      })
+      .join('');
+    this.draft.innerHTML = `
+      <h2>LEVEL ${level} — SYSTEMS ONLINE</h2>
+      <p class="press">CHOOSE ONE — PRESS <b>1 / 2 / 3</b></p>
+      <div class="draft-row">${cards}</div>`;
+    this.draft.classList.remove('hidden');
+  }
+
+  hideDraft(): void {
+    this.draft.classList.add('hidden');
   }
 }

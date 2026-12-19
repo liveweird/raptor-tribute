@@ -62,6 +62,12 @@ export const WEAPONS: Weapon[] = [
     damage: 28, fireRate: 0.75, speed: 15, pierce: true,
     color: '#3ad1ff', size: 3, life: 1.7,
   },
+  {
+    // Fired by orbiting draft drones, not by the ship's guns.
+    id: 'companion', name: 'Drone Missiles', kind: 'missile',
+    damage: 18, fireRate: 1, speed: 21, homing: 4.2,
+    color: '#7efad9', size: 0.16, life: 3.2,
+  },
   // --- enemy arms ---
   {
     id: 'pulse', name: 'Pulse', kind: 'bullet',

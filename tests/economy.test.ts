@@ -6,6 +6,8 @@ const ship = content.ships.get('raptor')!;
 const armor = content.upgrades.get('armor')!;
 const coolant = content.upgrades.get('coolant')!;
 const wScatter = content.upgrades.get('w_scatter')!;
+const overdrive = content.drafts.get('overdrive')!;
+const aegis = content.drafts.get('aegis')!;
 
 describe('upgradeCost', () => {
   it('starts at base cost and grows geometrically', () => {
@@ -33,6 +35,18 @@ describe('computeStats', () => {
     expect(s.maxHull).toBe(ship.hull + armor.per! * 2);
     expect(s.fireRateMult).toBeCloseTo(1 + coolant.per! * 3);
     expect(s.damageMult).toBe(1);
+  });
+
+  it('stacks drafted tiers on top of ship base stats', () => {
+    const s = computeStats(ship, {}, {
+      overdrive: 2, range_finder: 1, drone_pair: 2, plating: 1, aegis: 1,
+    });
+    expect(s.fireRateMult).toBeCloseTo(1 + overdrive.per * 2);
+    expect(s.rangeMult).toBeCloseTo(1.3);
+    expect(s.companions).toBe(2);
+    expect(s.maxHull).toBe(ship.hull + 30);
+    expect(s.shieldMax).toBe(15);
+    expect(s.shieldRegen).toBeCloseTo(aegis.per2!);
   });
 
   it('ignores unknown upgrade ids', () => {

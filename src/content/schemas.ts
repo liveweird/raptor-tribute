@@ -241,6 +241,25 @@ export const UpgradeSchema = z
   });
 export type Upgrade = z.infer<typeof UpgradeSchema>;
 
+// ----------------------------------------------------------------- drafts
+
+/** In-run tiered upgrades, drafted pick-1-of-3 on XP level-up. */
+export const DraftStat = z.enum(['fireRate', 'range', 'companions', 'hull', 'shield']);
+
+export const DraftSchema = z.object({
+  id: Id,
+  name: z.string().min(1),
+  desc: z.string().min(1),
+  stat: DraftStat,
+  /** Effect per tier: fireRate/range fractional, hull/shield points,
+   *  companions = drone count. */
+  per: z.number().positive(),
+  /** Secondary effect per tier (shield regen rate, points/second). */
+  per2: z.number().min(0).optional(),
+  maxTier: z.number().int().min(1).max(5).default(3),
+});
+export type Draft = z.infer<typeof DraftSchema>;
+
 // ---------------------------------------------------------------- missions
 
 export const WaveSchema = z.object({

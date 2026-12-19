@@ -14,6 +14,8 @@ export interface VolleyOpts {
   weapon: Weapon;
   owner: 'player' | 'enemy';
   damageMult?: number;
+  /** Projectile lifetime multiplier (Range Finder draft). */
+  rangeMult?: number;
 }
 
 function makeBullet(opts: VolleyOpts, angle: number): Bullet {
@@ -25,7 +27,7 @@ function makeBullet(opts: VolleyOpts, angle: number): Bullet {
     vz: Math.sin(angle) * (w.speed ?? 0),
     damage: w.damage * (opts.damageMult ?? 1),
     radius: w.size,
-    life: w.life,
+    life: w.life * (opts.rangeMult ?? 1),
     owner: opts.owner,
     weaponId: w.id,
     pierce: w.pierce,

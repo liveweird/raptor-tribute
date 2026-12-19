@@ -9,6 +9,7 @@ import { buildActorVisual, yawForAngle, type ActorVisual } from './ships';
 const SHIP_Y = 0.55;
 const SHIELD_CAP = 24;
 const BEAM_CAP = 4;
+const DRONE_CAP = 8;
 
 interface Slot {
   key: string;
@@ -36,6 +37,8 @@ export class ActorView {
   private shields: ShieldSlot[] = [];
   /** Sustained-beam corridors, one per player seat. */
   private beams: BeamSlot[] = [];
+  /** Orbiting companion drones (Missile Drones draft). */
+  private drones: THREE.Mesh[] = [];
   private t = 0;
 
   constructor(scene: THREE.Scene) {
@@ -64,6 +67,14 @@ export class ActorView {
       mesh.visible = false;
       scene.add(mesh);
       this.beams.push({ mesh, mat });
+    }
+    const droneGeo = new THREE.OctahedronGeometry(0.16, 0);
+    for (let i = 0; i < DRONE_CAP; i++) {
+      const mat = new THREE.MeshBasicMaterial({ color: 0x7efad9, toneMapped: false });
+      const mesh = new THREE.Mesh(droneGeo, mat);
+      mesh.visible = false;
+      scene.add(mesh);
+      this.drones.push(mesh);
     }
   }
 
@@ -193,6 +204,24 @@ export class ActorView {
 
     this.syncShields(world);
     this.syncBeams(world);
+    this.syncDrones(world);
+  }
+
+  /** Companion drones: orbiting octahedra, one per drafted tier. */
+  private syncDrones(world: World): void {
+    let used = 0;
+    for (const p of world.players) {
+      if (!p.alive) continue;
+      const n = p.stats.companions;
+      for (let i = 0; i < n && used < DRONE_CAP; i++) {
+        const a = this.t * 2.6 + (i / Math.max(1, n)) * Math.PI * 2;
+        const m = this.drones[used++];
+        m.visible = true;
+        m.position.set(p.x + Math.cos(a) * 1.15, SHIP_Y + 0.1, p.z + Math.sin(a) * 1.15);
+        m.rotation.y = this.t * 4;
+      }
+    }
+    for (let i = used; i < DRONE_CAP; i++) this.drones[i].visible = false;
   }
 
   /** Sustained beams: glowing corridors from each ship to the top edge. */
@@ -242,5 +271,6 @@ export class ActorView {
     this.playerViews.clear();
     for (const s of this.shields) s.mesh.visible = false;
     for (const s of this.beams) s.mesh.visible = false;
+    for (const d of this.drones) d.visible = false;
   }
 }

@@ -45,6 +45,10 @@ export const BOMB_CAP = 3;
 export const BOMB_CD = 0.6;
 export const BOMB_DAMAGE = 150;
 export const BOMB_BOSS_DAMAGE = 80;
+/** Shield pool: seconds without being hit before regen resumes. */
+export const SHIELD_REGEN_DELAY = 3;
+/** Companion drones: seconds between missile salvos. */
+export const COMPANION_RATE = 1.3;
 
 export interface Bullet {
   x: number; z: number;
@@ -164,6 +168,12 @@ export interface PlayerEntity {
   bombs: number;
   /** Inter-detonation cooldown. */
   bombCd: number;
+  /** Regenerating shield pool (Aegis Matrix draft); 0 without the draft. */
+  shield: number;
+  /** Countdown to shield regen resuming after the last hit. */
+  shieldDelay: number;
+  /** Companion-dron missile salvo timer. */
+  companionTimer: number;
 }
 
 export type GameEvent =
@@ -198,6 +208,14 @@ export interface RunState {
   score: number;
   upgradeLevels: Record<string, number>;
   ownedWeapons: string[];
+  /** Rogue-lite progression: XP, level and drafted tier upgrades. */
+  xp: number;
+  xpLevel: number;
+  draftLevels: Record<string, number>;
+  /** Level-ups waiting to be drafted (the sim pauses for each). */
+  draftPending: number;
+  /** The current pick-1-of-3 offer. */
+  draftOptions: string[];
 }
 
 export interface World {
@@ -243,6 +261,11 @@ export function createWorld(seed = 1337): World {
       score: 0,
       upgradeLevels: {},
       ownedWeapons: [],
+      xp: 0,
+      xpLevel: 1,
+      draftLevels: {},
+      draftPending: 0,
+      draftOptions: [],
     },
     events: [],
     hitStop: 0,
@@ -255,7 +278,7 @@ export function createWorld(seed = 1337): World {
 export function addPlayer(world: World, playerId: string, shipId: string): PlayerEntity {
   const ship = content.ships.get(shipId);
   if (!ship) throw new Error(`[sim] unknown ship "${shipId}"`);
-  const stats = computeStats(ship, world.run.upgradeLevels);
+  const stats = computeStats(ship, world.run.upgradeLevels, world.run.draftLevels);
   const weapons = [...ship.defaultWeapons];
   for (const w of world.run.ownedWeapons) {
     if (!weapons.includes(w)) weapons.push(w);
@@ -281,6 +304,9 @@ export function addPlayer(world: World, playerId: string, shipId: string): Playe
     speedT: 0,
     bombs: 0,
     bombCd: 0,
+    shield: 0,
+    shieldDelay: 0,
+    companionTimer: 0,
   };
   world.players.push(player);
   return player;
@@ -290,11 +316,15 @@ export function addPlayer(world: World, playerId: string, shipId: string): Playe
 export function refreshPlayerStats(world: World): void {
   for (const p of world.players) {
     const prevMax = p.maxHull;
-    p.stats = computeStats(p.ship, world.run.upgradeLevels);
+    const prevShieldMax = p.stats.shieldMax;
+    p.stats = computeStats(p.ship, world.run.upgradeLevels, world.run.draftLevels);
     p.maxHull = p.stats.maxHull;
     // Keep the hull delta when max hull grows; never heal on purchase.
     if (p.maxHull > prevMax) p.hull += p.maxHull - prevMax;
     p.hull = Math.min(p.hull, p.maxHull);
+    // Growing the shield pool tops the pool up by the same delta.
+    if (p.stats.shieldMax > prevShieldMax) p.shield += p.stats.shieldMax - prevShieldMax;
+    p.shield = Math.min(p.shield, p.stats.shieldMax);
   }
 }
 

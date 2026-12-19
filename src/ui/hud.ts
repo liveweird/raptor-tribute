@@ -4,6 +4,7 @@
  */
 import type { World } from '../sim/world';
 import { content } from '../content/registry';
+import { xpNeeded } from '../sim/drafts';
 
 export class Hud {
   private root: HTMLElement;
@@ -15,6 +16,8 @@ export class Hud {
   private buffShield: HTMLElement;
   private buffSpeed: HTMLElement;
   private buffBombs: HTMLElement;
+  private xpLevel: HTMLElement;
+  private xpFill: HTMLElement;
   private bossWrap: HTMLElement;
   private bossName: HTMLElement;
   private bossFill: HTMLElement;
@@ -33,6 +36,10 @@ export class Hud {
           <span class="buff shield" title="Shield bubble"></span>
           <span class="buff speed" title="Overdrive"></span>
           <span class="bombs" title="Bombs"></span>
+        </div>
+        <div class="hud-xp">
+          <span class="hud-xp-level">LV 1</span>
+          <div class="bar xp-bar"><div class="fill"></div></div>
         </div>
       </div>
       <div class="hud-corner hud-tr">
@@ -56,6 +63,8 @@ export class Hud {
     this.buffShield = this.root.querySelector('.buff.shield')!;
     this.buffSpeed = this.root.querySelector('.buff.speed')!;
     this.buffBombs = this.root.querySelector('.bombs')!;
+    this.xpLevel = this.root.querySelector('.hud-xp-level')!;
+    this.xpFill = this.root.querySelector('.xp-bar .fill')!;
     this.bossWrap = this.root.querySelector('.hud-boss')!;
     this.bossName = this.root.querySelector('.hud-boss-name')!;
     this.bossFill = this.root.querySelector('.boss-bar .fill')!;
@@ -89,6 +98,11 @@ export class Hud {
       this.buffSpeed.classList.toggle('on', p.speedT > 0);
       const pips = '●'.repeat(p.bombs) || '—';
       if (this.buffBombs.textContent !== pips) this.buffBombs.textContent = pips;
+      // Rogue-lite progress: level + XP toward the next draft.
+      const lvText = `LV ${world.run.xpLevel}`;
+      if (this.xpLevel.textContent !== lvText) this.xpLevel.textContent = lvText;
+      const xpFrac = Math.min(1, world.run.xp / xpNeeded(world.run.xpLevel));
+      this.xpFill.style.width = `${xpFrac * 100}%`;
     }
     this.score.textContent = world.run.score.toLocaleString('en-US');
     this.credits.innerHTML = `&#9672; ${world.run.credits.toLocaleString('en-US')}`;

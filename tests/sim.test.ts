@@ -2,9 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { content } from '../src/content/registry';
 import { hurtPlayer } from '../src/sim/combat';
 import { currentMission, spawnEnemy, startMission } from '../src/sim/director';
+import { applyDraft, grantXp, rollDraftOptions, xpNeeded } from '../src/sim/drafts';
 import { STEP, stepSim } from '../src/sim/sim';
 import { spawnVolley } from '../src/sim/weapons';
-import { addPlayer, createWorld, type InputState, type PickupEntity, type World } from '../src/sim/world';
+import {
+  addPlayer, createWorld, refreshPlayerStats,
+  COMPANION_RATE, SHIELD_REGEN_DELAY,
+  type InputState, type PickupEntity, type World,
+} from '../src/sim/world';
 
 const NO_INPUT: InputState = { up: false, down: false, left: false, right: false, fire: false, alt: false, bomb: false };
 const FIRING: InputState = { ...NO_INPUT, fire: true, right: true };
@@ -326,5 +331,80 @@ describe('power-ups', () => {
     expect(p.bombCd).toBeGreaterThan(0);
     tick(world, STEP, { p1: held }); // cooldown holds the second bomb
     expect(p.bombs).toBe(1);
+  });
+});
+
+describe('rogue-lite drafts', () => {
+  it('kills feed XP and level-ups queue a draft', () => {
+    const world = freshWorld();
+    grantXp(world, xpNeeded(1)); // exactly one level
+    expect(world.run.xpLevel).toBe(2);
+    expect(world.run.draftPending).toBe(1);
+    expect(world.run.xp).toBeCloseTo(0);
+  });
+  it('offers three distinct non-maxed drafts', () => {
+    const world = freshWorld();
+    const options = rollDraftOptions(world);
+    expect(options.length).toBe(3);
+    expect(new Set(options).size).toBe(3);
+    for (const id of options) {
+      const d = content.drafts.get(id)!;
+      expect(world.run.draftLevels[id] ?? 0).toBeLessThan(d.maxTier);
+    }
+  });
+
+  it('never offers a maxed draft', () => {
+    const world = freshWorld();
+    for (const d of content.allDrafts) world.run.draftLevels[d.id] = d.maxTier;
+    expect(rollDraftOptions(world).length).toBe(0);
+  });
+
+  it('drafted tiers stack and re-derive stats', () => {
+    const world = freshWorld();
+    const level = applyDraft(world, 'overdrive');
+    expect(level).toBe(1);
+    expect(world.run.draftLevels.overdrive).toBe(1);
+    expect(world.players[0].stats.fireRateMult).toBeCloseTo(1.15);
+  });
+
+  it('range drafts stretch projectile lifetime', () => {
+    const world = freshWorld();
+    disarm(world);
+    const vulcan = content.weapons.get('vulcan')!;
+    spawnVolley(world, {
+      x: 0, z: 0, angle: -Math.PI / 2, weapon: vulcan,
+      owner: 'player', rangeMult: 1.3,
+    });
+    expect(world.bullets[0].life).toBeCloseTo(vulcan.life * 1.3);
+  });
+
+  it('the aegis pool soaks damage and regenerates after a quiet period', () => {
+    const world = freshWorld();
+    disarm(world);
+    const p = world.players[0];
+    world.run.draftLevels.aegis = 1;
+    refreshPlayerStats(world);
+    expect(p.stats.shieldMax).toBe(15);
+    expect(p.shield).toBe(15); // pool tops up on growth
+    p.invuln = 0;
+    hurtPlayer(world, p, 10);
+    expect(p.shield).toBe(5);
+    expect(p.hull).toBe(p.maxHull); // the pool ate it whole
+    p.invuln = 999; // keep stray wave fire from perturbing the regen wait
+    tick(world, SHIELD_REGEN_DELAY + 0.5);
+    expect(p.shield).toBeGreaterThan(5); // regen resumed
+  });
+
+  it('drafted drones loose homing missiles on a cadence', () => {
+    const world = freshWorld();
+    disarm(world);
+    const p = world.players[0];
+    world.run.draftLevels.drone_pair = 1;
+    refreshPlayerStats(world);
+    expect(p.stats.companions).toBe(1);
+    tick(world, COMPANION_RATE + 0.1);
+    const missiles = world.bullets.filter((b) => b.weaponId === 'companion');
+    expect(missiles.length).toBeGreaterThan(0);
+    expect(missiles[0].homing).toBeGreaterThan(0);
   });
 });

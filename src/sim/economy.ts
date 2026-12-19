@@ -7,12 +7,20 @@
 import { content } from '../content/registry';
 import type { Ship, Upgrade } from '../content/schemas';
 
-/** Derived player combat/movement stats (ship base + upgrades). */
+/** Derived player combat/movement stats (ship base + upgrades + drafts). */
 export interface PlayerStats {
   maxHull: number;
   speed: number;
   fireRateMult: number;
   damageMult: number;
+  /** Projectile lifetime multiplier (Range Finder draft). */
+  rangeMult: number;
+  /** Orbiting missile drones (Missile Drones draft). */
+  companions: number;
+  /** Regenerating shield pool size (Aegis Matrix draft). */
+  shieldMax: number;
+  /** Shield regen rate, points/second once the delay lapses. */
+  shieldRegen: number;
 }
 
 /** Cost of the *next* level. Infinity when maxed out. */
@@ -21,12 +29,20 @@ export function upgradeCost(def: Upgrade, level: number): number {
   return Math.round(def.baseCost * Math.pow(def.growth, level));
 }
 
-/** Ship base stats + every purchased stat upgrade. */
-export function computeStats(ship: Ship, levels: Record<string, number>): PlayerStats {
+/** Ship base stats + shop upgrades + drafted tier upgrades. */
+export function computeStats(
+  ship: Ship,
+  levels: Record<string, number>,
+  draftLevels: Record<string, number> = {},
+): PlayerStats {
   let maxHull = ship.hull;
   let speed = ship.speed;
   let fireRateMult = 1;
   let damageMult = 1;
+  let rangeMult = 1;
+  let companions = 0;
+  let shieldMax = 0;
+  let shieldRegen = 0;
 
   for (const u of content.allUpgrades) {
     if (u.kind !== 'stat' || u.stat === undefined || u.per === undefined) continue;
@@ -39,11 +55,31 @@ export function computeStats(ship: Ship, levels: Record<string, number>): Player
       case 'damage': damageMult += u.per * lvl; break;
     }
   }
+
+  for (const d of content.allDrafts) {
+    const lvl = draftLevels[d.id] ?? 0;
+    if (lvl <= 0) continue;
+    switch (d.stat) {
+      case 'fireRate': fireRateMult += d.per * lvl; break;
+      case 'range': rangeMult += d.per * lvl; break;
+      case 'companions': companions += Math.round(d.per) * lvl; break;
+      case 'hull': maxHull += d.per * lvl; break;
+      case 'shield':
+        shieldMax += d.per * lvl;
+        shieldRegen += (d.per2 ?? 0) * lvl;
+        break;
+    }
+  }
+
   return {
     maxHull: Math.round(maxHull),
     speed,
     fireRateMult,
     damageMult,
+    rangeMult,
+    companions,
+    shieldMax: Math.round(shieldMax),
+    shieldRegen,
   };
 }
 

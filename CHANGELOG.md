@@ -6,6 +6,31 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+### Added
+- Autofire: the guns stay hot without holding the trigger — cooldowns are
+  the only firing gate.
+- Six new player weapons, all sold as shop cards: Prism Laser (a true
+  sustained beam that cuts a damaging corridor), Hornet Mines (thrown,
+  hover, proximity-detonate for AoE), Hunter Missiles (heavy single-shot
+  homing), Rocket Salvo (six rockets per volley), Wisp Torpedoes (shimmering
+  energy torpedoes that vanish mid-flight) and Tidal Wave (a wide piercing
+  wall of energy).
+- Temporary power-up drops, each with its own hull and sound: shield
+  (5s damage-absorbing bubble), speed (6s overdrive) and bombs (carried,
+  cap 3, detonated with the new B key for a field-clearing white-out).
+  Enemies now drop them; the HUD shows buff dots and bomb pips.
+- Rogue-lite draft progression: kills feed an XP bar; every level-up
+  freezes the field and offers a pick-1-of-3 from a tiered pool —
+  Overdrive Emitter (fire rate), Range Finder (projectile range),
+  Missile Drones (orbiting homing-missile companions), Reinforced Plating
+  (max hull) and Aegis Matrix (regenerating shield pool). Drafted tiers
+  are permanent for the run and survive missions and retries.
+
+### Changed
+- `hit` events, mine blasts, shield ripples and bomb detonations all have
+  their own VFX/audio language; the bullet pool renders mines pulsing,
+  waves as sweeping arcs and torpedoes dissolving.
+
 ## [0.8.0] - 2026-12-19
 
 ### Added

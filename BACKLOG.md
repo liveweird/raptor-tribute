@@ -7,6 +7,9 @@ Done items get removed (history lives in CHANGELOG / git tags).
 
 ## Fun milestones
 
+- [new] Balance pass after playtest: draft XP curve, new-weapon shop costs,
+  bomb/shield drop rates.
+- [new] Sustained-beam audio hum while the Prism Laser is cutting.
 - [new] More biomes (ice ring, toxic hive, void sector) with distinct palettes, scroll speed, props, music mood.
 - [new] Wild weapons pool: railgun pierce, orbiting drones, flak, boomerang plasma, laser bounce off walls.
 - [new] Local 2-player co-op: second input binding set, shared camera, friendly fire off, split credits wallet.

@@ -12,8 +12,9 @@ import type {
   BossEntity, Bullet, EnemyEntity, PickupEntity, PlayerEntity, PropEntity, World,
 } from './world';
 import {
-  BOMB_CAP, HP_BAR_DURATION, SHIELD_DURATION, SPEED_DURATION,
+  BOMB_CAP, HP_BAR_DURATION, SHIELD_REGEN_DELAY, SHIELD_DURATION, SPEED_DURATION,
 } from './world';
+import { grantXp } from './drafts';
 import { steerHoming } from './weapons';
 
 const INVULN_ON_HIT = 0.7;
@@ -66,6 +67,15 @@ export function hurtPlayer(world: World, p: PlayerEntity, damage: number): void 
     world.events.push({ t: 'shieldHit', x: p.x, z: p.z });
     return;
   }
+  if (p.shield > 0) {
+    // Aegis pool: soak what it can, spill the remainder into the hull.
+    const absorbed = Math.min(p.shield, damage);
+    p.shield -= absorbed;
+    damage -= absorbed;
+    p.shieldDelay = SHIELD_REGEN_DELAY;
+    world.events.push({ t: 'shieldHit', x: p.x, z: p.z });
+    if (damage <= 0) return;
+  }
   p.hull -= damage;
   p.flash = 0.25;
   p.invuln = INVULN_ON_HIT;
@@ -93,6 +103,7 @@ export function damageEnemy(world: World, e: EnemyEntity, damage: number): numbe
   if (e.hp > 0) return damage;
   e.dead = true;
   world.run.score += e.def.score;
+  grantXp(world, e.def.score); // kills feed the rogue-lite draft
   world.events.push({ t: 'kill', x: e.x, z: e.z, kind: 'enemy', color: e.def.color, scale: e.def.radius });
   dropLoot(world, e.x, e.z, e.def.credits, e.def.drops);
   return damage;

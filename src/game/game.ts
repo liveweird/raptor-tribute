@@ -17,6 +17,7 @@ import { BulletPool } from '../render/pools';
 import { SceneRig } from '../render/renderer';
 import { Vfx } from '../render/vfx';
 import { currentMission, startMission } from '../sim/director';
+import { applyDraft, rollDraftOptions } from '../sim/drafts';
 import { tryPurchase } from '../sim/economy';
 import { STEP, stepSim } from '../sim/sim';
 import {
@@ -27,7 +28,7 @@ import { Screens } from '../ui/screens';
 import { ShopView } from '../ui/shop';
 import { InputManager } from './input';
 
-export type GameState = 'title' | 'playing' | 'paused' | 'shop' | 'gameover';
+export type GameState = 'title' | 'playing' | 'paused' | 'shop' | 'draft' | 'gameover';
 
 /** Never let a slow frame trigger a death-spiral of catch-up steps. */
 const MAX_STEPS_PER_FRAME = 5;
@@ -108,6 +109,9 @@ export class Game {
       case 'shop':
         this.stepShop();
         break;
+      case 'draft':
+        this.stepDraft();
+        break;
       case 'gameover':
         if (this.input.confirm()) this.retry();
         break;
@@ -140,6 +144,12 @@ export class Game {
     }
 
     this.drainEvents();
+
+    // A level-up landed: freeze the field for the draft pick.
+    if (this.world.run.draftPending > 0 && this.world.over === 'none') {
+      this.openDraft();
+      return;
+    }
 
     if (this.world.over !== 'none') {
       this.transitionT += realDt;
@@ -308,6 +318,53 @@ export class Game {
     this.world.run.sector = Math.floor(this.world.run.missionIndex / missionCount) + 1;
     this.shop.close();
     this.enterMission();
+  }
+
+  // ---------------------------------------------------------- draft picks
+
+  private openDraft(): void {
+    if (this.world.run.draftOptions.length === 0) {
+      this.world.run.draftOptions = rollDraftOptions(this.world);
+    }
+    if (this.world.run.draftOptions.length === 0) {
+      // Everything is maxed — swallow the pending level-up and carry on.
+      this.world.run.draftPending = 0;
+      return;
+    }
+    this.state = 'draft';
+    this.audio.ui();
+    this.screens.showDraft(
+      this.world.run.draftOptions,
+      this.world.run.draftLevels,
+      this.world.run.xpLevel,
+    );
+  }
+
+  private stepDraft(): void {
+    const digit = this.input.digit();
+    if (digit === null) return;
+    const id = this.world.run.draftOptions[digit - 1];
+    if (!id) {
+      this.audio.denied();
+      return;
+    }
+    applyDraft(this.world, id);
+    this.audio.ui();
+    if (this.world.run.draftPending > 0) {
+      // Another level-up is waiting — offer a fresh hand.
+      this.world.run.draftOptions = rollDraftOptions(this.world);
+      this.screens.showDraft(
+        this.world.run.draftOptions,
+        this.world.run.draftLevels,
+        this.world.run.xpLevel,
+      );
+      return;
+    }
+    this.world.run.draftOptions = [];
+    this.screens.hideDraft();
+    this.state = 'playing';
+    this.last = performance.now(); // don't lump the draft into dt
+    this.acc = 0;
   }
 
   private retry(): void {
