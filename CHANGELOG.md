@@ -6,6 +6,13 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.28.1] - 2026-12-21
+
+### Fixed
+
+- Made the headless smoke run's random seed deterministic, preventing audio
+  and render initialization from changing the run seed between CI runs.
+
 ## [0.28.0] - 2026-12-20
 
 ### Fixed

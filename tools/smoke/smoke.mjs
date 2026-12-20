@@ -202,13 +202,11 @@ await send('Page.enable');
 
 // Headless marks the page hidden and stalls the compositor once the game
 // renders; force visibility and a setTimeout-driven rAF so the loop runs.
-// Seed Math.random too, so the gameplay-progress assertion is reproducible.
+// Use a constant random value: audio/render initialization can consume a
+// variable number of random values before beginRun chooses the replay seed.
+// The simulation itself has a separate, explicitly seeded RNG.
 await send('Page.addScriptToEvaluateOnNewDocument', {
-  source: `let smokeRandomState = 1;
-           Math.random = () => {
-             smokeRandomState = (Math.imul(smokeRandomState, 1664525) + 1013904223) >>> 0;
-             return smokeRandomState / 4294967296;
-           };
+  source: `Math.random = () => 0.123456789;
            Object.defineProperty(Document.prototype,'hidden',{get:()=>false,configurable:true});
            Object.defineProperty(Document.prototype,'visibilityState',{get:()=>'visible',configurable:true});
            window.requestAnimationFrame = (cb) => setTimeout(() => cb(performance.now()), 16);`,
