@@ -149,6 +149,7 @@ export class Game {
 
   private stepPlaying(realDt: number): void {
     if (this.input.pause()) {
+      this.audio.setBeamHum(false);
       this.setPaused(true);
       return;
     }
@@ -171,6 +172,14 @@ export class Game {
     }
 
     this.drainEvents();
+
+    // Sustained beam: hold the hum while a corridor is actually cutting —
+    // not while paused, drafting, or the run is wrapping up.
+    this.audio.setBeamHum(
+      this.world.over === 'none' &&
+        this.world.run.draftPending === 0 &&
+        this.world.players.some((p) => p.alive && p.beam),
+    );
 
     // A level-up landed: freeze the field for the draft pick.
     if (this.world.run.draftPending > 0 && this.world.over === 'none') {
@@ -250,6 +259,10 @@ export class Game {
           } else if (hits++ === 0) {
             this.audio.hit();
           }
+          break;
+        case 'deflect':
+          // Two rounds trading hits mid-air: the metallic tink.
+          if (ricochets++ === 0) this.audio.ricochet();
           break;
         case 'shieldHit':
           if (shieldHits++ === 0) this.audio.shieldHit();

@@ -26,6 +26,10 @@ export class AudioEngine {
   private root = 45;
   private bossMode = false;
 
+  // sustained beam hum state
+  private humOscs: OscillatorNode[] = [];
+  private humGain: GainNode | null = null;
+
   /** Create/resume the context. MUST be called from a user gesture. */
   unlock(): void {
     if (this.ctx) {
@@ -221,6 +225,46 @@ export class AudioEngine {
     const t = this.now;
     this.tone('sine', 1500, 900, t, 0.09, 0.09);
     this.noise(t, 0.05, 0.05, 'bandpass', 3200, 1800);
+  }
+
+  /**
+   * Sustained beam hum: a low detuned drone that holds while a corridor is
+   * cutting and fades out when it stops. Idempotent — safe to call every
+   * frame with the current beam state.
+   */
+  setBeamHum(on: boolean): void {
+    if (!this.ctx || !this.sfx) return;
+    if (on && this.humOscs.length === 0) {
+      const t = this.now;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.055, t + 0.09);
+      g.connect(this.sfx);
+      this.humGain = g;
+      // Two detuned saws over a sub sine: a cutting drone, not a beep.
+      const voices: Array<[OscillatorType, number]> = [
+        ['sawtooth', 84],
+        ['sawtooth', 90.5],
+        ['sine', 42],
+      ];
+      for (const [type, f] of voices) {
+        const o = this.ctx.createOscillator();
+        o.type = type;
+        o.frequency.value = f;
+        o.connect(g);
+        o.start(t);
+        this.humOscs.push(o);
+      }
+    } else if (!on && this.humOscs.length > 0) {
+      const t = this.now;
+      const g = this.humGain!;
+      g.gain.cancelScheduledValues(t);
+      g.gain.setValueAtTime(Math.max(0.0001, g.gain.value), t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+      for (const o of this.humOscs) o.stop(t + 0.16);
+      this.humOscs = [];
+      this.humGain = null;
+    }
   }
 
   /** One-time-use bomb: the big one. */

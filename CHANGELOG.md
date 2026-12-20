@@ -6,6 +6,16 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-20
+
+### Added
+
+- Sustained beam hum: while the Prism Laser corridor (or a Prism Lance
+  power-up) is actually cutting, a low detuned drone holds under the mix
+  and fades out when it stops — silent while paused, drafting, or wrapping
+  the run. Projectile-vs-projectile deflections now carry the metallic
+  tink too.
+
 ## [0.22.0] - 2026-12-20
 
 ### Added

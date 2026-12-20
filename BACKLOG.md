@@ -7,7 +7,6 @@ Done items get removed (history lives in CHANGELOG / git tags).
 
 ## Fun milestones
 
-- [new] Sustained-beam audio hum while the Prism Laser is cutting.
 - [new] Remember the last-chosen difficulty between sessions and show it
   on the game-over screen alongside the run stats.
 - [new] Local 2-player co-op: second input binding set, shared camera, friendly fire off, split credits wallet.
