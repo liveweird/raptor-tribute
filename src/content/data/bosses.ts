@@ -53,6 +53,146 @@ export const BOSSES: Boss[] = [
       },
     ],
   },
+  {
+    id: 'vesper_crown',
+    name: 'VESPER CROWN — Spore Matriarch',
+    hull: 2300,
+    radius: 1.5,
+    mesh: 'queen',
+    color: '#a8e063',
+    score: 23000,
+    credits: [400, 580],
+    phases: [
+      {
+        // A wide, slow diamond drift; a fast, light rain of spores.
+        at: 1,
+        pattern: {
+          kind: 'spline',
+          points: [
+            [-8, 0],
+            [0, -2],
+            [8, 0],
+            [0, 2],
+          ],
+          speed: 3.2,
+          loop: true,
+        },
+        weapon: 'spit',
+        fireRate: 2.4,
+        burst: 2,
+      },
+      {
+        // A tighter six-point loop; fan sprays braided with a ring.
+        at: 0.55,
+        pattern: {
+          kind: 'spline',
+          points: [
+            [-6, 0],
+            [-3, -3],
+            [3, -3],
+            [6, 0],
+            [3, 3],
+            [-3, 3],
+          ],
+          speed: 4.4,
+          loop: true,
+        },
+        weapon: 'fan',
+        fireRate: 1.5,
+        ring: 10,
+      },
+      {
+        // Enraged: an erratic fast loop, stinger bursts + dense rings.
+        at: 0.2,
+        pattern: {
+          kind: 'spline',
+          points: [
+            [-7, -1],
+            [-2, 2],
+            [2, -2],
+            [7, 1],
+            [3, -3],
+            [-4, 2],
+          ],
+          speed: 5.6,
+          loop: true,
+        },
+        weapon: 'stinger',
+        fireRate: 1.7,
+        burst: 3,
+        ring: 14,
+      },
+    ],
+  },
+  {
+    id: 'obsidian_pinnacle',
+    name: 'OBSIDIAN PINNACLE — Siege Monolith',
+    hull: 3400,
+    radius: 1.9,
+    mesh: 'obelisk',
+    color: '#8f7bff',
+    score: 32000,
+    credits: [500, 720],
+    phases: [
+      {
+        // A slow arcing sweep; deliberate aimed pulse volleys.
+        at: 1,
+        pattern: {
+          kind: 'spline',
+          points: [
+            [-9, 2],
+            [-5, -1],
+            [0, -2],
+            [5, -1],
+            [9, 2],
+          ],
+          speed: 2.2,
+          loop: true,
+        },
+        weapon: 'pulse',
+        fireRate: 0.9,
+        burst: 4,
+        aimed: true,
+      },
+      {
+        // A wide elliptical patrol; torpedoes rain with a ring each volley.
+        at: 0.5,
+        pattern: {
+          kind: 'spline',
+          points: [
+            [-8, 1],
+            [0, -2],
+            [8, 1],
+            [0, 4],
+          ],
+          speed: 3.0,
+          loop: true,
+        },
+        weapon: 'torpedo',
+        fireRate: 0.7,
+        ring: 8,
+      },
+      {
+        // Enraged: a crossing zigzag; furious fans + dense rings.
+        at: 0.18,
+        pattern: {
+          kind: 'spline',
+          points: [
+            [-7, -2],
+            [7, 2],
+            [7, -2],
+            [-7, 2],
+          ],
+          speed: 5.5,
+          loop: true,
+        },
+        weapon: 'fan',
+        fireRate: 1.3,
+        burst: 2,
+        ring: 18,
+      },
+    ],
+  },
 ].map((b) => BossSchema.parse(b));
 
 export const bossById = new Map(BOSSES.map((b) => [b.id, b]));

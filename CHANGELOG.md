@@ -6,6 +6,20 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-20
+
+### Added
+
+- Two new multi-phase bosses, each with its own spline lane, attack
+  cadence and silhouette — the run now fields three distinct bosses:
+  - **Vesper Crown — Spore Matriarch** (Hive Assault): a fast, lightly-armoured
+    queen that drifts on wide loops, raining spores, then braiding fan sprays
+    with rings, and finally an enraged stinger storm.
+  - **Obsidian Pinnacle — Siege Monolith** (Void Vigil): a tankier four-sided
+    spire that sweeps slow arcs with deliberate aimed volleys, patrols an
+    ellipse dropping torpedoes, and ends with a furious crossing fan-and-ring
+    barrage.
+
 ## [0.17.0] - 2026-12-20
 
 ### Added

@@ -159,7 +159,7 @@ export const MISSIONS: Mission[] = [
     id: 'hive_assault',
     name: 'Hive Assault',
     biome: 'toxic_hive',
-    boss: 'iron_talon',
+    boss: 'vesper_crown',
     waves: [
       { at: 2, spawns: [{ enemy: 'wasp', count: 8, formation: 'random' }] },
       {
@@ -202,7 +202,7 @@ export const MISSIONS: Mission[] = [
     id: 'void_vigil',
     name: 'Void Vigil',
     biome: 'void_sector',
-    boss: 'iron_talon',
+    boss: 'obsidian_pinnacle',
     waves: [
       { at: 3, spawns: [{ enemy: 'sentry', count: 3, formation: 'random' }] },
       {

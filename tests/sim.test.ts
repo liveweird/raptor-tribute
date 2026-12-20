@@ -156,6 +156,36 @@ describe('simulation smoke', () => {
     expect(boss.phaseIndex).toBe(2);
   });
 
+  it('hive_assault fields the Spore Matriarch, and her phases cycle', () => {
+    const world = freshWorld();
+    world.run.missionIndex = 3; // hive_assault
+    const mission = currentMission(world);
+    expect(mission.boss).toBe('vesper_crown');
+    world.director.waveIndex = mission.waves.length; // skip the schedule
+    tick(world, 5.5); // 2.5s countdown, then her guns open fire
+    const boss = world.boss!;
+    expect(boss.def.id).toBe('vesper_crown');
+    expect(world.events.some((ev) => ev.t === 'shot' && ev.owner === 'enemy')).toBe(true);
+    boss.hp = boss.maxHp * 0.5; // below her 0.55 phase-2 threshold
+    tick(world, STEP);
+    expect(boss.phaseIndex).toBe(1);
+  });
+
+  it('void_vigil fields the Siege Monolith, tankier and heavier-armed', () => {
+    const world = freshWorld();
+    world.run.missionIndex = 4; // void_vigil
+    const mission = currentMission(world);
+    expect(mission.boss).toBe('obsidian_pinnacle');
+    world.director.waveIndex = mission.waves.length;
+    tick(world, 5.5);
+    const boss = world.boss!;
+    expect(boss.def.id).toBe('obsidian_pinnacle');
+    expect(boss.def.hull).toBeGreaterThan(content.bosses.get('iron_talon')!.hull); // a heavier frame than the carrier
+    boss.hp = boss.maxHp * 0.4; // below his 0.5 torpedo threshold
+    tick(world, STEP);
+    expect(boss.phaseIndex).toBe(1);
+  });
+
   it('completes the mission when the boss dies', () => {
     const world = freshWorld();
     const mission = currentMission(world);

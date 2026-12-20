@@ -21,7 +21,6 @@ Done items get removed (history lives in CHANGELOG / git tags).
 - [new] Remember the last-chosen difficulty between sessions and show it
   on the game-over screen alongside the run stats.
 - [new] Local 2-player co-op: second input binding set, shared camera, friendly fire off, split credits wallet.
-- [new] Boss variety: at least 3 distinct multi-phase bosses with unique splines and attack cadences.
 - [new] Meta progression: persistent hangar between runs (ship choice, starting loadout), challenge modes.
 - [new] Combo/chain scoring multiplier with on-screen feedback (Raptor-style kill chains).
 

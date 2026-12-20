@@ -89,6 +89,27 @@ describe('content registry', () => {
     }
   });
 
+  it('bosses are distinct multi-phase encounters with unique splines', () => {
+    expect(content.bosses.size).toBeGreaterThanOrEqual(3);
+    const meshes = new Set<string>();
+    const splines = new Set<string>();
+    for (const b of content.bosses.values()) {
+      expect(b.phases.length, `${b.id} phases`).toBeGreaterThanOrEqual(2);
+      expect(meshes.has(b.mesh), `${b.id} mesh`).toBe(false);
+      meshes.add(b.mesh);
+      // Every boss owns at least one spline phase, and no two bosses share
+      // a spline path — each encounter carves its own lane.
+      const spline = b.phases.find((p) => p.pattern.kind === 'spline');
+      expect(spline, `${b.id} spline`).toBeDefined();
+      const sig = JSON.stringify(spline!.pattern);
+      expect(splines.has(sig), `${b.id} spline path`).toBe(false);
+      splines.add(sig);
+    }
+    // And the run stages at least two distinct bosses across its missions.
+    const staged = new Set([...content.missions.values()].map((m) => m.boss));
+    expect(staged.size).toBeGreaterThanOrEqual(2);
+  });
+
   it('missions reference known biome, boss and enemies, waves ascending', () => {
     for (const m of content.missions.values()) {
       expect(content.biomes.has(m.biome)).toBe(true);

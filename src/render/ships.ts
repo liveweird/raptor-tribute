@@ -241,6 +241,47 @@ export function buildActorVisual(kind: string, color: string): ActorVisual {
       g.add(body, nose, podL, podR, strip, eng1, eng2);
       break;
     }
+    case 'queen': {
+      // Spore matriarch: an egg-sac body ringed by a crown of radiating
+      // spines, with a glowing maw facing down-field.
+      const hull = std(color, { metalness: 0.25, roughness: 0.55 });
+      const body = mesh(new THREE.SphereGeometry(0.95, 12, 10), hull, 0, 0.2, 0);
+      body.scale.set(1.15, 0.85, 1);
+      for (let i = 0; i < 7; i++) {
+        const a = (i / 7) * Math.PI * 2;
+        const spine = mesh(
+          new THREE.ConeGeometry(0.11, 0.75, 6),
+          hull,
+          Math.cos(a) * 1.05,
+          0.25,
+          Math.sin(a) * 1.05,
+        );
+        spine.rotation.z = -Math.cos(a) * 1.25;
+        spine.rotation.x = Math.sin(a) * 1.25;
+        g.add(spine);
+      }
+      const maw = mesh(new THREE.SphereGeometry(0.34, 10, 8), glow('#e2ff7a', 2.8), 0, 0.2, -0.85);
+      g.add(body, maw);
+      break;
+    }
+    case 'obelisk': {
+      // Siege monolith: a tall four-sided spire on a stepped base, its
+      // glowing seam running down the down-field face.
+      const hull = std(color, { metalness: 0.6, roughness: 0.35 });
+      const spire = mesh(new THREE.CylinderGeometry(0.25, 0.9, 2.6, 4), hull, 0, 0.5, 0);
+      spire.rotation.y = Math.PI / 4;
+      const base = mesh(new THREE.CylinderGeometry(1.05, 1.25, 0.4, 4), hull, 0, -0.9, 0);
+      base.rotation.y = Math.PI / 4;
+      const seam = mesh(
+        new THREE.BoxGeometry(0.08, 2.1, 0.08),
+        glow('#c8b6ff', 2.6),
+        0,
+        0.55,
+        -0.5,
+      );
+      g.add(spire, base, seam);
+      break;
+    }
     case 'rock': {
       const m = mesh(ROCK_GEO, std(color, { flatShading: true, roughness: 0.9, metalness: 0.05 }));
       g.add(m);
