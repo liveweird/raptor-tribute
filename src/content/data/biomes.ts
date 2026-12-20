@@ -24,6 +24,63 @@ export const BIOMES: Biome[] = [
     ],
     music: { bpm: 132, root: 45 },
   },
+  {
+    // Glacial orbital ring: shard-strewn ice fields under a cold blue haze.
+    id: 'ice_ring',
+    name: 'Ice Ring',
+    palette: {
+      ground: '#1e2a38',
+      fog: '#34495e',
+      sky: '#0a0f1a',
+      accent: '#48dbfb',
+      prop: '#5d7a8c',
+    },
+    scrollSpeed: 5,
+    decorCount: 130,
+    decorKind: 'crystal',
+    props: [
+      { prop: 'rock', density: 0.22 },
+      { prop: 'crate', density: 0.12 },
+    ],
+    music: { bpm: 122, root: 43 },
+  },
+  {
+    // Organic hive world: sickly mounds and spore-light in the murk.
+    id: 'toxic_hive',
+    name: 'Toxic Hive',
+    palette: {
+      ground: '#1f2a1a',
+      fog: '#2d3a24',
+      sky: '#0d1208',
+      accent: '#a3e635',
+      prop: '#4a5d3a',
+    },
+    scrollSpeed: 5.5,
+    decorCount: 140,
+    decorKind: 'dune',
+    props: [
+      { prop: 'rock', density: 0.2 },
+      { prop: 'crate', density: 0.18 },
+    ],
+    music: { bpm: 128, root: 44 },
+  },
+  {
+    // The empty between: dead wrecks tumbling through a violet void.
+    id: 'void_sector',
+    name: 'Void Sector',
+    palette: {
+      ground: '#16101f',
+      fog: '#241a33',
+      sky: '#050308',
+      accent: '#a78bfa',
+      prop: '#3a2d4d',
+    },
+    scrollSpeed: 7.5,
+    decorCount: 160,
+    decorKind: 'wreck',
+    props: [{ prop: 'crate', density: 0.2 }],
+    music: { bpm: 108, root: 40 },
+  },
 ].map((b) => BiomeSchema.parse(b));
 
 export const biomeById = new Map(BIOMES.map((b) => [b.id, b]));

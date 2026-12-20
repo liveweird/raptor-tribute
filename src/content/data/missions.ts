@@ -110,6 +110,135 @@ export const MISSIONS: Mission[] = [
       },
     ],
   },
+  {
+    // Ice Ring: fast, skittish traffic — weavers and divers threading the
+    // shard field, with a heavy escort building toward the end.
+    id: 'ring_run',
+    name: 'Ring Run',
+    biome: 'ice_ring',
+    boss: 'iron_talon',
+    waves: [
+      { at: 2, spawns: [{ enemy: 'wasp', count: 7, formation: 'vee' }] },
+      {
+        at: 10,
+        spawns: [
+          { enemy: 'sidewinder', count: 4, formation: 'random' },
+          { enemy: 'hellstorm', count: 1, formation: 'random' },
+        ],
+      },
+      {
+        at: 18,
+        spawns: [
+          { enemy: 'wasp', count: 6, formation: 'line' },
+          { enemy: 'sentry', count: 3, formation: 'random' },
+          { enemy: 'hornet', count: 2, formation: 'random' },
+        ],
+      },
+      {
+        at: 28,
+        spawns: [
+          { enemy: 'sidewinder', count: 5, formation: 'vee' },
+          { enemy: 'bulwark', count: 1, formation: 'random' },
+          { enemy: 'lancer', count: 1, formation: 'random' },
+        ],
+      },
+      {
+        at: 40,
+        spawns: [
+          { enemy: 'wasp', count: 8, formation: 'random' },
+          { enemy: 'hellstorm', count: 2, formation: 'random' },
+          { enemy: 'warden', count: 1, formation: 'random' },
+          { enemy: 'sentry', count: 2, formation: 'random' },
+        ],
+      },
+    ],
+  },
+  {
+    // Toxic Hive: overwhelming swarms. Mines, poison and bodies — the field
+    // itself is the weapon, so keep moving and don't get cornered.
+    id: 'hive_assault',
+    name: 'Hive Assault',
+    biome: 'toxic_hive',
+    boss: 'iron_talon',
+    waves: [
+      { at: 2, spawns: [{ enemy: 'wasp', count: 8, formation: 'random' }] },
+      {
+        at: 9,
+        spawns: [
+          { enemy: 'hornet', count: 3, formation: 'random' },
+          { enemy: 'wasp', count: 6, formation: 'vee' },
+        ],
+      },
+      {
+        at: 17,
+        spawns: [
+          { enemy: 'sidewinder', count: 5, formation: 'random' },
+          { enemy: 'hornet', count: 3, formation: 'line' },
+          { enemy: 'centipede', count: 1, formation: 'random' },
+        ],
+      },
+      {
+        at: 27,
+        spawns: [
+          { enemy: 'wasp', count: 10, formation: 'random' },
+          { enemy: 'sentry', count: 3, formation: 'random' },
+          { enemy: 'hornet', count: 3, formation: 'random' },
+        ],
+      },
+      {
+        at: 39,
+        spawns: [
+          { enemy: 'hornet', count: 4, formation: 'vee' },
+          { enemy: 'bulwark', count: 2, formation: 'random' },
+          { enemy: 'centipede', count: 1, formation: 'random' },
+          { enemy: 'sidewinder', count: 4, formation: 'random' },
+        ],
+      },
+    ],
+  },
+  {
+    // Void Sector: sparse, elite, unforgiving. Few contacts, each one a
+    // heavyweight — every mistake is expensive in the empty.
+    id: 'void_vigil',
+    name: 'Void Vigil',
+    biome: 'void_sector',
+    boss: 'iron_talon',
+    waves: [
+      { at: 3, spawns: [{ enemy: 'sentry', count: 3, formation: 'random' }] },
+      {
+        at: 12,
+        spawns: [
+          { enemy: 'lancer', count: 2, formation: 'random' },
+          { enemy: 'sidewinder', count: 3, formation: 'random' },
+        ],
+      },
+      {
+        at: 22,
+        spawns: [
+          { enemy: 'warden', count: 1, formation: 'random' },
+          { enemy: 'bulwark', count: 2, formation: 'line' },
+          { enemy: 'sentry', count: 2, formation: 'random' },
+        ],
+      },
+      {
+        at: 34,
+        spawns: [
+          { enemy: 'lancer', count: 2, formation: 'vee' },
+          { enemy: 'warden', count: 1, formation: 'random' },
+          { enemy: 'magmarail', count: 1, formation: 'random' },
+        ],
+      },
+      {
+        at: 46,
+        spawns: [
+          { enemy: 'bulwark', count: 2, formation: 'random' },
+          { enemy: 'warden', count: 2, formation: 'line' },
+          { enemy: 'lancer', count: 2, formation: 'random' },
+          { enemy: 'sentry', count: 3, formation: 'random' },
+        ],
+      },
+    ],
+  },
 ].map((m) => MissionSchema.parse(m));
 
 export const missionById = new Map(MISSIONS.map((m) => [m.id, m]));

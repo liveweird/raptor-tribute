@@ -6,6 +6,22 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-20
+
+### Added
+
+- Three new biomes, each with its own palette, scroll speed, scenery,
+  destructible-cover mix and music mood — and a mission that stages it:
+  - **Ice Ring** — glacial shard fields under a cold blue haze; fast,
+    skittish traffic. Crystal scenery, slower scroll, cooler generative score.
+  - **Toxic Hive** — organic mounds and spore-light in sickly green murk;
+    overwhelming swarm waves. Dune scenery, mine-and-poison pressure.
+  - **Void Sector** — dead wrecks tumbling through a violet void; sparse,
+    elite, unforgiving contacts. Wreck scenery, the fastest scroll, a deep
+    and minimal score.
+- The run now cycles five missions across four worlds before the sector loop
+  scales them up, so consecutive sorties no longer share one backdrop.
+
 ## [0.15.0] - 2026-12-20
 
 ### Added

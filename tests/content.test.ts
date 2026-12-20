@@ -108,6 +108,18 @@ describe('content registry', () => {
     }
   });
 
+  it('the expanded world is distinct and fully staged', () => {
+    // Four worlds, four visibly different grounds — no two look alike.
+    const grounds = new Set([...content.biomes.values()].map((b) => b.palette.ground));
+    expect(grounds.size).toBe(content.biomes.size);
+    // Every biome past the home one is reachable through a mission.
+    const staged = new Set([...content.missions.values()].map((m) => m.biome));
+    for (const id of ['ice_ring', 'toxic_hive', 'void_sector']) {
+      expect(content.biomes.has(id)).toBe(true);
+      expect(staged.has(id), `${id} staged`).toBe(true);
+    }
+  });
+
   it('weapon unlocks are one-time and reference known weapons', () => {
     for (const u of content.upgrades.values()) {
       if (u.kind === 'weapon') {

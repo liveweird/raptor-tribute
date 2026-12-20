@@ -18,7 +18,6 @@ Done items get removed (history lives in CHANGELOG / git tags).
 - [new] Tune vulcan specialization drafts + weapon drop chance after playtest
   (pierce tiers, poison dps, blast damage, 8% drop roll).
 - [new] Sustained-beam audio hum while the Prism Laser is cutting.
-- [new] More biomes (ice ring, toxic hive, void sector) with distinct palettes, scroll speed, props, music mood.
 - [new] Wild weapons pool: railgun pierce, orbiting drones, flak, boomerang plasma, laser bounce off walls.
 - [new] Remember the last-chosen difficulty between sessions and show it
   on the game-over screen alongside the run stats.
