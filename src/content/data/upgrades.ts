@@ -157,7 +157,7 @@ export const UPGRADES: Upgrade[] = [
     kind: 'weapon',
     desc: 'Unlock shells that airburst over their targets.',
     weapon: 'flak',
-    baseCost: 800,
+    baseCost: 900,
     growth: 1,
     maxLevel: 1,
   },

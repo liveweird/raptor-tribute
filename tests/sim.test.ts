@@ -568,6 +568,15 @@ describe('rogue-lite drafts', () => {
     expect(world.run.draftPending).toBe(1);
     expect(world.run.xp).toBeCloseTo(0);
   });
+  it('paces drafts evenly after the early hook', () => {
+    // First draft is the early hook; after that the ladder steps a smooth
+    // +250 per level instead of spiking mid-run.
+    expect(xpNeeded(1)).toBe(300);
+    expect(xpNeeded(2)).toBe(500);
+    expect(xpNeeded(3) - xpNeeded(2)).toBe(250);
+    expect(xpNeeded(4) - xpNeeded(3)).toBe(250);
+    expect(xpNeeded(5) - xpNeeded(4)).toBe(250);
+  });
   it('offers three distinct non-maxed drafts', () => {
     const world = freshWorld();
     const options = rollDraftOptions(world);

@@ -8,8 +8,10 @@ import { content } from '../content/registry';
 import { refreshPlayerStats, type World } from './world';
 
 /** XP needed to advance *from* `level` to the next one. The first draft
- *  lands fast (3 wasp kills) to teach the mechanic; then it ramps. */
-export const xpNeeded = (level: number): number => (level === 1 ? 300 : 400 + 300 * (level - 1));
+ *  lands fast (3 wasp kills) to teach the mechanic; after that the steps
+ *  settle into a smooth +250 ladder so drafts keep arriving at an even
+ *  pace instead of spiking mid-run. */
+export const xpNeeded = (level: number): number => (level === 1 ? 300 : 500 + 250 * (level - 2));
 
 /** Bank kill XP; queue a draft for every level crossed. */
 export function grantXp(world: World, amount: number): void {

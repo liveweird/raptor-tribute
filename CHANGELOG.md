@@ -6,6 +6,23 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-20
+
+### Changed
+
+- Balance pass over the run economy:
+  - **Draft XP curve** — the first draft is still the fast early hook
+    (300 XP, three wasp kills), but the ladder after it now steps a smooth
+    +250 per level (500, 750, 1000, …) instead of spiking +400 then
+    settling, so drafts keep arriving at an even pace through a run.
+  - **Flak Burst** repriced 800 → 900: its airburst AoE clears swarm
+    waves wholesale, which earns it a mid-late price alongside the
+    Lance and Boomerang Plasma.
+- Reviewed and kept as-is: rock-collision damage (25 with a 0.6s grace
+  window), power-up drop rates and the field → bomb → cloak → ray
+  activation priority, and the alt-fire tank/cooldown values (the
+  per-weapon alt-fire rework supersedes them).
+
 ## [0.18.0] - 2026-12-20
 
 ### Added
