@@ -906,6 +906,22 @@ describe('projectile interception', () => {
     tick(world, 1);
     expect(mine.dead).toBe(true);
   });
+
+  it('rounds that survive a trade deflect off each other', () => {
+    const world = freshWorld();
+    disarm(world);
+    // Two destructible rounds with hp to spare: they trade and both live.
+    const vulcan = shot('player', 'vulcan', 2, 0, -5);
+    const flak = shot('enemy', 'flak', 2, 0, -5, { color: '#ffd166' });
+    world.bullets.push(vulcan);
+    world.eBullets.push(flak);
+    tick(world, STEP);
+    expect(hasEvent(world, 'deflect')).toBe(true);
+    expect(vulcan.hp).toBe(1);
+    expect(flak.hp).toBe(1);
+    expect(vulcan.dead).toBe(false);
+    expect(flak.dead).toBe(false);
+  });
 });
 
 describe('cryo freeze', () => {
@@ -922,11 +938,40 @@ describe('cryo freeze', () => {
     bulletAt(world, e.x, e.z, 6, { hp: 0 });
     tick(world, STEP);
     expect(e.freezeT).toBeGreaterThan(0);
+    expect(hasEvent(world, 'freeze')).toBe(true); // the freeze took hold
     const z0 = e.z;
     tick(world, 0.5); // frozen: the diver holds station
     expect(e.z).toBe(z0);
+    // …and sheds frost while it holds.
+    expect(world.events.filter((ev) => ev.t === 'freeze').length).toBeGreaterThanOrEqual(2);
     tick(world, 1.7); // thawed and drifting down-field again
     expect(e.z).toBeGreaterThan(z0);
+  });
+
+  it('cryo rounds hold the boss for a beat, then its guns open up', () => {
+    const world = freshWorld();
+    const mission = currentMission(world);
+    world.director.waveIndex = mission.waves.length;
+    tick(world, 3.5);
+    const boss = world.boss!;
+    const p = world.players[0];
+    world.run.draftLevels.cryo = 1;
+    refreshPlayerStats(world);
+    p.stats.freezeChance = 1; // force the roll
+    disarm(world);
+    boss.fireTimer = 0.05; // would fire inside the freeze window if unfrozen
+    bulletAt(world, boss.x, boss.z, 6, { hp: 0 });
+    tick(world, STEP);
+    expect(boss.freezeT).toBeGreaterThan(0);
+    expect(hasEvent(world, 'freeze')).toBe(true);
+    const x0 = boss.x;
+    const z0 = boss.z;
+    tick(world, 0.4); // frozen: movement and guns hold
+    expect(boss.x).toBe(x0);
+    expect(boss.z).toBe(z0);
+    expect(world.events.some((ev) => ev.t === 'shot' && ev.owner === 'enemy')).toBe(false);
+    tick(world, 0.5); // thawed: the guns open up again
+    expect(world.events.some((ev) => ev.t === 'shot' && ev.owner === 'enemy')).toBe(true);
   });
 });
 

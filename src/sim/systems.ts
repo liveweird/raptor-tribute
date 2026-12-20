@@ -20,6 +20,7 @@ import {
   COMPANION_RATE,
   ENGINE_SLOW,
   ERRATIC_JITTER,
+  FROST_TICK,
   PHASE_INVULN,
   POISON_TICK,
   ROCK_DAMAGE,
@@ -318,6 +319,12 @@ export function stepEnemies(world: World, dt: number): void {
     // engines slow the mob, a dead radar makes it wander erratically.
     if (e.freezeT > 0) {
       e.freezeT -= dt;
+      // While frozen, the target sheds frost puffs.
+      e.frostTick -= dt;
+      if (e.frostTick <= 0) {
+        e.frostTick += FROST_TICK;
+        world.events.push({ t: 'freeze', x: e.x, z: e.z });
+      }
     } else {
       e.t += dt;
       movePatterned(e, e.def.pattern, mobSpeed(e) * world.difficulty.speed, dt, world);
@@ -408,32 +415,37 @@ export function stepBoss(world: World, dt: number): void {
   boss.t += dt;
   boss.flash = Math.max(0, boss.flash - dt);
   boss.armor = Math.max(0, boss.armor - dt);
+  // Cryo freeze: heavy frames, short grip — movement and guns hold.
+  const frozen = boss.freezeT > 0;
+  if (frozen) boss.freezeT = Math.max(0, boss.freezeT - dt);
 
   const phase = boss.def.phases[boss.phaseIndex];
 
-  // Entry: anchor glides down-field over 2s, then holds hover depth.
-  const anchorZ = boss.baseZ + 7 * easeOut(Math.min(1, boss.t / 2));
+  if (!frozen) {
+    // Entry: anchor glides down-field over 2s, then holds hover depth.
+    const anchorZ = boss.baseZ + 7 * easeOut(Math.min(1, boss.t / 2));
 
-  switch (phase.pattern.kind) {
-    case 'spline': {
-      sampleSpline(phase.pattern, boss.t * phase.pattern.speed, SPLINE_TMP);
-      boss.x = boss.baseX + SPLINE_TMP.x;
-      boss.z = anchorZ + SPLINE_TMP.z;
-      boss.aimAngle = SPLINE_TMP.angle;
-      break;
-    }
-    case 'sine': {
-      boss.x =
-        boss.baseX +
-        phase.pattern.amp * Math.sin(phase.pattern.freq * boss.t + phase.pattern.phase);
-      boss.z = anchorZ + 1.2 * Math.sin(boss.t * 0.6);
-      boss.aimAngle = Math.PI / 2;
-      break;
-    }
-    default: {
-      boss.x = boss.baseX;
-      boss.z = anchorZ;
-      boss.aimAngle = Math.PI / 2;
+    switch (phase.pattern.kind) {
+      case 'spline': {
+        sampleSpline(phase.pattern, boss.t * phase.pattern.speed, SPLINE_TMP);
+        boss.x = boss.baseX + SPLINE_TMP.x;
+        boss.z = anchorZ + SPLINE_TMP.z;
+        boss.aimAngle = SPLINE_TMP.angle;
+        break;
+      }
+      case 'sine': {
+        boss.x =
+          boss.baseX +
+          phase.pattern.amp * Math.sin(phase.pattern.freq * boss.t + phase.pattern.phase);
+        boss.z = anchorZ + 1.2 * Math.sin(boss.t * 0.6);
+        boss.aimAngle = Math.PI / 2;
+        break;
+      }
+      default: {
+        boss.x = boss.baseX;
+        boss.z = anchorZ;
+        boss.aimAngle = Math.PI / 2;
+      }
     }
   }
 
@@ -451,7 +463,8 @@ export function stepBoss(world: World, dt: number): void {
     world.hitStop = Math.max(world.hitStop, 0.22);
   }
 
-  // Guns: bursts + optional radial rings.
+  // Guns: bursts + optional radial rings. A frozen boss holds its fire.
+  if (frozen) return;
   const weapon = content.weapons.get(phase.weapon);
   if (!weapon) return;
   if (boss.burstQueue > 0) {

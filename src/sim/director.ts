@@ -8,6 +8,7 @@ import type { Biome, Enemy, Mission, Prop, Wave } from '../content/schemas';
 import type { EnemyEntity, World } from './world';
 import {
   ALT_DURATION,
+  FROST_TICK,
   MAX_ENEMIES,
   MAX_PROPS,
   PROP_DRIFT,
@@ -78,6 +79,7 @@ export function spawnEnemy(world: World, def: Enemy, x: number, z: number, scale
     poisonT: 0,
     poisonTick: 0,
     freezeT: 0,
+    frostTick: FROST_TICK,
     segments,
     dead: false,
   };
@@ -136,6 +138,7 @@ export function spawnBoss(world: World): void {
     burstQueue: 0,
     burstTimer: 0,
     flash: 0,
+    freezeT: 0,
     aimAngle: Math.PI / 2,
     spline: null,
     ringOffset: 0,

@@ -73,6 +73,10 @@ export const POISON_TICK = 0.5;
 export const EXPLOSIVE_RADIUS = 2.6;
 /** Cryo Rounds: seconds a frozen target's movement is held. */
 export const FREEZE_DURATION = 1.5;
+/** Bosses are heavy: a cryo hit only holds them for a beat. */
+export const BOSS_FREEZE = 0.7;
+/** While frozen, targets shed a frost puff this often. */
+export const FROST_TICK = 0.25;
 /** Seconds between projectile-vs-projectile hit exchanges. */
 export const INTERCEPT_CD = 0.25;
 /** Multi-segment mobs: trail spacing, fuel blast, engine slow, radar jitter. */
@@ -212,6 +216,8 @@ export interface EnemyEntity {
   poisonTick: number;
   /** Seconds of remaining cryo freeze: >0 ⇒ movement is held. */
   freezeT: number;
+  /** Accumulator for frost puffs shed while frozen. */
+  frostTick: number;
   /** Multi-segment mob pieces; empty for plain enemies. */
   segments: SegmentState[];
   dead: boolean;
@@ -235,6 +241,8 @@ export interface BossEntity {
   burstQueue: number;
   burstTimer: number;
   flash: number;
+  /** Seconds of remaining cryo freeze: >0 ⇒ movement and guns held. */
+  freezeT: number;
   aimAngle: number;
   spline: SplineState | null;
   /** Slowly rotating offset so radial rings don't repeat verbatim. */
@@ -344,6 +352,19 @@ export type GameEvent =
       target: 'enemy' | 'boss' | 'prop';
       /** Damage actually applied; 0 ⇒ ricocheted off armor / i-frames. */
       dealt: number;
+    }
+  | {
+      /** Two destructible rounds trading hits mid-air. */
+      t: 'deflect';
+      x: number;
+      z: number;
+      color: string;
+    }
+  | {
+      /** A cryo freeze took hold (or a frozen target is shedding frost). */
+      t: 'freeze';
+      x: number;
+      z: number;
     }
   | {
       t: 'kill';

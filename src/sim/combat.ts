@@ -19,6 +19,7 @@ import type {
   World,
 } from './world';
 import {
+  BOSS_FREEZE,
   EXPLOSIVE_RADIUS,
   FUEL_BLAST_DAMAGE,
   FUEL_BLAST_RADIUS,
@@ -622,6 +623,16 @@ export function collide(world: World): void {
         target: 'boss',
         dealt,
       });
+      // Cryo Rounds hold the boss for a beat: heavy frames, short grip.
+      const shooter = world.players.find((pl) => pl.alive);
+      if (
+        shooter &&
+        shooter.stats.freezeChance > 0 &&
+        world.rng.chance(shooter.stats.freezeChance)
+      ) {
+        boss.freezeT = BOSS_FREEZE;
+        world.events.push({ t: 'freeze', x: boss.x, z: boss.z });
+      }
       if (dealt === 0 || bullet.pierceLeft <= 0) bullet.dead = true;
       continue;
     }
@@ -765,6 +776,15 @@ function interceptShots(world: World): void {
       // One exchange per round-pair window: no shred-over-many-ticks.
       a.interceptCd = INTERCEPT_CD;
       b.interceptCd = INTERCEPT_CD;
+      // A round that survives the trade deflects the other mid-air.
+      if (!a.dead || !b.dead) {
+        world.events.push({
+          t: 'deflect',
+          x: (a.x + b.x) / 2,
+          z: (a.z + b.z) / 2,
+          color: a.dead ? b.color : a.color,
+        });
+      }
       if (a.dead) break;
     }
   }
@@ -773,7 +793,10 @@ function interceptShots(world: World): void {
 /** Cryo Rounds: a hit may freeze the target's movement for a beat. */
 function tryFreeze(world: World, shooter: PlayerEntity, e: EnemyEntity): void {
   if (shooter.stats.freezeChance <= 0) return;
-  if (world.rng.chance(shooter.stats.freezeChance)) e.freezeT = FREEZE_DURATION;
+  if (world.rng.chance(shooter.stats.freezeChance)) {
+    e.freezeT = FREEZE_DURATION;
+    world.events.push({ t: 'freeze', x: e.x, z: e.z });
+  }
 }
 
 /** True when an enemy or the boss has drifted into the mine's fuse. */

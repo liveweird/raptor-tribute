@@ -6,6 +6,18 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-20
+
+### Added
+
+- Freeze/intercept feedback polish:
+  - **Deflection sparks** — when two destructible rounds trade hits
+    mid-air and both survive, a metallic spark burst marks the exchange.
+  - **Frost particles** — a cryo-frozen target sheds frost puffs while it
+    holds station (on top of its icy tint).
+  - **Boss freeze** — Cryo Rounds can now hold a boss for a beat: heavy
+    frames, short grip — its movement and guns pause while the ice holds.
+
 ## [0.21.0] - 2026-12-20
 
 ### Added

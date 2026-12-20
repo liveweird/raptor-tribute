@@ -129,6 +129,22 @@ export class Vfx {
           }
           break;
         }
+        case 'deflect': {
+          // Two destructible rounds traded hits mid-air: metallic
+          // deflection sparks, the survivor's colour leading.
+          this.particles.burst(ev.x, 0.55, ev.z, 6, '#fff3c4', 6, 0.12, 0.3);
+          this.particles.burst(ev.x, 0.55, ev.z, 3, ev.color, 4.5, 0.1, 0.3);
+          this.addTrauma(0.02);
+          break;
+        }
+        case 'freeze': {
+          // Cryo took hold (or a frozen target is shedding frost):
+          // a pale puff of ice crystals.
+          this.particles.burst(ev.x, 0.55, ev.z, 8, '#9be8ff', 4, 0.3, 0.45);
+          this.particles.burst(ev.x, 0.55, ev.z, 4, '#e8fbff', 3, 0.2, 0.35);
+          this.shockwave(ev.x, ev.z, '#9be8ff', 3.2, 0.2, 0.3, 0.5);
+          break;
+        }
         case 'kill': {
           const s = ev.scale;
           this.particles.burst(ev.x, 0.6, ev.z, Math.round(12 + s * 20), ev.color, 7 + s * 3, 0.5);
