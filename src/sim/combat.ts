@@ -49,6 +49,13 @@ const REPAIR_VALUE = 25;
 /** Mines arm instantly; these shape their fuse and blast. */
 const MINE_TRIGGER = 1.7;
 const MINE_BLAST = 3.6;
+/** Flak shells airburst over the first target they close with. */
+const FLAK_TRIGGER = 2.2;
+const FLAK_BLAST = 3.0;
+/** Orbiting drones: guard radius, angular rate, grind cooldown. */
+const ORBIT_RADIUS = 1.6;
+const ORBIT_RATE = 2.6;
+const ORBIT_HIT_CD = 0.35;
 
 const behaviorOf = (b: Bullet): string => content.weapons.get(b.weaponId)?.behavior ?? 'standard';
 
@@ -59,17 +66,65 @@ export function stepBullets(world: World, dt: number): void {
   for (const arr of [world.bullets, world.eBullets]) {
     for (const bullet of arr) {
       if (bullet.dead) continue;
+      const behavior = behaviorOf(bullet);
       steerHoming(bullet, world, dt);
+
+      // Orbiting drones: take up a guarding orbit around the nearest ship.
+      // They never fly a ballistic path — the orbit owns their position.
+      if (behavior === 'orbit') {
+        const p = nearestLivingPlayer(world, bullet.x, bullet.z);
+        if (!p) {
+          bullet.dead = true;
+          continue;
+        }
+        bullet.t = (bullet.t ?? 0) + dt;
+        const a = (bullet.phase ?? 0) + bullet.t * ORBIT_RATE;
+        bullet.x = p.x + Math.cos(a) * ORBIT_RADIUS;
+        bullet.z = p.z + Math.sin(a) * ORBIT_RADIUS;
+        bullet.hitCd = Math.max(0, (bullet.hitCd ?? 0) - dt);
+        bullet.life -= dt;
+        if (bullet.life <= 0) bullet.dead = true;
+        continue;
+      }
+
       // Mines decelerate to a hover once thrown (either side).
-      if (behaviorOf(bullet) === 'mine') {
+      if (behavior === 'mine') {
         const drag = Math.exp(-2.6 * dt);
         bullet.vx *= drag;
         bullet.vz *= drag;
       }
+      // Boomerang plasma: turn back at the top of its arc and sweep home,
+      // its hit-list cleared so the return leg cuts fresh.
+      if (behavior === 'boomerang' && !bullet.turned) {
+        const w = content.weapons.get(bullet.weaponId);
+        if (bullet.life <= (w?.life ?? 0) / 2) {
+          bullet.vx = -bullet.vx;
+          bullet.vz = -bullet.vz;
+          bullet.hit = [];
+          bullet.turned = true;
+        }
+      }
+
       bullet.x += bullet.vx * dt;
       bullet.z += bullet.vz * dt;
+      // Ricochet lasers rebound off the field's side walls instead of
+      // dying on them.
+      if (behavior === 'bounce') {
+        if (bullet.x < b.minX && bullet.vx < 0) {
+          bullet.x = b.minX;
+          bullet.vx = -bullet.vx;
+        } else if (bullet.x > b.maxX && bullet.vx > 0) {
+          bullet.x = b.maxX;
+          bullet.vx = -bullet.vx;
+        }
+      }
       bullet.life -= dt;
       bullet.interceptCd = Math.max(0, bullet.interceptCd - dt);
+      // Flak airbursts over the first target it closes with.
+      if (behavior === 'flak' && flakArmed(world, bullet)) {
+        detonateFlak(world, bullet);
+        continue;
+      }
       if (
         bullet.life <= 0 ||
         bullet.x < b.minX - 4 ||
@@ -423,6 +478,47 @@ export function collide(world: World): void {
       continue;
     }
 
+    // Orbiting drones: grind whatever they are touching on a cooldown —
+    // they never die on a hit and never use the normal collision path.
+    if (behaviorOf(bullet) === 'orbit') {
+      if ((bullet.hitCd ?? 0) <= 0) {
+        let ground = false;
+        for (const e of world.enemies) {
+          if (e.dead) continue;
+          if (!circlesOverlap(bullet, bullet.radius, e, e.def.radius)) continue;
+          const dealt = damageEnemyPart(world, e, bullet.damage);
+          if (dealt > 0) {
+            world.events.push({
+              t: 'hit',
+              x: bullet.x,
+              z: bullet.z,
+              color: bullet.color,
+              target: 'enemy',
+              dealt,
+            });
+            ground = true;
+          }
+        }
+        const boss = world.boss;
+        if (boss && !boss.dead && circlesOverlap(bullet, bullet.radius, boss, boss.def.radius)) {
+          const dealt = damageBoss(world, boss, bullet.damage);
+          if (dealt > 0) {
+            world.events.push({
+              t: 'hit',
+              x: bullet.x,
+              z: bullet.z,
+              color: bullet.color,
+              target: 'boss',
+              dealt,
+            });
+            ground = true;
+          }
+        }
+        if (ground) bullet.hitCd = ORBIT_HIT_CD;
+      }
+      continue;
+    }
+
     for (const e of world.enemies) {
       if (e.dead || bullet.hit.includes(e.id)) continue;
 
@@ -735,6 +831,75 @@ function detonateMine(world: World, mine: Bullet): void {
         x: boss.x,
         z: boss.z,
         color: mine.color,
+        target: 'boss',
+        dealt,
+      });
+    }
+  }
+}
+
+// ------------------------------------------------------------- wild arms
+
+/** The nearest living ship to a point — orbiting drones tether to it. */
+function nearestLivingPlayer(world: World, x: number, z: number): PlayerEntity | null {
+  let best: PlayerEntity | null = null;
+  let bestD = Infinity;
+  for (const p of world.players) {
+    if (!p.alive) continue;
+    const d = (p.x - x) ** 2 + (p.z - z) ** 2;
+    if (d < bestD) {
+      bestD = d;
+      best = p;
+    }
+  }
+  return best;
+}
+
+/** True when a flak shell has closed with a target: time to airburst. */
+function flakArmed(world: World, flak: Bullet): boolean {
+  for (const e of world.enemies) {
+    if (e.dead) continue;
+    const r = FLAK_TRIGGER + e.def.radius;
+    if ((e.x - flak.x) ** 2 + (e.z - flak.z) ** 2 <= r * r) return true;
+  }
+  const boss = world.boss;
+  if (boss && !boss.dead) {
+    const r = FLAK_TRIGGER + boss.def.radius;
+    if ((boss.x - flak.x) ** 2 + (boss.z - flak.z) ** 2 <= r * r) return true;
+  }
+  return false;
+}
+
+/** Flak airburst: full damage to everything inside the blast radius. */
+function detonateFlak(world: World, flak: Bullet): void {
+  flak.dead = true;
+  world.events.push({ t: 'blast', x: flak.x, z: flak.z, radius: FLAK_BLAST, color: flak.color });
+  for (const e of world.enemies) {
+    if (e.dead) continue;
+    const r = FLAK_BLAST + e.def.radius;
+    if ((e.x - flak.x) ** 2 + (e.z - flak.z) ** 2 > r * r) continue;
+    const dealt = damageEnemyPart(world, e, flak.damage);
+    if (dealt > 0) {
+      world.events.push({
+        t: 'hit',
+        x: flak.x,
+        z: flak.z,
+        color: flak.color,
+        target: 'enemy',
+        dealt,
+      });
+    }
+  }
+  const boss = world.boss;
+  if (boss && !boss.dead) {
+    const r = FLAK_BLAST + boss.def.radius;
+    if ((boss.x - flak.x) ** 2 + (boss.z - flak.z) ** 2 <= r * r) {
+      const dealt = damageBoss(world, boss, flak.damage);
+      world.events.push({
+        t: 'hit',
+        x: flak.x,
+        z: flak.z,
+        color: flak.color,
         target: 'boss',
         dealt,
       });

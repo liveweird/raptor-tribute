@@ -143,6 +143,88 @@ export const WEAPONS: Weapon[] = [
     size: 3,
     life: 1.7,
   },
+  // --- wild weapons ---
+  {
+    // Railgun: a slow, unshootable-down energy lance that punches through
+    // everything in its lane. Big hit, short pause between shots.
+    id: 'railgun',
+    name: 'Railgun',
+    kind: 'bullet',
+    damage: 30,
+    fireRate: 0.9,
+    speed: 55,
+    pierce: true,
+    hp: 0,
+    life: 2,
+    color: '#7efaed',
+    size: 0.12,
+  },
+  {
+    // Flak: a burst of shells that airburst over the first target they close
+    // with, scorching everything in the blast.
+    id: 'flak',
+    name: 'Flak Burst',
+    kind: 'bullet',
+    behavior: 'flak',
+    damage: 24,
+    fireRate: 1.5,
+    speed: 24,
+    count: 3,
+    spread: 0.5,
+    hp: 1,
+    life: 1.4,
+    color: '#ffd166',
+    size: 0.15,
+  },
+  {
+    // Boomerang plasma: hurls up-field, turns at the top and sweeps back
+    // through whatever it passed on the way out.
+    id: 'boomerang',
+    name: 'Boomerang Plasma',
+    kind: 'bullet',
+    behavior: 'boomerang',
+    damage: 18,
+    fireRate: 1.1,
+    speed: 22,
+    pierce: true,
+    hp: 0,
+    life: 2.2,
+    color: '#ff9ff3',
+    size: 0.18,
+  },
+  {
+    // Ricochet laser: bounces off the field walls instead of dying on them,
+    // letting you angle shots around cover.
+    id: 'ricochet',
+    name: 'Ricochet Laser',
+    kind: 'laser',
+    behavior: 'bounce',
+    damage: 16,
+    fireRate: 1.8,
+    speed: 40,
+    count: 3,
+    spread: 0.6,
+    hp: 0,
+    life: 2,
+    color: '#00d2ff',
+    size: 0.14,
+  },
+  {
+    // Orbiting drones: a trio of drones that takes up a guarding orbit around
+    // the ship and grinds whatever touches it.
+    id: 'orbiters',
+    name: 'Orbiting Drones',
+    kind: 'bullet',
+    behavior: 'orbit',
+    damage: 10,
+    fireRate: 0.4,
+    speed: 8,
+    count: 3,
+    hp: 0,
+    life: 4,
+    color: '#7efad9',
+    size: 0.16,
+  },
   {
     // Fired by orbiting draft drones, not by the ship's guns.
     id: 'companion',

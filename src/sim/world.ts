@@ -133,6 +133,14 @@ export interface Bullet {
    *  between fixed steps. Snapshotted by stepSim; unset until first step. */
   px?: number;
   pz?: number;
+  /** Boomerang rounds: true once the out-bound leg has turned back. */
+  turned?: boolean;
+  /** Orbit drones: seconds since launch (drives the orbit angle). */
+  t?: number;
+  /** Orbit drones: angular offset so a volley spaces itself around the ship. */
+  phase?: number;
+  /** Orbit drones: seconds until they may grind another target. */
+  hitCd?: number;
   dead: boolean;
 }
 

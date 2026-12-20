@@ -6,6 +6,23 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-20
+
+### Added
+
+- Five wild weapons, each unlockable in the shop and entering play as a
+  field drop like any other unlock:
+  - **Railgun** — a slow energy lance that cannot be shot down and punches
+    through everything in its lane.
+  - **Flak Burst** — a trio of shells that airburst over the first target
+    they close with, scorching everything in the blast.
+  - **Boomerang Plasma** — hurls up-field, turns at the top of its arc and
+    sweeps back through whatever it passed on the way out.
+  - **Ricochet Laser** — rebounds off the field's side walls instead of
+    dying on them, so you can angle shots around cover.
+  - **Orbiting Drones** — a guarding trio that takes up an orbit around
+    your ship and grinds whatever touches it.
+
 ## [0.16.0] - 2026-12-20
 
 ### Added

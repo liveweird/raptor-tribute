@@ -50,7 +50,10 @@ export function spawnVolley(world: World, opts: VolleyOpts): void {
   const pool = opts.owner === 'player' ? world.bullets : world.eBullets;
   for (let i = 0; i < w.count; i++) {
     const frac = w.count === 1 ? 0 : i / (w.count - 1) - 0.5;
-    pool.push(makeBullet(opts, opts.angle + frac * w.spread));
+    const bullet = makeBullet(opts, opts.angle + frac * w.spread);
+    // Orbiting drones space themselves evenly around the ship.
+    if (w.behavior === 'orbit') bullet.phase = (i / w.count) * Math.PI * 2;
+    pool.push(bullet);
   }
   world.events.push({ t: 'shot', x: opts.x, z: opts.z, weaponId: w.id, owner: opts.owner });
 }

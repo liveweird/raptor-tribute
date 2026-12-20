@@ -1179,6 +1179,114 @@ describe('rock collisions', () => {
   });
 });
 
+describe('wild weapons', () => {
+  it('the railgun is an unshootable-down piercing round', () => {
+    const world = freshWorld();
+    disarm(world);
+    const rail = content.weapons.get('railgun')!;
+    spawnVolley(world, { x: 0, z: 0, angle: -Math.PI / 2, weapon: rail, owner: 'player' });
+    const b = world.bullets[0];
+    expect(b.pierceLeft).toBe(Number.POSITIVE_INFINITY); // punches through
+    expect(b.hp).toBe(0); // energy round: cannot be intercepted
+  });
+
+  it('flak shells airburst over a target and scorch the vicinity', () => {
+    const world = freshWorld();
+    disarm(world);
+    const def = content.enemies.get('wasp')!;
+    const e = spawnEnemy(world, def, 0, -5, 1); // right in the flight path
+    spawnVolley(world, {
+      x: 0,
+      z: 0,
+      angle: -Math.PI / 2,
+      weapon: content.weapons.get('flak')!,
+      owner: 'player',
+    });
+    tick(world, 0.5);
+    expect(hasEvent(world, 'blast')).toBe(true); // the shells airburst
+    expect(e.hp).toBeLessThan(e.maxHp); // and the blast bites
+  });
+
+  it('boomerang plasma turns at the top of its arc and sweeps home', () => {
+    const world = freshWorld();
+    disarm(world);
+    spawnVolley(world, {
+      x: 0,
+      z: 0,
+      angle: -Math.PI / 2,
+      weapon: content.weapons.get('boomerang')!,
+      owner: 'player',
+    });
+    const b = world.bullets[0];
+    tick(world, 0.5); // outbound leg: up-field
+    expect(b.z).toBeLessThan(0);
+    const vzOut = b.vz;
+    expect(vzOut).toBeLessThan(0);
+    tick(world, 1.0); // past the halfway turn
+    expect(b.vz).toBeGreaterThan(0); // reversed: sweeping back down-field
+  });
+
+  it('ricochet lasers rebound off the field walls', () => {
+    const world = freshWorld();
+    disarm(world);
+    // One round angled straight at the left wall.
+    world.bullets.push({
+      x: world.bounds.minX + 1,
+      z: 0,
+      vx: -20,
+      vz: 0,
+      damage: 16,
+      radius: 0.14,
+      life: 2,
+      owner: 'player',
+      weaponId: 'ricochet',
+      pierceLeft: 0,
+      hp: 0,
+      interceptCd: 0,
+      homing: 0,
+      hit: [],
+      color: '#00d2ff',
+      size: 0.14,
+      dead: false,
+    });
+    tick(world, 0.1); // reaches the wall and rebounds (stays clear of cover)
+    const b = world.bullets[0];
+    expect(b.vx).toBeGreaterThan(0); // reflected: now heading right
+    expect(b.x).toBeGreaterThanOrEqual(world.bounds.minX); // stayed inside
+  });
+
+  it('orbiting drones take up a guard orbit and grind contacts', () => {
+    const world = freshWorld();
+    disarm(world);
+    const p = world.players[0];
+    spawnVolley(world, {
+      x: p.x,
+      z: p.z,
+      angle: -Math.PI / 2,
+      weapon: content.weapons.get('orbiters')!,
+      owner: 'player',
+    });
+    expect(world.bullets.length).toBe(3); // a guarding trio
+    // A wasp parked right on the guard orbit gets ground.
+    const wasp = spawnEnemy(world, content.enemies.get('wasp')!, p.x + 1.6, p.z, 1);
+    const hp0 = wasp.hp;
+    tick(world, 0.5);
+    expect(wasp.hp).toBeLessThan(hp0); // ground by the orbiting drones
+    // The drones hold their orbit around the ship.
+    for (const b of world.bullets) {
+      expect(Math.hypot(b.x - p.x, b.z - p.z)).toBeCloseTo(1.6, 0);
+    }
+  });
+
+  it('the wild weapons are all unlockable in the shop', () => {
+    for (const id of ['railgun', 'flak', 'boomerang', 'ricochet', 'orbiters']) {
+      const unlock = [...content.upgrades.values()].find((u) => u.weapon === id);
+      expect(unlock, `${id} unlock`).toBeDefined();
+      expect(unlock!.maxLevel).toBe(1);
+    }
+  });
+});
+
 describe('alt fire', () => {
   it('alt fire is off by default and engages while the key is held', () => {
     const world = freshWorld();

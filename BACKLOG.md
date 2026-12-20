@@ -18,7 +18,6 @@ Done items get removed (history lives in CHANGELOG / git tags).
 - [new] Tune vulcan specialization drafts + weapon drop chance after playtest
   (pierce tiers, poison dps, blast damage, 8% drop roll).
 - [new] Sustained-beam audio hum while the Prism Laser is cutting.
-- [new] Wild weapons pool: railgun pierce, orbiting drones, flak, boomerang plasma, laser bounce off walls.
 - [new] Remember the last-chosen difficulty between sessions and show it
   on the game-over screen alongside the run stats.
 - [new] Local 2-player co-op: second input binding set, shared camera, friendly fire off, split credits wallet.

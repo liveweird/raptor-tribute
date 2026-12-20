@@ -21,7 +21,16 @@ export const Id = z.string().regex(/^[a-z][a-z0-9_]*$/, 'expected lowercase_snak
 export const WeaponKind = z.enum(['bullet', 'laser', 'missile', 'beam']);
 
 /** Special projectile rules beyond plain ballistic flight. */
-export const WeaponBehavior = z.enum(['standard', 'mine', 'torpedo', 'wave']);
+export const WeaponBehavior = z.enum([
+  'standard',
+  'mine',
+  'torpedo',
+  'wave',
+  'flak',
+  'boomerang',
+  'bounce',
+  'orbit',
+]);
 
 export const WeaponSchema = z
   .object({
