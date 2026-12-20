@@ -3,7 +3,7 @@
  * messages and a low-hull vignette. Pure DOM over the sim state.
  */
 import type { World } from '../sim/world';
-import { ALT_COOLDOWN, ALT_DURATION, shieldCap } from '../sim/world';
+import { ALT_COOLDOWN, ALT_DURATION, comboMult, shieldCap } from '../sim/world';
 import { content } from '../content/registry';
 import { xpNeeded } from '../sim/drafts';
 
@@ -14,6 +14,7 @@ export class Hud {
   private shieldBar: HTMLElement;
   private shieldFill: HTMLElement;
   private score: HTMLElement;
+  private combo: HTMLElement;
   private credits: HTMLElement;
   private weapons: HTMLElement;
   private buffField: HTMLElement;
@@ -58,6 +59,7 @@ export class Hud {
       </div>
       <div class="hud-corner hud-tr">
         <div class="hud-score">0</div>
+        <div class="hud-combo"></div>
         <div class="hud-credits">&#9672; 0</div>
       </div>
       <div class="hud-boss">
@@ -74,6 +76,7 @@ export class Hud {
     this.shieldBar = this.root.querySelector('.shield-bar')!;
     this.shieldFill = this.root.querySelector('.shield-bar .fill')!;
     this.score = this.root.querySelector('.hud-score')!;
+    this.combo = this.root.querySelector('.hud-combo')!;
     this.credits = this.root.querySelector('.hud-credits')!;
     this.weapons = this.root.querySelector('.hud-weapons')!;
     this.buffField = this.root.querySelector('.buff.field')!;
@@ -146,6 +149,13 @@ export class Hud {
       this.xpFill.style.width = `${xpFrac * 100}%`;
     }
     this.score.textContent = world.run.score.toLocaleString('en-US');
+    // Kill chain: the streak and its multiplier while it burns.
+    if (world.run.comboCount >= 2 && world.run.comboT > 0) {
+      this.combo.textContent = `${world.run.comboCount} CHAIN ×${comboMult(world.run.comboCount)}`;
+      this.combo.classList.add('show');
+    } else {
+      this.combo.classList.remove('show');
+    }
     this.credits.innerHTML = `&#9672; ${world.run.credits.toLocaleString('en-US')}`;
 
     const boss = world.boss;

@@ -11,7 +11,6 @@ Done items get removed (history lives in CHANGELOG / git tags).
   on the game-over screen alongside the run stats.
 - [new] Local 2-player co-op: second input binding set, shared camera, friendly fire off, split credits wallet.
 - [new] Meta progression: persistent hangar between runs (ship choice, starting loadout), challenge modes.
-- [new] Combo/chain scoring multiplier with on-screen feedback (Raptor-style kill chains).
 
 ## Tech
 

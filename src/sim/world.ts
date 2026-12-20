@@ -60,6 +60,11 @@ export const BOMB_BOSS_DAMAGE = 80;
 export const SHIELD_PICKUP = 30;
 /** XP pickup: draft XP granted per cell. */
 export const XP_PICKUP = 100;
+/** Kill chain: kills inside this window stack the score multiplier. */
+export const COMBO_WINDOW = 2.5;
+/** Chain multiplier: +0.5× per chained kill, capped at ×4. */
+export const comboMult = (count: number): number =>
+  count <= 1 ? 1 : Math.min(1 + (count - 1) * 0.5, 4);
 /** Shield pool: seconds without being hit before regen resumes. */
 export const SHIELD_REGEN_DELAY = 3;
 /** Companion drones: seconds between missile salvos. */
@@ -410,6 +415,9 @@ export interface RunState {
   draftPending: number;
   /** The current pick-1-of-3 offer. */
   draftOptions: string[];
+  /** Kill chain: streak count + seconds left in the window. */
+  comboCount: number;
+  comboT: number;
 }
 
 export interface World {
@@ -465,6 +473,8 @@ export function createWorld(seed = 1337, difficultyId = 'pilot'): World {
       draftLevels: {},
       draftPending: 0,
       draftOptions: [],
+      comboCount: 0,
+      comboT: 0,
     },
     events: [],
     hitStop: 0,

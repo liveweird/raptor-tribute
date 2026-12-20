@@ -6,6 +6,15 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-20
+
+### Added
+
+- Combo/chain scoring: kills inside a 2.5s window chain — each chained
+  kill stacks the score multiplier (+0.5× per link, capped at ×4), and the
+  HUD shows the live streak under the score while it burns. The chain dies
+  with the sortie: it resets between missions.
+
 ## [0.23.0] - 2026-12-20
 
 ### Added

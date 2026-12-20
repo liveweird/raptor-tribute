@@ -235,6 +235,8 @@ export function startMission(world: World): void {
   world.director = { phase: 'waves', waveIndex: 0, clock: 0, bossCountdown: 2.5 };
   world.time = 0;
   world.over = 'none';
+  world.run.comboCount = 0; // the chain dies with the sortie
+  world.run.comboT = 0;
 
   seedProps(world, biome);
 

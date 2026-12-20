@@ -20,6 +20,8 @@ import type {
 } from './world';
 import {
   BOSS_FREEZE,
+  COMBO_WINDOW,
+  comboMult,
   EXPLOSIVE_RADIUS,
   FUEL_BLAST_DAMAGE,
   FUEL_BLAST_RADIUS,
@@ -192,7 +194,10 @@ export function damageEnemy(world: World, e: EnemyEntity, damage: number): numbe
 /** The shared kill path: score, XP, boom, loot. */
 export function killEnemy(world: World, e: EnemyEntity): void {
   e.dead = true;
-  world.run.score += e.def.score;
+  // Kill chain: kills inside the window stack the score multiplier.
+  world.run.comboCount = world.run.comboT > 0 ? world.run.comboCount + 1 : 1;
+  world.run.comboT = COMBO_WINDOW;
+  world.run.score += Math.round(e.def.score * comboMult(world.run.comboCount));
   grantXp(world, e.def.score);
   world.events.push({
     t: 'kill',

@@ -409,6 +409,13 @@ function stepSegments(world: World, e: EnemyEntity, dt: number): void {
 const easeOut = (t: number) => 1 - (1 - t) * (1 - t);
 const SPLINE_TMP = { x: 0, z: 0, angle: 0 };
 
+/** Kill-chain window: ticks down; an expired chain resets to zero. */
+export function stepCombo(world: World, dt: number): void {
+  if (world.run.comboT <= 0) return;
+  world.run.comboT = Math.max(0, world.run.comboT - dt);
+  if (world.run.comboT === 0) world.run.comboCount = 0;
+}
+
 export function stepBoss(world: World, dt: number): void {
   const boss = world.boss;
   if (!boss || boss.dead) return;

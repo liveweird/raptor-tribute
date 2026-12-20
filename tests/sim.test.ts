@@ -18,6 +18,7 @@ import {
   refreshPlayerStats,
   ALT_COOLDOWN,
   ALT_DURATION,
+  COMBO_WINDOW,
   COMPANION_RATE,
   HP_BAR_DURATION,
   MAX_ENEMIES,
@@ -27,6 +28,7 @@ import {
   SHIELD_PICKUP,
   SHIELD_REGEN_DELAY,
   XP_PICKUP,
+  comboMult,
   type InputState,
   type PickupEntity,
   type World,
@@ -1442,5 +1444,62 @@ describe('alt fire', () => {
     tick(over, 1, { p1: { ...NO_INPUT, alt: true } });
     const shred = over.events.filter((e) => e.t === 'shot' && e.weaponId === 'vulcan').length;
     expect(shred).toBeGreaterThan(base * 1.5); // rate 5 → 11 per second
+  });
+});
+
+describe('kill chains', () => {
+  it('chained kills inside the window stack the score multiplier', () => {
+    const world = freshWorld();
+    disarm(world);
+    const def = content.enemies.get('wasp')!;
+    const s0 = world.run.score;
+    const a = spawnEnemy(world, def, -4, -14, 1);
+    bulletAt(world, a.x, a.z, 100, { hp: 0 });
+    tick(world, STEP);
+    expect(world.run.score - s0).toBe(100); // first kill: no multiplier
+    expect(world.run.comboCount).toBe(1);
+    const b = spawnEnemy(world, def, 4, -14, 1);
+    bulletAt(world, b.x, b.z, 100, { hp: 0 });
+    tick(world, STEP);
+    expect(world.run.comboCount).toBe(2);
+    expect(world.run.score - s0).toBe(250); // 100 + 150 (×1.5 chain)
+  });
+
+  it('an expired window resets the chain', () => {
+    const world = freshWorld();
+    disarm(world);
+    const def = content.enemies.get('wasp')!;
+    const s0 = world.run.score;
+    const a = spawnEnemy(world, def, -4, -14, 1);
+    bulletAt(world, a.x, a.z, 100, { hp: 0 });
+    tick(world, STEP);
+    tick(world, COMBO_WINDOW + 0.2); // the window lapses
+    expect(world.run.comboCount).toBe(0);
+    const b = spawnEnemy(world, def, 4, -14, 1);
+    bulletAt(world, b.x, b.z, 100, { hp: 0 });
+    tick(world, STEP);
+    expect(world.run.comboCount).toBe(1); // the chain starts over
+    expect(world.run.score - s0).toBe(200); // 100 + 100: no multiplier
+  });
+
+  it('the multiplier ladder caps at ×4', () => {
+    expect(comboMult(1)).toBe(1);
+    expect(comboMult(2)).toBe(1.5);
+    expect(comboMult(3)).toBe(2);
+    expect(comboMult(9)).toBe(4);
+    expect(comboMult(50)).toBe(4);
+  });
+
+  it('the chain dies with the sortie', () => {
+    const world = freshWorld();
+    disarm(world);
+    const def = content.enemies.get('wasp')!;
+    const e = spawnEnemy(world, def, -4, -14, 1);
+    bulletAt(world, e.x, e.z, 100, { hp: 0 });
+    tick(world, STEP);
+    expect(world.run.comboCount).toBe(1);
+    startMission(world); // the next sortie begins
+    expect(world.run.comboCount).toBe(0);
+    expect(world.run.comboT).toBe(0);
   });
 });
