@@ -7,7 +7,6 @@ Done items get removed (history lives in CHANGELOG / git tags).
 
 ## Fun milestones
 
-- [new] Local 2-player co-op: second input binding set, shared camera, friendly fire off, split credits wallet.
 - [new] Meta progression: persistent hangar between runs (ship choice, starting loadout), challenge modes.
 
 ## Tech

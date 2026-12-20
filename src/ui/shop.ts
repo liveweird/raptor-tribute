@@ -58,7 +58,7 @@ export class ShopView {
   }
 
   refresh(world: World): void {
-    this.creditsEl.textContent = world.run.credits.toLocaleString('en-US');
+    this.creditsEl.textContent = world.players[0].credits.toLocaleString('en-US');
     for (const card of Array.from(this.grid.children) as HTMLElement[]) {
       const i = Number(card.dataset.index);
       const u = content.allUpgrades[i];
@@ -71,7 +71,7 @@ export class ShopView {
         card.classList.remove('afford', 'maxed');
         continue;
       }
-      const r = tryPurchase(world.run.credits, u, level);
+      const r = tryPurchase(world.players[0].credits, u, level);
       if (r.reason === 'maxed') {
         costEl.textContent = 'MAX';
         card.classList.add('maxed');

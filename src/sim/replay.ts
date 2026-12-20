@@ -67,6 +67,8 @@ export function rleDecode(runs: InputRuns): number[] {
 export interface ReplaySeat {
   id: string;
   ship: string;
+  /** Seat wallet at mission start (optional: older traces lacked it). */
+  credits?: number;
   runs: InputRuns;
 }
 
@@ -122,7 +124,6 @@ export function worldHash(world: World): string {
     r4(world.director.bossCountdown),
     String(world.run.missionIndex),
     String(world.run.sector),
-    String(world.run.credits),
     String(world.run.score),
     String(world.run.xp),
     String(world.run.xpLevel),
@@ -152,6 +153,7 @@ export function worldHash(world: World): string {
           .sort()
           .map((k) => `${k}:${p.powerups[k]}`)
           .join(','),
+        String(p.credits),
       ].join('|'),
     );
   }
@@ -202,7 +204,7 @@ export class ReplayRecorder {
     private difficultyId: string,
     private rng: number,
     private run: RunState,
-    private seats: Array<{ id: string; ship: string }>,
+    private seats: Array<{ id: string; ship: string; credits: number }>,
   ) {
     for (const seat of seats) this.codes.set(seat.id, []);
   }
@@ -214,7 +216,7 @@ export class ReplayRecorder {
       difficultyId,
       world.rng.state(),
       JSON.parse(JSON.stringify(world.run)) as RunState,
-      world.players.map((p) => ({ id: p.id, ship: p.ship.id })),
+      world.players.map((p) => ({ id: p.id, ship: p.ship.id, credits: p.credits })),
     );
   }
 
@@ -285,7 +287,10 @@ export interface ReplayResult {
 export function replayMission(data: ReplayData): ReplayResult {
   const world = createWorld(data.seed, data.difficultyId);
   applyRunSnapshot(world, data.run);
-  for (const seat of data.seats) addPlayer(world, seat.id, seat.ship);
+  for (const seat of data.seats) {
+    const pl = addPlayer(world, seat.id, seat.ship);
+    pl.credits = seat.credits ?? 0; // older traces carried no wallets
+  }
   world.rng.restore(data.rng);
   startMission(world);
 
@@ -340,7 +345,6 @@ export function replayMission(data: ReplayData): ReplayResult {
 export function applyRunSnapshot(world: World, run: RunState): void {
   world.run.missionIndex = run.missionIndex;
   world.run.sector = run.sector;
-  world.run.credits = run.credits;
   world.run.score = run.score;
   world.run.upgradeLevels = { ...run.upgradeLevels };
   world.run.unlockedWeapons = [...run.unlockedWeapons];

@@ -32,6 +32,11 @@ export class Hud {
   private message: HTMLElement;
   private vignette: HTMLElement;
   private messageTtl = 0;
+  /** Co-op seat two: a compact hull + wallet panel under seat one. */
+  private seat2: HTMLElement;
+  private seat2HullFill: HTMLElement;
+  private seat2HullBar: HTMLElement;
+  private seat2Credits: HTMLElement;
 
   constructor(parent: HTMLElement) {
     this.root = document.createElement('div');
@@ -56,6 +61,11 @@ export class Hud {
           <span class="hud-xp-level">LV 1</span>
           <div class="bar xp-bar"><div class="fill"></div></div>
         </div>
+      </div>
+      <div class="hud-corner hud-seat2 hidden">
+        <div class="hud-label">P2</div>
+        <div class="bar hull-bar"><div class="fill"></div></div>
+        <div class="hud-credits">&#9672; 0</div>
       </div>
       <div class="hud-corner hud-tr">
         <div class="hud-score">0</div>
@@ -93,6 +103,10 @@ export class Hud {
     this.bossFill = this.root.querySelector('.boss-bar .fill')!;
     this.message = this.root.querySelector('.hud-message')!;
     this.vignette = this.root.querySelector('.hud-vignette')!;
+    this.seat2 = this.root.querySelector('.hud-seat2')!;
+    this.seat2HullFill = this.seat2.querySelector('.hull-bar .fill')!;
+    this.seat2HullBar = this.seat2.querySelector('.hull-bar')!;
+    this.seat2Credits = this.seat2.querySelector('.hud-credits')!;
   }
 
   showMessage(text: string, seconds: number): void {
@@ -156,7 +170,16 @@ export class Hud {
     } else {
       this.combo.classList.remove('show');
     }
-    this.credits.innerHTML = `&#9672; ${world.run.credits.toLocaleString('en-US')}`;
+    this.credits.innerHTML = `&#9672; ${(p?.credits ?? 0).toLocaleString('en-US')}`;
+    // Co-op: seat two gets its own hull bar and wallet.
+    const p2 = world.players[1];
+    this.seat2.classList.toggle('hidden', !p2);
+    if (p2) {
+      const frac2 = Math.max(0, p2.hull / p2.maxHull);
+      this.seat2HullFill.style.width = `${frac2 * 100}%`;
+      this.seat2HullBar.classList.toggle('low', frac2 < 0.3);
+      this.seat2Credits.innerHTML = `&#9672; ${p2.credits.toLocaleString('en-US')}`;
+    }
 
     const boss = world.boss;
     if (boss && !boss.dead) {

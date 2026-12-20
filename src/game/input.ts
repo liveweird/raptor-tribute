@@ -28,6 +28,28 @@ export const P1_BINDINGS: BindingSet = {
   power: ['Space'],
 };
 
+/** Co-op P1: WASD only — the arrows belong to seat two. */
+const P1_COOP: BindingSet = {
+  up: ['KeyW'],
+  down: ['KeyS'],
+  left: ['KeyA'],
+  right: ['KeyD'],
+  fire: ['KeyJ'],
+  alt: ['KeyK', 'ShiftLeft'],
+  power: ['Space'],
+};
+
+/** Co-op P2: arrows to fly, numpad (or ,/./;) to fight. */
+export const P2_BINDINGS: BindingSet = {
+  up: ['ArrowUp'],
+  down: ['ArrowDown'],
+  left: ['ArrowLeft'],
+  right: ['ArrowRight'],
+  fire: ['Numpad1', 'Comma'],
+  alt: ['Numpad2', 'Period'],
+  power: ['Numpad3', 'Semicolon'],
+};
+
 const GLOBAL = {
   confirm: ['Enter', 'NumpadEnter'],
   pause: ['KeyP', 'Escape'],
@@ -90,6 +112,17 @@ export class InputManager {
   private bindings: Record<string, BindingSet> = { p1: P1_BINDINGS };
   /** Seat → gamepad index. Co-op seats line up with connected pads. */
   private padSeat: Record<string, number> = { p1: 0, p2: 1 };
+
+  /** Swap the keyboard bindings for co-op: P1 keeps WASD, P2 takes over
+   *  the arrows. Call before attaching seats; idempotent. */
+  setCoop(on: boolean): void {
+    this.bindings = on ? { p1: P1_COOP, p2: P2_BINDINGS } : { p1: P1_BINDINGS };
+  }
+
+  /** Title-screen co-op toggle (C), consume-once. */
+  coopToggle(): boolean {
+    return this.consume(['KeyC']);
+  }
   /** Per-pad previous button states, for edge detection. */
   private padPrev = new Map<number, boolean[]>();
   /** Buttons pressed this frame across all pads (edge-triggered globals). */

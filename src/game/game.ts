@@ -21,7 +21,13 @@ import { applyDraft, rollDraftOptions } from '../sim/drafts';
 import { tryPurchase } from '../sim/economy';
 import { ReplayRecorder, replayMission, type ReplayData } from '../sim/replay';
 import { STEP, stepSim } from '../sim/sim';
-import { addPlayer, createWorld, refreshPlayerStats, type World } from '../sim/world';
+import {
+  addPlayer,
+  createWorld,
+  refreshPlayerStats,
+  type InputState,
+  type World,
+} from '../sim/world';
 import { Hud } from '../ui/hud';
 import { Screens } from '../ui/screens';
 import { ShopView } from '../ui/shop';
@@ -58,6 +64,8 @@ export class Game {
   private transitionT = 0;
   /** Title-screen difficulty choice; the last session's pick if remembered. */
   private difficultyId = 'pilot';
+  /** Local co-op: two seats on one keyboard/pads, toggled on the title. */
+  private coop = false;
   /** Trace of the mission in flight (bug-report fodder). */
   private recorder: ReplayRecorder | null = null;
   /** Seed of the run in flight; replays are keyed to it. */
@@ -127,6 +135,12 @@ export class Game {
           this.saveDifficulty();
           this.audio.ui();
         }
+        if (this.input.coopToggle()) {
+          this.coop = !this.coop;
+          this.input.setCoop(this.coop);
+          this.screens.setCoop(this.coop);
+          this.audio.ui();
+        }
         if (this.input.confirm()) this.beginRun();
         if (this.input.verify()) this.verifyReplay();
         break;
@@ -164,7 +178,8 @@ export class Game {
       this.world.hitStop = Math.max(0, this.world.hitStop - realDt);
     } else {
       this.acc += realDt;
-      const inputs = { p1: this.input.state('p1') };
+      const inputs: Record<string, InputState> = { p1: this.input.state('p1') };
+      if (this.coop) inputs.p2 = this.input.state('p2');
       let steps = 0;
       while (this.acc >= STEP && steps < MAX_STEPS_PER_FRAME) {
         stepSim(this.world, STEP, inputs);
@@ -318,6 +333,7 @@ export class Game {
     this.replaySeed = (Math.random() * 0x7fffffff) | 0;
     this.world = createWorld(this.replaySeed, this.difficultyId);
     addPlayer(this.world, 'p1', 'raptor');
+    if (this.coop) addPlayer(this.world, 'p2', 'raptor');
     this.enterMission();
   }
 
@@ -381,12 +397,14 @@ export class Game {
     if (index < 0 || index >= ups.length) return;
     const def = ups[index];
     const level = this.world.run.upgradeLevels[def.id] ?? 0;
-    const result = tryPurchase(this.world.run.credits, def, level);
+    // The shop seat pays: seat one operates the hangar.
+    const seat = this.world.players[0];
+    const result = tryPurchase(seat.credits, def, level);
     if (result.reason !== 'ok') {
       this.audio.denied();
       return;
     }
-    this.world.run.credits = result.credits;
+    seat.credits = result.credits;
     this.world.run.upgradeLevels[def.id] = result.level;
     this.audio.ui();
 

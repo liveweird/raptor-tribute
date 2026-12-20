@@ -12,6 +12,7 @@ export class Screens {
   private over: HTMLElement;
   private draft: HTMLElement;
   private diffRow: HTMLElement;
+  private coopRow: HTMLElement;
   private notice: HTMLElement;
   private noticeTimer: number | undefined;
 
@@ -22,6 +23,7 @@ export class Screens {
       <h1>RAPTOR<br/>TRIBUTE</h1>
       <p class="tag">a vertical-slice tribute to Raptor &amp; Tyrian</p>
       <div class="diff-row"></div>
+      <p class="coop-row">2P CO-OP — C</p>
       <p class="press">PRESS <b>ENTER</b> TO LAUNCH</p>
       <div class="controls">
         <span>MOVE — WASD / arrows / stick</span>
@@ -29,12 +31,14 @@ export class Screens {
         <span>POWER-UPS — SPACE / X</span>
         <span>ALT FIRE — K (hold) / LB</span>
         <span>DIFFICULTY — ← → / 1-3</span>
+        <span>CO-OP — C (P2: arrows + ,/./;)</span>
         <span>PAUSE — P / START</span>
         <span>MUTE — M</span>
         <span>REPLAY CHECK — R</span>
       </div>
       <p class="notice hidden"></p>`;
     this.diffRow = this.title.querySelector('.diff-row')!;
+    this.coopRow = this.title.querySelector('.coop-row')!;
     this.notice = this.title.querySelector('.notice')!;
     parent.appendChild(this.title);
     this.setDifficulty('pilot');
@@ -77,6 +81,12 @@ export class Screens {
       })
       .join('');
     this.diffRow.innerHTML = chips;
+  }
+
+  /** Light the co-op toggle on the title while two seats are armed. */
+  setCoop(on: boolean): void {
+    this.coopRow.classList.toggle('on', on);
+    this.coopRow.textContent = on ? '2P CO-OP — ON' : '2P CO-OP — C';
   }
 
   hideAll(): void {

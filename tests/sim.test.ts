@@ -101,7 +101,7 @@ function pickupAt(
   kind: PickupEntity['kind'],
   x: number,
   z: number,
-  opts: { powerUpId?: string; weaponId?: string } = {},
+  opts: { powerUpId?: string; weaponId?: string; value?: number } = {},
 ): void {
   world.pickups.push({
     id: world.nextId++,
@@ -110,7 +110,7 @@ function pickupAt(
     z,
     vx: 0,
     vz: 0,
-    value: 0,
+    value: opts.value ?? 0,
     powerUpId: opts.powerUpId,
     weaponId: opts.weaponId,
     t: 0,
@@ -234,7 +234,13 @@ describe('simulation smoke', () => {
       const world = freshWorld();
       tick(world, 8, { p1: FIRING });
       const p = world.players[0];
-      return [p.x, p.z, world.run.credits, world.run.score, world.enemies.length].join(',');
+      return [
+        p.x,
+        p.z,
+        world.players.map((pl) => pl.credits).join('+'),
+        world.run.score,
+        world.enemies.length,
+      ].join(',');
     };
     expect(run()).toBe(run());
   });
@@ -1501,5 +1507,62 @@ describe('kill chains', () => {
     startMission(world); // the next sortie begins
     expect(world.run.comboCount).toBe(0);
     expect(world.run.comboT).toBe(0);
+  });
+});
+
+describe('two-player co-op', () => {
+  /** Two raptors, side by side: the co-op field setup. */
+  const coopWorld = (): World => {
+    const world = createWorld(1234);
+    addPlayer(world, 'p1', 'raptor');
+    addPlayer(world, 'p2', 'raptor');
+    startMission(world);
+    return world;
+  };
+
+  it('each seat answers to its own input only', () => {
+    const world = coopWorld();
+    const [p1, p2] = world.players;
+    tick(world, 0.5, { p2: { ...NO_INPUT, right: true } });
+    expect(p2.x).toBeGreaterThan(0); // seat two flew right…
+    expect(p1.x).toBe(-1.5); // …while seat one held station
+    tick(world, 0.5, { p1: { ...NO_INPUT, right: true } });
+    expect(p1.x).toBeGreaterThan(-1.5);
+    expect(p2.x).toBeGreaterThan(0); // seat two kept its own heading
+  });
+
+  it('credits go to the seat that collects them', () => {
+    const world = coopWorld();
+    const [p1, p2] = world.players;
+    // Parked right on seat two: only it is close enough to claim.
+    pickupAt(world, 'credit', p2.x + 0.4, p2.z, { value: 7 });
+    tick(world, 0.5);
+    expect(p2.credits).toBe(7);
+    expect(p1.credits).toBe(0);
+  });
+
+  it('friendly fire is off: a fuel blast never scorches a co-op seat', () => {
+    const world = coopWorld();
+    for (const p of world.players) p.invuln = 0; // spawn protection would swallow the blast
+    const def = content.enemies.get('centipede')!;
+    // Midway between the seats — the same setup that scorches seat one
+    // in a solo run.
+    const e = spawnEnemy(world, def, 0, world.players[0].z - 2, 1);
+    const fuel = e.segments.find((s) => s.def.role === 'fuel')!;
+    const before = world.players.map((p) => p.hull);
+    damageSegment(world, e, fuel, 999);
+    expect(fuel.dead).toBe(true);
+    expect(hasEvent(world, 'blast')).toBe(true); // the blast still lights up
+    expect(world.players.map((p) => p.hull)).toEqual(before); // nobody scorched
+  });
+
+  it('the run ends only when every seat is down', () => {
+    const world = coopWorld();
+    for (const p of world.players) p.invuln = 0;
+    hurtPlayer(world, world.players[0], 99999);
+    expect(world.players[0].alive).toBe(false);
+    expect(world.over).toBe('none'); // seat two is still flying
+    hurtPlayer(world, world.players[1], 99999);
+    expect(world.over).toBe('gameover');
   });
 });

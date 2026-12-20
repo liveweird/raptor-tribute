@@ -240,11 +240,15 @@ export function damageSegment(
   if (s.def.role === 'fuel') {
     // Fuel piece: detonate, scorching any player caught close by.
     world.events.push({ t: 'blast', x: s.x, z: s.z, radius: FUEL_BLAST_RADIUS, color: '#ffa502' });
-    for (const p of world.players) {
-      if (!p.alive || p.invuln > 0) continue;
-      const r = FUEL_BLAST_RADIUS + p.ship.radius;
-      if ((p.x - s.x) ** 2 + (p.z - s.z) ** 2 > r * r) continue;
-      hurtPlayer(world, p, FUEL_BLAST_DAMAGE);
+    // Friendly fire is off in co-op: the blast still lights up, but it
+    // never scorches a seat other than its own.
+    if (world.players.length === 1) {
+      for (const p of world.players) {
+        if (!p.alive || p.invuln > 0) continue;
+        const r = FUEL_BLAST_RADIUS + p.ship.radius;
+        if ((p.x - s.x) ** 2 + (p.z - s.z) ** 2 > r * r) continue;
+        hurtPlayer(world, p, FUEL_BLAST_DAMAGE);
+      }
     }
   }
   if (e.segments.every((seg) => seg.dead)) killEnemy(world, e);
@@ -432,7 +436,8 @@ export function stepPickups(world: World, dt: number): void {
       pk.dead = true;
       switch (pk.kind) {
         case 'credit':
-          world.run.credits += pk.value;
+          // Split wallets: the seat that collects keeps the credits.
+          p.credits += pk.value;
           break;
         case 'repair':
           p.hull = Math.min(p.maxHull, p.hull + pk.value);

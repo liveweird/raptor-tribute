@@ -156,9 +156,8 @@ describe('replay verification', () => {
     expect(Object.keys(result.world.run.draftLevels).length).toBe(1);
   });
 
-  it('carries run state (upgrades, credits, mission index) into the replay', () => {
+  it('carries run state (upgrades, mission index) into the replay', () => {
     const world = createWorld(1234);
-    world.run.credits = 250;
     world.run.upgradeLevels = { hull: 2 };
     world.run.unlockedWeapons = ['railgun'];
     world.run.missionIndex = 3;
@@ -166,11 +165,29 @@ describe('replay verification', () => {
     const snapshot = JSON.parse(JSON.stringify(world.run));
     const fresh = createWorld(1234);
     applyRunSnapshot(fresh, world.run);
-    expect(fresh.run.credits).toBe(250);
     expect(fresh.run.upgradeLevels).toEqual({ hull: 2 });
     expect(fresh.run.unlockedWeapons).toEqual(['railgun']);
     expect(fresh.run.missionIndex).toBe(3);
     expect(fresh.run.sector).toBe(2);
     expect(snapshot).toEqual(fresh.run);
+  });
+
+  it('carries each seat wallet into the replay', () => {
+    const world = createWorld(77);
+    addPlayer(world, 'p1', 'raptor');
+    addPlayer(world, 'p2', 'raptor');
+    world.players[0].credits = 250;
+    world.players[1].credits = 40;
+    const rec = ReplayRecorder.begin(world, 77, 'pilot');
+    startMission(world);
+    for (let i = 0; i < 30; i++) {
+      const inputs = { p1: NO_INPUT, p2: NO_INPUT };
+      stepSim(world, STEP, inputs);
+      rec.capture(inputs);
+    }
+    const result = replayMission(rec.data());
+    expect(result.ok).toBe(true);
+    expect(result.world.players[0].credits).toBe(250);
+    expect(result.world.players[1].credits).toBe(40);
   });
 });

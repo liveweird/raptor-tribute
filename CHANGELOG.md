@@ -6,6 +6,20 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-20
+
+### Added
+
+- Local 2-player co-op: press **C** on the title to arm seat two. P1
+  keeps WASD, P2 takes the arrows plus numpad (or ,/./;) — or a second
+  gamepad on pad 1. Shared fixed camera, spawn protection and the draft
+  flow carry over untouched.
+- Friendly fire is off: fuel blasts still light up in co-op, but they
+  never scorch a seat.
+- Split credit wallets: each seat keeps what it collects; the shop is
+  operated (and paid) by seat one, and the HUD shows both hulls and both
+  wallets. Wallets ride along in the replay trace.
+
 ## [0.25.0] - 2026-12-20
 
 ### Added

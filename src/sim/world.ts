@@ -344,6 +344,8 @@ export interface PlayerEntity {
   shieldDelay: number;
   /** Companion-dron missile salvo timer. */
   companionTimer: number;
+  /** Per-seat credit wallet: the collector keeps what it picks up. */
+  credits: number;
 }
 
 export type GameEvent =
@@ -402,7 +404,6 @@ export interface RunState {
   missionIndex: number;
   /** Loop counter: each full mission cycle scales enemies up. */
   sector: number;
-  credits: number;
   score: number;
   upgradeLevels: Record<string, number>;
   /** Weapons unlocked in the shop; they drop as pickups, never auto-equip. */
@@ -464,7 +465,6 @@ export function createWorld(seed = 1337, difficultyId = 'pilot'): World {
     run: {
       missionIndex: 0,
       sector: 1,
-      credits: 0,
       score: 0,
       upgradeLevels: {},
       unlockedWeapons: [],
@@ -521,6 +521,7 @@ export function addPlayer(world: World, playerId: string, shipId: string): Playe
     shield: 0,
     shieldDelay: 0,
     companionTimer: 0,
+    credits: 0,
   };
   world.players.push(player);
   return player;
