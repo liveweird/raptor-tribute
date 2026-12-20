@@ -7,7 +7,7 @@ Done items get removed (history lives in CHANGELOG / git tags).
 
 ## Fun milestones
 
-- [new] Meta progression: persistent hangar between runs (ship choice, starting loadout), challenge modes.
+_(empty — every Fun milestone shipped; history lives in CHANGELOG / git tags)_
 
 ## Tech
 

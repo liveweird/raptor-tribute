@@ -6,6 +6,22 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-20
+
+### Added
+
+- Meta progression — the hangar:
+  - **Ship choice** — three flyable hulls now: the HT-3 "Hornet" Striker
+    (fast, fragile), the RT-7 "Talon" Interceptor and the BS-9 "Bastion"
+    Gunship (slow, armored). Cycle with **V** on the title; the pick is
+    remembered between sessions.
+  - **Starting loadouts** — Standard, Scavenger (+250 credits) and
+    Ironhide (+30 hull). Cycle with **B**; also remembered.
+  - **Challenge modes** — cycle with **X**: Standard, Iron Wing (enemies
+    +30% hull, kills pay ×1.5) and Bounty Run (tougher hulls, double
+    pay). The game-over screen shows the challenge flown; the replay
+    trace carries it too.
+
 ## [0.26.0] - 2026-12-20
 
 ### Added

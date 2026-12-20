@@ -123,6 +123,21 @@ export class InputManager {
   coopToggle(): boolean {
     return this.consume(['KeyC']);
   }
+
+  /** Title-screen hull cycle (V), consume-once. */
+  hullToggle(): boolean {
+    return this.consume(['KeyV']);
+  }
+
+  /** Title-screen loadout cycle (B), consume-once. */
+  loadoutToggle(): boolean {
+    return this.consume(['KeyB']);
+  }
+
+  /** Title-screen challenge cycle (X), consume-once. */
+  challengeToggle(): boolean {
+    return this.consume(['KeyX']);
+  }
   /** Per-pad previous button states, for edge detection. */
   private padPrev = new Map<number, boolean[]>();
   /** Buttons pressed this frame across all pads (edge-triggered globals). */

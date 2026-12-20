@@ -190,4 +190,19 @@ describe('replay verification', () => {
     expect(result.world.players[0].credits).toBe(250);
     expect(result.world.players[1].credits).toBe(40);
   });
+
+  it('the trace carries its challenge mode', () => {
+    const world = createWorld(55, 'pilot', 'bounty');
+    addPlayer(world, 'p1', 'raptor');
+    const rec = ReplayRecorder.begin(world, 55, 'pilot');
+    startMission(world);
+    for (let i = 0; i < 20; i++) {
+      const inputs = { p1: NO_INPUT };
+      stepSim(world, STEP, inputs);
+      rec.capture(inputs);
+    }
+    const result = replayMission(rec.data());
+    expect(result.ok).toBe(true);
+    expect(result.world.challenge.id).toBe('bounty');
+  });
 });

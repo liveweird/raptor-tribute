@@ -1566,3 +1566,53 @@ describe('two-player co-op', () => {
     expect(world.over).toBe('gameover');
   });
 });
+
+describe('hangar loadouts', () => {
+  it('the Ironhide plating rides on the hull and survives a refresh', () => {
+    const world = createWorld(1234);
+    const p = addPlayer(world, 'p1', 'raptor', 30);
+    expect(p.maxHull).toBe(p.stats.maxHull + 30);
+    expect(p.hull).toBe(p.maxHull);
+    // A shop purchase re-derives stats: the plating must not evaporate.
+    world.run.upgradeLevels.armor = 1;
+    refreshPlayerStats(world);
+    expect(p.maxHull).toBe(p.stats.maxHull + 30);
+    expect(p.hull).toBe(p.maxHull); // grew with the plating, never healed
+  });
+
+  it('a plain launch carries no plating', () => {
+    const world = createWorld(1234);
+    const p = addPlayer(world, 'p1', 'raptor');
+    expect(p.metaHull).toBe(0);
+    expect(p.maxHull).toBe(p.stats.maxHull);
+  });
+});
+
+describe('challenge modes', () => {
+  it('Iron Wing toughens hulls and fattens the purse', () => {
+    const world = createWorld(1234, 'pilot', 'iron_wing');
+    addPlayer(world, 'p1', 'raptor');
+    startMission(world);
+    const def = content.enemies.get('wasp')!;
+    const e = spawnEnemy(world, def, -4, -14, 1);
+    expect(e.maxHp).toBe(Math.round(def.hull * 1.3));
+    const s0 = world.run.score;
+    bulletAt(world, e.x, e.z, 999, { hp: 0 });
+    tick(world, STEP);
+    expect(e.dead).toBe(true);
+    expect(world.run.score - s0).toBe(Math.round(def.score * 1.5));
+  });
+
+  it('Standard flies by the book', () => {
+    const world = createWorld(1234);
+    addPlayer(world, 'p1', 'raptor');
+    startMission(world);
+    const def = content.enemies.get('wasp')!;
+    const e = spawnEnemy(world, def, -4, -14, 1);
+    expect(e.maxHp).toBe(def.hull);
+    const s0 = world.run.score;
+    bulletAt(world, e.x, e.z, 999, { hp: 0 });
+    tick(world, STEP);
+    expect(world.run.score - s0).toBe(def.score);
+  });
+});

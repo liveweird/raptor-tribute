@@ -27,6 +27,41 @@ describe('content registry', () => {
     }
   });
 
+  it('the hangar roster is a real spread of hulls', () => {
+    expect(content.allShips.length).toBeGreaterThanOrEqual(3);
+    // Every hull flies differently: distinct speed, hull and mesh.
+    const speeds = new Set(content.allShips.map((s) => s.speed));
+    const hulls = new Set(content.allShips.map((s) => s.hull));
+    const meshes = new Set(content.allShips.map((s) => s.mesh));
+    expect(speeds.size).toBe(content.allShips.length);
+    expect(hulls.size).toBe(content.allShips.length);
+    expect(meshes.size).toBe(content.allShips.length);
+  });
+
+  it('loadout kits have unique ids and honest bonuses', () => {
+    const ids = new Set(content.allLoadouts.map((l) => l.id));
+    expect(ids.size).toBe(content.allLoadouts.length);
+    expect(content.allLoadouts.some((l) => l.id === 'standard')).toBe(true);
+    const standard = content.allLoadouts.find((l) => l.id === 'standard')!;
+    expect(standard.hullBonus ?? 0).toBe(0);
+    expect(standard.creditBonus ?? 0).toBe(0);
+    for (const l of content.allLoadouts) {
+      expect((l.hullBonus ?? 0) + (l.creditBonus ?? 0)).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  it('challenge modes are honest multipliers', () => {
+    const ids = new Set(content.allChallenges.map((c) => c.id));
+    expect(ids.size).toBe(content.allChallenges.length);
+    const standard = content.challenges.get('standard')!;
+    expect(standard.enemyHp).toBe(1);
+    expect(standard.score).toBe(1);
+    for (const c of content.allChallenges) {
+      expect(c.enemyHp).toBeGreaterThan(0);
+      expect(c.score).toBeGreaterThan(0);
+    }
+  });
+
   it('enemies with guns define a fire rate and known weapon', () => {
     for (const e of content.enemies.values()) {
       if (e.weapon) {

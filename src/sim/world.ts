@@ -8,6 +8,7 @@
 import type { RNG } from '../core/rng';
 import { makeRng } from '../core/rng';
 import { content } from '../content/registry';
+import type { Challenge } from '../content/registry';
 import type {
   Boss,
   Difficulty,
@@ -346,6 +347,8 @@ export interface PlayerEntity {
   companionTimer: number;
   /** Per-seat credit wallet: the collector keeps what it picks up. */
   credits: number;
+  /** Hangar loadout bonus: flat hull granted at launch, survives refresh. */
+  metaHull: number;
 }
 
 export type GameEvent =
@@ -427,6 +430,8 @@ export interface World {
   bounds: Bounds;
   /** Difficulty knobs applied across the sim (title-screen choice). */
   difficulty: Difficulty;
+  /** Challenge-mode rule modifiers layered on the run (title-screen pick). */
+  challenge: Challenge;
   players: PlayerEntity[];
   enemies: EnemyEntity[];
   /** Player-owned bullets. */
@@ -446,14 +451,17 @@ export interface World {
   nextId: number;
 }
 
-export function createWorld(seed = 1337, difficultyId = 'pilot'): World {
+export function createWorld(seed = 1337, difficultyId = 'pilot', challengeId = 'standard'): World {
   const difficulty = content.difficulties.get(difficultyId);
   if (!difficulty) throw new Error(`[sim] unknown difficulty "${difficultyId}"`);
+  const challenge = content.challenges.get(challengeId);
+  if (!challenge) throw new Error(`[sim] unknown challenge "${challengeId}"`);
   return {
     time: 0,
     rng: makeRng(seed),
     bounds: { ...PLAY_BOUNDS },
     difficulty,
+    challenge,
     players: [],
     enemies: [],
     bullets: [],
@@ -484,7 +492,12 @@ export function createWorld(seed = 1337, difficultyId = 'pilot'): World {
 }
 
 /** Add a player seat. Ids are stable ('p1', 'p2', ...). */
-export function addPlayer(world: World, playerId: string, shipId: string): PlayerEntity {
+export function addPlayer(
+  world: World,
+  playerId: string,
+  shipId: string,
+  metaHull = 0,
+): PlayerEntity {
   const ship = content.ships.get(shipId);
   if (!ship) throw new Error(`[sim] unknown ship "${shipId}"`);
   const stats = computeStats(ship, world.run.upgradeLevels, world.run.draftLevels);
@@ -497,8 +510,9 @@ export function addPlayer(world: World, playerId: string, shipId: string): Playe
     z: world.bounds.maxZ - 3.5,
     vx: 0,
     vz: 0,
-    hull: stats.maxHull,
-    maxHull: stats.maxHull,
+    hull: stats.maxHull + metaHull,
+    maxHull: stats.maxHull + metaHull,
+    metaHull,
     stats,
     weapons,
     cooldowns: Object.fromEntries(weapons.map((w) => [w, 0])),
@@ -540,7 +554,7 @@ export function refreshPlayerStats(world: World): void {
     const prevMax = p.maxHull;
     const prevShieldMax = p.stats.shieldMax;
     p.stats = computeStats(p.ship, world.run.upgradeLevels, world.run.draftLevels);
-    p.maxHull = p.stats.maxHull;
+    p.maxHull = p.stats.maxHull + p.metaHull;
     // Keep the hull delta when max hull grows; never heal on purchase.
     if (p.maxHull > prevMax) p.hull += p.maxHull - prevMax;
     p.hull = Math.min(p.hull, p.maxHull);

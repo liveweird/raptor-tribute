@@ -464,6 +464,12 @@
   justify-content: center;
   margin-top: 18px;
 }
+.hangar-row {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  margin-top: 10px;
+}
 .diff-chip {
   padding: 5px 14px;
   border: 1px solid rgba(255, 255, 255, 0.3);

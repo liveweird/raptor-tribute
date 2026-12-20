@@ -42,6 +42,8 @@ const MAX_STEPS_PER_FRAME = 5;
 const REPLAY_KEY = 'raptor.replay.v1';
 /** localStorage key for the difficulty chosen in the last session. */
 const DIFFICULTY_KEY = 'raptor.difficulty.v1';
+/** localStorage key for the hangar: hull + loadout picks. */
+const HANGAR_KEY = 'raptor.hangar.v1';
 
 export class Game {
   private world: World;
@@ -66,6 +68,11 @@ export class Game {
   private difficultyId = 'pilot';
   /** Local co-op: two seats on one keyboard/pads, toggled on the title. */
   private coop = false;
+  /** The hangar: hull and loadout carried between sessions. */
+  private hangarShip = 'raptor';
+  private hangarLoadout = 'standard';
+  /** Title-screen challenge pick; Standard until changed. */
+  private challengeId = 'standard';
   /** Trace of the mission in flight (bug-report fodder). */
   private recorder: ReplayRecorder | null = null;
   /** Seed of the run in flight; replays are keyed to it. */
@@ -85,6 +92,7 @@ export class Game {
     });
     this.screens = new Screens(container);
     this.restoreDifficulty();
+    this.restoreHangar();
     this.hud.setVisible(false);
     this.screens.showTitle();
 
@@ -139,6 +147,29 @@ export class Game {
           this.coop = !this.coop;
           this.input.setCoop(this.coop);
           this.screens.setCoop(this.coop);
+          this.audio.ui();
+        }
+        if (this.input.hullToggle()) {
+          const ids = content.allShips.map((s) => s.id);
+          const i = ids.indexOf(this.hangarShip);
+          this.hangarShip = ids[(i + 1) % ids.length];
+          this.screens.setHangar(this.hangarShip, this.hangarLoadout);
+          this.saveHangar();
+          this.audio.ui();
+        }
+        if (this.input.loadoutToggle()) {
+          const ids = content.allLoadouts.map((l) => l.id);
+          const i = ids.indexOf(this.hangarLoadout);
+          this.hangarLoadout = ids[(i + 1) % ids.length];
+          this.screens.setHangar(this.hangarShip, this.hangarLoadout);
+          this.saveHangar();
+          this.audio.ui();
+        }
+        if (this.input.challengeToggle()) {
+          const ids = content.allChallenges.map((c) => c.id);
+          const i = ids.indexOf(this.challengeId);
+          this.challengeId = ids[(i + 1) % ids.length];
+          this.screens.setChallenge(this.challengeId);
           this.audio.ui();
         }
         if (this.input.confirm()) this.beginRun();
@@ -331,9 +362,15 @@ export class Game {
   private beginRun(): void {
     this.audio.unlock();
     this.replaySeed = (Math.random() * 0x7fffffff) | 0;
-    this.world = createWorld(this.replaySeed, this.difficultyId);
-    addPlayer(this.world, 'p1', 'raptor');
-    if (this.coop) addPlayer(this.world, 'p2', 'raptor');
+    this.world = createWorld(this.replaySeed, this.difficultyId, this.challengeId);
+    // The hangar flies: chosen hull + loadout kit, both seats armed.
+    const kit = content.allLoadouts.find((l) => l.id === this.hangarLoadout);
+    const metaHull = kit?.hullBonus ?? 0;
+    addPlayer(this.world, 'p1', this.hangarShip, metaHull);
+    if (this.coop) addPlayer(this.world, 'p2', this.hangarShip, metaHull);
+    if (kit?.creditBonus) {
+      for (const p of this.world.players) p.credits = kit.creditBonus;
+    }
     this.enterMission();
   }
 
@@ -500,6 +537,34 @@ export class Game {
       localStorage.setItem(DIFFICULTY_KEY, this.difficultyId);
     } catch {
       // Storage unavailable: the choice just won't persist.
+    }
+  }
+
+  /** Pick up the hangar from the last session, if any. */
+  private restoreHangar(): void {
+    try {
+      const raw = localStorage.getItem(HANGAR_KEY);
+      if (!raw) return;
+      const saved = JSON.parse(raw) as { ship?: string; loadout?: string };
+      if (saved.ship && content.ships.has(saved.ship)) this.hangarShip = saved.ship;
+      if (saved.loadout && content.allLoadouts.some((l) => l.id === saved.loadout)) {
+        this.hangarLoadout = saved.loadout;
+      }
+    } catch {
+      // Storage unavailable or corrupt: the default hangar flies.
+    }
+    this.screens.setHangar(this.hangarShip, this.hangarLoadout);
+  }
+
+  /** Remember the hangar for the next session. */
+  private saveHangar(): void {
+    try {
+      localStorage.setItem(
+        HANGAR_KEY,
+        JSON.stringify({ ship: this.hangarShip, loadout: this.hangarLoadout }),
+      );
+    } catch {
+      // Storage unavailable: the hangar just won't persist.
     }
   }
 

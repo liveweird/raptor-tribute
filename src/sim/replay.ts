@@ -93,6 +93,8 @@ export interface ReplayData {
   version: 1;
   seed: number;
   difficultyId: string;
+  /** Challenge mode the run flew (optional: older traces flew Standard). */
+  challengeId?: string;
   /** RNG stream position at mission start (retries resume mid-stream). */
   rng: number;
   /** Run state at mission start — upgrades, credits, mission index, … */
@@ -202,6 +204,7 @@ export class ReplayRecorder {
     private world: World,
     private seed: number,
     private difficultyId: string,
+    private challengeId: string,
     private rng: number,
     private run: RunState,
     private seats: Array<{ id: string; ship: string; credits: number }>,
@@ -214,6 +217,7 @@ export class ReplayRecorder {
       world,
       seed,
       difficultyId,
+      world.challenge.id,
       world.rng.state(),
       JSON.parse(JSON.stringify(world.run)) as RunState,
       world.players.map((p) => ({ id: p.id, ship: p.ship.id, credits: p.credits })),
@@ -254,6 +258,7 @@ export class ReplayRecorder {
       version: 1,
       seed: this.seed,
       difficultyId: this.difficultyId,
+      challengeId: this.challengeId,
       rng: this.rng,
       run: this.run,
       seats: this.seats.map((s) => ({ ...s, runs: rleEncode(this.codes.get(s.id) ?? []) })),
@@ -285,7 +290,7 @@ export interface ReplayResult {
 
 /** Re-simulate a recorded mission from scratch and verify its hash. */
 export function replayMission(data: ReplayData): ReplayResult {
-  const world = createWorld(data.seed, data.difficultyId);
+  const world = createWorld(data.seed, data.difficultyId, data.challengeId ?? 'standard');
   applyRunSnapshot(world, data.run);
   for (const seat of data.seats) {
     const pl = addPlayer(world, seat.id, seat.ship);

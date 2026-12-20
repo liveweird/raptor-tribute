@@ -82,6 +82,77 @@ export function buildActorVisual(kind: string, color: string): ActorVisual {
       g.add(nose, wing, fin, cockpit, engineL, engineR);
       break;
     }
+    case 'striker': {
+      // Hornet: slim needle hull, swept canards, twin micro-thrusters —
+      // built for speed, armour be damned.
+      const hull = std('#d8cfa8', { metalness: 0.6, roughness: 0.3 });
+      const needle = mesh(new THREE.ConeGeometry(0.18, 1.9, 5), hull, 0, 0.1, -0.45);
+      needle.rotation.x = -Math.PI / 2;
+      const wingGeo = new THREE.BoxGeometry(1.5, 0.05, 0.34);
+      const wingL = mesh(wingGeo, hull, -0.42, 0.06, 0.28);
+      wingL.rotation.y = -0.7;
+      const wingR = mesh(wingGeo, hull, 0.42, 0.06, 0.28);
+      wingR.rotation.y = 0.7;
+      const canopy = mesh(
+        new THREE.SphereGeometry(0.1, 10, 8),
+        glow('#ffe27a', 1.8),
+        0,
+        0.18,
+        -0.3,
+      );
+      const thrL = mesh(
+        new THREE.CylinderGeometry(0.06, 0.09, 0.4, 8),
+        glow('#ff7a3d', 3),
+        -0.2,
+        0.06,
+        0.66,
+      );
+      const thrR = thrL.clone();
+      thrR.position.x = 0.2;
+      thrL.rotation.x = thrR.rotation.x = Math.PI / 2;
+      g.add(needle, wingL, wingR, canopy, thrL, thrR);
+      break;
+    }
+    case 'gunship': {
+      // Bastion: broad boxy hull, sponson guns, heavy sub-light drives —
+      // a flying bunker.
+      const hull = std('#8f9aa8', { metalness: 0.7, roughness: 0.45 });
+      const body = mesh(new THREE.BoxGeometry(1.1, 0.34, 1.5), hull, 0, 0.12, 0);
+      const nose = mesh(new THREE.ConeGeometry(0.3, 0.7, 6), hull, 0, 0.1, -1);
+      nose.rotation.x = -Math.PI / 2;
+      const sponL = mesh(new THREE.BoxGeometry(0.24, 0.24, 0.9), hull, -0.72, 0.1, -0.1);
+      const sponR = sponL.clone();
+      sponR.position.x = 0.72;
+      const turretL = mesh(
+        new THREE.CylinderGeometry(0.05, 0.05, 0.5, 6),
+        glow('#9ad0ff', 1.2),
+        -0.72,
+        0.12,
+        -0.6,
+      );
+      turretL.rotation.x = Math.PI / 2;
+      const turretR = turretL.clone();
+      turretR.position.x = 0.72;
+      const cockpit = mesh(
+        new THREE.SphereGeometry(0.14, 10, 8),
+        glow('#7df9ff', 1.6),
+        0,
+        0.3,
+        -0.45,
+      );
+      const driveL = mesh(
+        new THREE.CylinderGeometry(0.16, 0.2, 0.4, 8),
+        glow('#ff9d4d', 2.2),
+        -0.35,
+        0.08,
+        0.85,
+      );
+      const driveR = driveL.clone();
+      driveR.position.x = 0.35;
+      driveL.rotation.x = driveR.rotation.x = Math.PI / 2;
+      g.add(body, nose, sponL, sponR, turretL, turretR, cockpit, driveL, driveR);
+      break;
+    }
     case 'drone': {
       // Attack drone: angular core, four rotor pods, hot sensor eye.
       const hull = std(color, { metalness: 0.55, roughness: 0.35 });

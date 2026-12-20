@@ -34,10 +34,11 @@ export function currentMission(world: World): Mission {
 export const hpScale = (world: World): number => 1 + 0.4 * (world.run.sector - 1);
 
 export function spawnEnemy(world: World, def: Enemy, x: number, z: number, scale = 1): EnemyEntity {
-  // Difficulty toughens or softens every hull, mobs included.
-  const hp = Math.round(def.hull * scale * world.difficulty.hp);
+  // Difficulty toughens or softens every hull, mobs included; challenge
+  // modes layer their own multiplier on top.
+  const hp = Math.round(def.hull * scale * world.difficulty.hp * world.challenge.enemyHp);
   const segments = def.segments.map((seg, i) => {
-    const segHp = Math.round(seg.hull * scale * world.difficulty.hp);
+    const segHp = Math.round(seg.hull * scale * world.difficulty.hp * world.challenge.enemyHp);
     return {
       id: world.nextId++,
       def: seg,

@@ -52,7 +52,64 @@ export interface Content {
   allDrafts: readonly Draft[];
   allPowerUps: readonly PowerUp[];
   allDifficulties: readonly Difficulty[];
+  allShips: readonly Ship[];
+  allLoadouts: readonly Loadout[];
+  challenges: ReadonlyMap<string, Challenge>;
+  allChallenges: readonly Challenge[];
 }
+
+/** A hangar starting-loadout kit: persistent bonuses applied at launch. */
+export interface Loadout {
+  id: string;
+  name: string;
+  desc: string;
+  /** Flat hull plating granted at launch. */
+  hullBonus?: number;
+  /** Credits granted at launch. */
+  creditBonus?: number;
+}
+
+/** Hangar kits, in title-screen cycle order. */
+export const LOADOUTS: Loadout[] = [
+  { id: 'standard', name: 'Standard', desc: 'No frills — a fresh hull, an empty wallet.' },
+  {
+    id: 'scavenger',
+    name: 'Scavenger',
+    desc: 'Launch with 250 credits in the wallet.',
+    creditBonus: 250,
+  },
+  { id: 'ironhide', name: 'Ironhide', desc: 'Launch with +30 hull plating.', hullBonus: 30 },
+];
+
+/** A challenge mode: world-level rule modifiers layered on a run. */
+export interface Challenge {
+  id: string;
+  name: string;
+  desc: string;
+  /** Enemy hull multiplier. */
+  enemyHp: number;
+  /** Score multiplier. */
+  score: number;
+}
+
+/** Challenge modes, in title-screen cycle order. */
+export const CHALLENGES: Challenge[] = [
+  { id: 'standard', name: 'Standard', desc: 'The rules as written.', enemyHp: 1, score: 1 },
+  {
+    id: 'iron_wing',
+    name: 'Iron Wing',
+    desc: 'Enemies hold +30% hull; every kill pays ×1.5.',
+    enemyHp: 1.3,
+    score: 1.5,
+  },
+  {
+    id: 'bounty',
+    name: 'Bounty Run',
+    desc: 'Tougher hulls, double the pay.',
+    enemyHp: 1.15,
+    score: 2,
+  },
+];
 
 function fail(what: string, detail: string): never {
   throw new Error(`[content] ${what}: ${detail}`);
@@ -176,6 +233,8 @@ function validateCrossReferences(): void {
 
 validateCrossReferences();
 
+const challengeById = new Map(CHALLENGES.map((c) => [c.id, c]));
+
 export const content: Content = {
   weapons: weaponById,
   ships: shipById,
@@ -193,4 +252,8 @@ export const content: Content = {
   allDrafts: DRAFTS,
   allPowerUps: POWERUPS,
   allDifficulties: DIFFICULTIES,
+  allShips: SHIPS,
+  allLoadouts: LOADOUTS,
+  challenges: challengeById,
+  allChallenges: CHALLENGES,
 };

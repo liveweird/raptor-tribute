@@ -13,6 +13,9 @@ export class Screens {
   private draft: HTMLElement;
   private diffRow: HTMLElement;
   private coopRow: HTMLElement;
+  private shipRow: HTMLElement;
+  private loadoutRow: HTMLElement;
+  private challengeRow: HTMLElement;
   private notice: HTMLElement;
   private noticeTimer: number | undefined;
 
@@ -23,6 +26,9 @@ export class Screens {
       <h1>RAPTOR<br/>TRIBUTE</h1>
       <p class="tag">a vertical-slice tribute to Raptor &amp; Tyrian</p>
       <div class="diff-row"></div>
+      <div class="hangar-row ships"></div>
+      <div class="hangar-row loadouts"></div>
+      <div class="hangar-row challenges"></div>
       <p class="coop-row">2P CO-OP — C</p>
       <p class="press">PRESS <b>ENTER</b> TO LAUNCH</p>
       <div class="controls">
@@ -31,6 +37,9 @@ export class Screens {
         <span>POWER-UPS — SPACE / X</span>
         <span>ALT FIRE — K (hold) / LB</span>
         <span>DIFFICULTY — ← → / 1-3</span>
+        <span>HULL — V</span>
+        <span>LOADOUT — B</span>
+        <span>CHALLENGE — X</span>
         <span>CO-OP — C (P2: arrows + ,/./;)</span>
         <span>PAUSE — P / START</span>
         <span>MUTE — M</span>
@@ -39,6 +48,9 @@ export class Screens {
       <p class="notice hidden"></p>`;
     this.diffRow = this.title.querySelector('.diff-row')!;
     this.coopRow = this.title.querySelector('.coop-row')!;
+    this.shipRow = this.title.querySelector('.hangar-row.ships')!;
+    this.loadoutRow = this.title.querySelector('.hangar-row.loadouts')!;
+    this.challengeRow = this.title.querySelector('.hangar-row.challenges')!;
     this.notice = this.title.querySelector('.notice')!;
     parent.appendChild(this.title);
     this.setDifficulty('pilot');
@@ -89,6 +101,35 @@ export class Screens {
     this.coopRow.textContent = on ? '2P CO-OP — ON' : '2P CO-OP — C';
   }
 
+  /** Highlight the chosen hull and loadout kit on the title hangar rows. */
+  setHangar(shipId: string, loadoutId: string): void {
+    const chips = (ids: readonly string[], sel: string, label: (id: string) => string) =>
+      ids
+        .map((id) => `<span class="diff-chip${id === sel ? ' selected' : ''}">${label(id)}</span>`)
+        .join('');
+    this.shipRow.innerHTML = chips(
+      content.allShips.map((s) => s.id),
+      shipId,
+      (id) => id.toUpperCase(),
+    );
+    this.loadoutRow.innerHTML = chips(
+      content.allLoadouts.map((l) => l.id),
+      loadoutId,
+      (id) => id.toUpperCase(),
+    );
+  }
+
+  /** Highlight the chosen challenge mode on the title. */
+  setChallenge(id: string): void {
+    const chips = content.allChallenges
+      .map(
+        (c) =>
+          `<span class="diff-chip${c.id === id ? ' selected' : ''}" title="${c.desc}">${c.name.toUpperCase()}</span>`,
+      )
+      .join('');
+    this.challengeRow.innerHTML = chips;
+  }
+
   hideAll(): void {
     this.title.classList.add('hidden');
     this.pause.classList.add('hidden');
@@ -106,6 +147,7 @@ export class Screens {
       <p class="stat">SCORE — ${world.run.score.toLocaleString('en-US')}</p>
       <p class="stat">SECTOR — ${world.run.sector}</p>
       <p class="stat">DIFFICULTY — ${world.difficulty.name.toUpperCase()}</p>
+      <p class="stat">CHALLENGE — ${world.challenge.name.toUpperCase()}</p>
       <p class="press">PRESS <b>ENTER</b> TO RETRY THE SORTIE</p>
       <p class="hint">upgrades &amp; credits are kept</p>`;
     this.over.classList.remove('hidden');

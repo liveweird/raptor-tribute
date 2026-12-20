@@ -197,7 +197,9 @@ export function killEnemy(world: World, e: EnemyEntity): void {
   // Kill chain: kills inside the window stack the score multiplier.
   world.run.comboCount = world.run.comboT > 0 ? world.run.comboCount + 1 : 1;
   world.run.comboT = COMBO_WINDOW;
-  world.run.score += Math.round(e.def.score * comboMult(world.run.comboCount));
+  world.run.score += Math.round(
+    e.def.score * comboMult(world.run.comboCount) * world.challenge.score,
+  );
   grantXp(world, e.def.score);
   world.events.push({
     t: 'kill',
@@ -299,7 +301,7 @@ export function damageBoss(world: World, boss: BossEntity, damage: number): numb
   boss.flash = 0.1;
   if (boss.hp > 0) return damage;
   boss.dead = true;
-  world.run.score += boss.def.score;
+  world.run.score += Math.round(boss.def.score * world.challenge.score);
   world.events.push({ t: 'bossDown', x: boss.x, z: boss.z });
   world.events.push({
     t: 'kill',
