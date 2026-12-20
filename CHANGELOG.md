@@ -6,6 +6,20 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-20
+
+### Changed
+
+- Vulcan specialization tuning:
+  - **Venom Rounds** poison 8 → 10 dmg/s per tier (max 30): poison cannot
+    touch bosses, so the spec has to earn its pick against elite traffic —
+    the higher tick makes a full venom chain melt a Sidewinder.
+  - **Explosive Rounds** blast 18 → 16 per tier: trims the self-reinforcing
+    kill-chain in dense hives while still tearing swarm clusters apart.
+- Reviewed and kept: pierce tiers (+1 per tier, max 3 — higher turns the
+  vulcan into a screen-clear) and the 8% weapon drop roll (roughly two
+  drops per mission with a full unlock pool; the rarity reads right).
+
 ## [0.19.0] - 2026-12-20
 
 ### Changed

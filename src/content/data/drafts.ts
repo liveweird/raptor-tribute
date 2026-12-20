@@ -68,9 +68,9 @@ export const DRAFTS: Draft[] = [
     id: 'venom',
     name: 'Venom Rounds',
     stat: 'poison',
-    desc: 'Vulcan hits have a +25% chance per tier to poison: +8 dmg/s.',
+    desc: 'Vulcan hits have a +25% chance per tier to poison: +10 dmg/s.',
     per: 0.25,
-    per2: 8,
+    per2: 10,
     maxTier: 3,
   },
   {
@@ -86,7 +86,7 @@ export const DRAFTS: Draft[] = [
     name: 'Explosive Rounds',
     stat: 'explosive',
     desc: 'Vulcan kills detonate, hurting nearby enemies.',
-    per: 18,
+    per: 16,
     maxTier: 3,
   },
 ].map((d) => DraftSchema.parse(d));

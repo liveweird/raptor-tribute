@@ -12,8 +12,6 @@ Done items get removed (history lives in CHANGELOG / git tags).
   boss freeze interaction.
 - [new] Alt-fire flavour per weapon (distinct alternate attack patterns
   instead of the uniform rate/width surge) once the shared tank feels right.
-- [new] Tune vulcan specialization drafts + weapon drop chance after playtest
-  (pierce tiers, poison dps, blast damage, 8% drop roll).
 - [new] Sustained-beam audio hum while the Prism Laser is cutting.
 - [new] Remember the last-chosen difficulty between sessions and show it
   on the game-over screen alongside the run stats.

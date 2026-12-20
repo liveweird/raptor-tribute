@@ -750,7 +750,7 @@ describe('vulcan specializations', () => {
     const p = world.players[0];
     world.run.draftLevels.venom = 1;
     refreshPlayerStats(world);
-    expect(p.stats.poisonDps).toBe(8);
+    expect(p.stats.poisonDps).toBe(10);
     expect(p.stats.poisonChance).toBeCloseTo(0.25);
     p.stats.poisonChance = 1; // force the roll: this test pins the DoT, not the odds
     const def = content.enemies.get('wasp')!;
@@ -771,7 +771,7 @@ describe('vulcan specializations', () => {
     const p = world.players[0];
     world.run.draftLevels.explosive_rounds = 1;
     refreshPlayerStats(world);
-    expect(p.stats.explosive).toBe(18);
+    expect(p.stats.explosive).toBe(16);
     const def = content.enemies.get('wasp')!;
     const kill = spawnEnemy(world, def, 0, -8, 1);
     kill.hp = 1; // one hit finishes it
