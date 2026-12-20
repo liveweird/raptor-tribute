@@ -131,6 +131,7 @@ export type MovePattern = z.infer<typeof MovePatternSchema>;
 
 /** Role of a multi-segment mob piece; each role changes on destruction. */
 export const SegmentRole = z.enum(['gun', 'fuel', 'engine', 'radar']);
+export type SegmentRole = z.infer<typeof SegmentRole>;
 
 export const SegmentSchema = z
   .object({

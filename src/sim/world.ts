@@ -8,7 +8,16 @@
 import type { RNG } from '../core/rng';
 import { makeRng } from '../core/rng';
 import { content } from '../content/registry';
-import type { Boss, Difficulty, Enemy, MovePattern, Prop, Segment, Ship } from '../content/schemas';
+import type {
+  Boss,
+  Difficulty,
+  Enemy,
+  MovePattern,
+  Prop,
+  Segment,
+  SegmentRole,
+  Ship,
+} from '../content/schemas';
 import type { DirectorState } from './director';
 import { computeStats, type PlayerStats } from './economy';
 
@@ -72,6 +81,14 @@ export const FUEL_BLAST_RADIUS = 3.2;
 export const FUEL_BLAST_DAMAGE = 40;
 export const ENGINE_SLOW = 0.6; // speed multiplier per destroyed engine
 export const ERRATIC_JITTER = 6; // rad/s-equivalent wander once radar dies
+/** Role tint for a mob's pieces, so a train reads at a glance: what each
+ *  piece does is legible from its colour before a single shot is fired. */
+export const SEGMENT_ROLE_COLOR: Record<SegmentRole, string> = {
+  gun: '#ff6b6b', // red — looses volleys
+  fuel: '#ffa502', // amber — detonates when it falls
+  engine: '#48dbfb', // cyan — thrust
+  radar: '#a29bfe', // violet — guidance
+};
 /** Pickup magnetism: base attraction radius (drafts widen it). */
 export const MAGNET_BASE = 5.5;
 /** Chance a kill drops an unlocked bonus weapon. */
@@ -131,7 +148,7 @@ export interface SplineState {
 export interface SegmentState {
   id: number;
   def: Segment;
-  /** Copy of the parent's registry colour, for the renderer. */
+  /** Role tint for this piece (see SEGMENT_ROLE_COLOR), for the renderer. */
   color: string;
   hp: number;
   maxHp: number;

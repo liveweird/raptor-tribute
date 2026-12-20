@@ -56,6 +56,29 @@ describe('content registry', () => {
     ]);
   });
 
+  it('the train families carry distinct segment roles and guns', () => {
+    const twin = content.enemies.get('twinfang')!;
+    expect(twin.segments.map((s) => s.role)).toEqual(['gun', 'gun', 'fuel', 'engine']);
+    expect(twin.segments.filter((s) => s.role === 'gun').every((s) => s.weapon === 'fan')).toBe(
+      true,
+    );
+    const rail = content.enemies.get('magmarail')!;
+    expect(rail.segments.map((s) => s.role)).toEqual(['gun', 'gun', 'engine', 'radar']);
+    expect(rail.segments.filter((s) => s.role === 'gun').every((s) => s.weapon === 'torpedo')).toBe(
+      true,
+    );
+  });
+
+  it('the second mission stages the trains across its waves', () => {
+    const second = [...content.missions.values()][1];
+    expect(second).toBeDefined();
+    const trains = second.waves
+      .flatMap((w) => w.spawns)
+      .filter((s) => s.enemy === 'twinfang' || s.enemy === 'magmarail');
+    expect(trains.length).toBeGreaterThan(0);
+    expect(trains.some((s) => s.enemy === 'magmarail')).toBe(true);
+  });
+
   it('boss phases start at full HP and descend', () => {
     for (const b of content.bosses.values()) {
       expect(b.phases[0].at).toBe(1);

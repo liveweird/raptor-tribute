@@ -24,6 +24,7 @@ import {
   MAX_ENEMIES,
   MAX_PROPS,
   ROCK_DAMAGE,
+  SEGMENT_ROLE_COLOR,
   SHIELD_PICKUP,
   SHIELD_REGEN_DELAY,
   XP_PICKUP,
@@ -965,6 +966,31 @@ describe('multi-segment mobs', () => {
     damageSegment(world, e, segs[segs.length - 1], 999);
     expect(e.dead).toBe(true);
     expect(world.run.score).toBeGreaterThan(scoreBefore);
+  });
+
+  it('tints each piece by role so a train reads at a glance', () => {
+    const world = freshWorld();
+    disarm(world);
+    const def = content.enemies.get('magmarail')!;
+    const e = spawnEnemy(world, def, 0, -14, 1);
+    for (const s of e.segments) {
+      expect(s.color).toBe(SEGMENT_ROLE_COLOR[s.def.role]);
+    }
+    // Distinct roles ⇒ distinct tints (no two roles share a colour).
+    const byRole = new Map(e.segments.map((s) => [s.def.role, s.color]));
+    expect(new Set(byRole.values()).size).toBe(byRole.size);
+  });
+
+  it('the torpedo carrier lobs torpedoes from its gun pods', () => {
+    const world = freshWorld();
+    disarm(world);
+    const def = content.enemies.get('magmarail')!;
+    spawnEnemy(world, def, 0, -6, 1);
+    tick(world, 4); // the pods have ample time to loose a volley
+    // Torpedoes are short-lived, so assert on the shot events rather than
+    // surviving rounds: the pods clearly opened fire.
+    const shots = world.events.filter((ev) => ev.t === 'shot' && ev.weaponId === 'torpedo');
+    expect(shots.length).toBeGreaterThan(0);
   });
 });
 

@@ -6,7 +6,14 @@ import { clamp } from '../core/math';
 import { content } from '../content/registry';
 import type { Biome, Enemy, Mission, Prop, Wave } from '../content/schemas';
 import type { EnemyEntity, World } from './world';
-import { ALT_DURATION, MAX_ENEMIES, MAX_PROPS, PROP_DRIFT, SEGMENT_SPACING } from './world';
+import {
+  ALT_DURATION,
+  MAX_ENEMIES,
+  MAX_PROPS,
+  PROP_DRIFT,
+  SEGMENT_ROLE_COLOR,
+  SEGMENT_SPACING,
+} from './world';
 
 export interface DirectorState {
   phase: 'waves' | 'boss' | 'done';
@@ -33,7 +40,7 @@ export function spawnEnemy(world: World, def: Enemy, x: number, z: number, scale
     return {
       id: world.nextId++,
       def: seg,
-      color: def.color,
+      color: SEGMENT_ROLE_COLOR[seg.role],
       hp: segHp,
       maxHp: segHp,
       dist: (i + 1) * SEGMENT_SPACING,

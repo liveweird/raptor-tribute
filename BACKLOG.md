@@ -7,9 +7,6 @@ Done items get removed (history lives in CHANGELOG / git tags).
 
 ## Fun milestones
 
-- [new] More segmented-mob variety: extra trains (double gun pods, torpedo
-  carriers), role-tinted segment visuals, spawn schedules for the second
-  mission.
 - [new] Freeze/intercept feedback polish: deflection sparks on
   projectile-vs-projectile exchanges, frost particles on frozen targets,
   boss freeze interaction.

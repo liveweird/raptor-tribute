@@ -216,6 +216,58 @@ export const ENEMIES: Enemy[] = [
       { kind: 'powerup', powerUp: 'field', chance: 0.1 },
     ],
   },
+  {
+    // Twin gun-pod train: a fast brawler that parks a wall of fan spray
+    // in your face. The fuel tank detonates when it falls, so killing the
+    // wrong piece up close is punished.
+    id: 'twinfang',
+    name: 'Twinfang',
+    hull: 36,
+    speed: 4.2,
+    radius: 0.85,
+    score: 720,
+    credits: [15, 27],
+    pattern: { kind: 'straight' },
+    mesh: 'carrier',
+    color: '#b33939',
+    segments: [
+      { role: 'gun', hull: 32, mesh: 'turret', weapon: 'fan', fireRate: 0.6 },
+      { role: 'gun', hull: 32, mesh: 'turret', weapon: 'fan', fireRate: 0.6 },
+      { role: 'fuel', hull: 24, mesh: 'crate' },
+      { role: 'engine', hull: 26, mesh: 'drone' },
+    ],
+    drops: [
+      { kind: 'credit', chance: 0.45 },
+      { kind: 'repair', chance: 0.18 },
+      { kind: 'powerup', powerUp: 'bomb', chance: 0.12 },
+    ],
+  },
+  {
+    // Torpedo-carrier train: a slow siege platform that lobs heavy wisps
+    // from twin tubes. Short-ranged but punishing — break the radar to
+    // make it wander off its firing lane.
+    id: 'magmarail',
+    name: 'Magmarail',
+    hull: 32,
+    speed: 3,
+    radius: 0.9,
+    score: 780,
+    credits: [17, 31],
+    pattern: { kind: 'straight' },
+    mesh: 'carrier',
+    color: '#e55039',
+    segments: [
+      { role: 'gun', hull: 34, mesh: 'turret', weapon: 'torpedo', fireRate: 0.35 },
+      { role: 'gun', hull: 34, mesh: 'turret', weapon: 'torpedo', fireRate: 0.35 },
+      { role: 'engine', hull: 28, mesh: 'drone' },
+      { role: 'radar', hull: 22, mesh: 'robot' },
+    ],
+    drops: [
+      { kind: 'credit', chance: 0.5 },
+      { kind: 'repair', chance: 0.15 },
+      { kind: 'xp', chance: 0.1 },
+    ],
+  },
 ].map((e) => EnemySchema.parse(e));
 
 export const enemyById = new Map(ENEMIES.map((e) => [e.id, e]));

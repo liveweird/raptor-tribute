@@ -6,6 +6,23 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-20
+
+### Added
+
+- Two new segmented-mob trains, both staged in a brand-new second mission:
+  - **Twinfang** — a fast brawler carrying twin fan-spray gun pods up front,
+    a detonating fuel tank mid-train and an engine pod at the back.
+  - **Magmarail** — a slow siege carrier that lobs heavy Wisp Torpedoes from
+    twin tubes; break its radar pod and it wanders off its firing lane.
+- **Ember Fall**, the second mission: its own wave schedule puts the train
+  families centre-stage — Twinfang vanguard early, Magmarail batteries by
+  mid-mission, and a closing pair of rails. The run now cycles both missions
+  before the sector loop scales them up.
+- Role-tinted segment visuals: every mob piece is now coloured by what it
+  does — red gun pods, amber fuel, cyan engines, violet radar — so a train's
+  threat layout reads at a glance before a single shot is fired.
+
 ## [0.14.0] - 2026-12-20
 
 ### Added
