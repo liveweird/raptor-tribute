@@ -95,6 +95,7 @@ export class Screens {
       <h2>SIGNAL LOST</h2>
       <p class="stat">SCORE — ${world.run.score.toLocaleString('en-US')}</p>
       <p class="stat">SECTOR — ${world.run.sector}</p>
+      <p class="stat">DIFFICULTY — ${world.difficulty.name.toUpperCase()}</p>
       <p class="press">PRESS <b>ENTER</b> TO RETRY THE SORTIE</p>
       <p class="hint">upgrades &amp; credits are kept</p>`;
     this.over.classList.remove('hidden');

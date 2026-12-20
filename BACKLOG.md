@@ -7,8 +7,6 @@ Done items get removed (history lives in CHANGELOG / git tags).
 
 ## Fun milestones
 
-- [new] Remember the last-chosen difficulty between sessions and show it
-  on the game-over screen alongside the run stats.
 - [new] Local 2-player co-op: second input binding set, shared camera, friendly fire off, split credits wallet.
 - [new] Meta progression: persistent hangar between runs (ship choice, starting loadout), challenge modes.
 

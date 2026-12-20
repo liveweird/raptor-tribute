@@ -34,6 +34,8 @@ const MAX_STEPS_PER_FRAME = 5;
 
 /** localStorage key for the most recent finished mission replay. */
 const REPLAY_KEY = 'raptor.replay.v1';
+/** localStorage key for the difficulty chosen in the last session. */
+const DIFFICULTY_KEY = 'raptor.difficulty.v1';
 
 export class Game {
   private world: World;
@@ -54,7 +56,7 @@ export class Game {
   private last = 0;
   /** Pause beat after a run-ending moment so explosions can land. */
   private transitionT = 0;
-  /** Title-screen difficulty choice; Pilot until changed. */
+  /** Title-screen difficulty choice; the last session's pick if remembered. */
   private difficultyId = 'pilot';
   /** Trace of the mission in flight (bug-report fodder). */
   private recorder: ReplayRecorder | null = null;
@@ -74,6 +76,7 @@ export class Game {
       onContinue: () => this.launchNext(),
     });
     this.screens = new Screens(container);
+    this.restoreDifficulty();
     this.hud.setVisible(false);
     this.screens.showTitle();
 
@@ -114,12 +117,14 @@ export class Game {
           const i = ids.indexOf(this.difficultyId);
           this.difficultyId = ids[(i + dir + ids.length) % ids.length];
           this.screens.setDifficulty(this.difficultyId);
+          this.saveDifficulty();
           this.audio.ui();
         }
         const digit = this.input.digit();
         if (digit !== null && digit <= content.allDifficulties.length) {
           this.difficultyId = content.allDifficulties[digit - 1].id;
           this.screens.setDifficulty(this.difficultyId);
+          this.saveDifficulty();
           this.audio.ui();
         }
         if (this.input.confirm()) this.beginRun();
@@ -456,6 +461,28 @@ export class Game {
   private retry(): void {
     // Upgrades, credits and score survive; the sortie restarts fresh.
     this.enterMission();
+  }
+
+  /** Pick up the difficulty chosen in the last session, if any. */
+  private restoreDifficulty(): void {
+    try {
+      const saved = localStorage.getItem(DIFFICULTY_KEY);
+      if (saved && content.difficulties.has(saved)) {
+        this.difficultyId = saved;
+        this.screens.setDifficulty(saved);
+      }
+    } catch {
+      // Storage unavailable (private mode etc.): fall back to Pilot.
+    }
+  }
+
+  /** Remember the choice for the next session. */
+  private saveDifficulty(): void {
+    try {
+      localStorage.setItem(DIFFICULTY_KEY, this.difficultyId);
+    } catch {
+      // Storage unavailable: the choice just won't persist.
+    }
   }
 
   private showGameOver(): void {

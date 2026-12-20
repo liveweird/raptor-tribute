@@ -6,6 +6,14 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-20
+
+### Added
+
+- Difficulty memory: the title screen now remembers the difficulty chosen
+  in the last session (localStorage) and re-highlights it on boot, and the
+  game-over screen shows the difficulty alongside the score and sector.
+
 ## [0.24.0] - 2026-12-20
 
 ### Added
