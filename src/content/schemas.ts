@@ -32,6 +32,23 @@ export const WeaponBehavior = z.enum([
   'orbit',
 ]);
 
+/**
+ * Alt-fire pattern: what the shared alt tank overruns a gun into while it
+ * is engaged. Every player weapon carries its own flavour — a combination
+ * of rate, volley size, spread and size. Enemy guns carry none.
+ */
+export const WeaponAltSchema = z.object({
+  /** Fire-rate multiplier while engaged. */
+  rate: z.number().positive().default(1),
+  /** Volley-size multiplier. */
+  count: z.number().positive().default(1),
+  /** Extra spread added to the base pattern (radians). */
+  spread: z.number().min(0).default(0),
+  /** Projectile / beam size multiplier. */
+  size: z.number().positive().default(1),
+});
+export type WeaponAlt = z.infer<typeof WeaponAltSchema>;
+
 export const WeaponSchema = z
   .object({
     id: Id,
@@ -60,6 +77,8 @@ export const WeaponSchema = z
     hp: z.number().int().min(0).default(1),
     /** Special rules: mine = proximity fuse + blast, torpedo/wave = render rules. */
     behavior: WeaponBehavior.default('standard'),
+    /** Alt-fire pattern (player weapons only; applied in sim/systems.ts). */
+    alt: WeaponAltSchema.optional(),
     color: Color,
     /** Beam: corridor half-width. Others: projectile size. */
     size: z.number().positive().default(0.16),

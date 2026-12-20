@@ -6,6 +6,22 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-20
+
+### Added
+
+- Alt-fire flavour per weapon: while the shared tank is engaged, every
+  player gun now surges in its own way instead of the uniform rate/width
+  surge — Vulcan shreds (faster, wider stream), Scatter opens a wide cone,
+  Lance runs fatter piercing rounds, Swarm doubles its rack, Hornet Mines
+  are thrown twice as fast, Hunter missiles overcharge (slower, fatter),
+  Rocket Salvo becomes a twelve-rocket big salvo, Wisp Torpedoes flood,
+  Tidal Wave's wall grows, the Prism corridor runs wide, Railgun cycles a
+  fatter lance, Flak bursts six shells, Boomerang Plasma throws twins,
+  Ricochet's fan opens up, and the Orbiting Drones double to a six-drone
+  guard. The weapon schema gains an optional `alt` pattern (rate / count /
+  spread / size); a gun without one falls back to the old uniform surge.
+
 ## [0.20.0] - 2026-12-20
 
 ### Changed

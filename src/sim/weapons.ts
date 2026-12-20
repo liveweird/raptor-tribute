@@ -18,17 +18,22 @@ export interface VolleyOpts {
   rangeMult?: number;
   /** Extra targets a round may pass through (Piercing Rounds draft). */
   pierceLeft?: number;
+  /** Alt-fire overrun: volley-size / spread / size multipliers. */
+  countMult?: number;
+  spreadAdd?: number;
+  sizeMult?: number;
 }
 
 function makeBullet(opts: VolleyOpts, angle: number): Bullet {
   const w = opts.weapon;
+  const size = w.size * (opts.sizeMult ?? 1);
   return {
     x: opts.x,
     z: opts.z,
     vx: Math.cos(angle) * (w.speed ?? 0),
     vz: Math.sin(angle) * (w.speed ?? 0),
     damage: w.damage * (opts.damageMult ?? 1),
-    radius: w.size,
+    radius: size,
     life: w.life * (opts.rangeMult ?? 1),
     owner: opts.owner,
     weaponId: w.id,
@@ -38,7 +43,7 @@ function makeBullet(opts: VolleyOpts, angle: number): Bullet {
     homing: w.kind === 'missile' ? w.homing : 0,
     hit: [],
     color: w.color,
-    size: w.size,
+    size,
     dead: false,
   };
 }
@@ -48,11 +53,13 @@ export function spawnVolley(world: World, opts: VolleyOpts): void {
   const w = opts.weapon;
   if (w.kind === 'beam') return; // beams are sustained corridors, not volleys
   const pool = opts.owner === 'player' ? world.bullets : world.eBullets;
-  for (let i = 0; i < w.count; i++) {
-    const frac = w.count === 1 ? 0 : i / (w.count - 1) - 0.5;
-    const bullet = makeBullet(opts, opts.angle + frac * w.spread);
+  const count = Math.max(1, Math.round(w.count * (opts.countMult ?? 1)));
+  const spread = w.spread + (opts.spreadAdd ?? 0);
+  for (let i = 0; i < count; i++) {
+    const frac = count === 1 ? 0 : i / (count - 1) - 0.5;
+    const bullet = makeBullet(opts, opts.angle + frac * spread);
     // Orbiting drones space themselves evenly around the ship.
-    if (w.behavior === 'orbit') bullet.phase = (i / w.count) * Math.PI * 2;
+    if (w.behavior === 'orbit') bullet.phase = (i / count) * Math.PI * 2;
     pool.push(bullet);
   }
   world.events.push({ t: 'shot', x: opts.x, z: opts.z, weaponId: w.id, owner: opts.owner });

@@ -10,8 +10,6 @@ Done items get removed (history lives in CHANGELOG / git tags).
 - [new] Freeze/intercept feedback polish: deflection sparks on
   projectile-vs-projectile exchanges, frost particles on frozen targets,
   boss freeze interaction.
-- [new] Alt-fire flavour per weapon (distinct alternate attack patterns
-  instead of the uniform rate/width surge) once the shared tank feels right.
 - [new] Sustained-beam audio hum while the Prism Laser is cutting.
 - [new] Remember the last-chosen difficulty between sessions and show it
   on the game-over screen alongside the run stats.

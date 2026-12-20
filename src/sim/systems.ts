@@ -92,17 +92,20 @@ export function stepPlayers(world: World, dt: number, inputs: Record<string, Inp
 
     // Guns: autofire — cooldowns are the only gate, no trigger needed.
     // Beam weapons bypass cooldowns entirely: sustained corridors.
-    // Alt fire overruns every gun at once (and widens beam corridors).
+    // Alt fire overruns every gun at once — each gun surges in its own
+    // flavour (weapon.alt); a gun without one falls back to the uniform
+    // rate/width surge.
     p.beam = null;
-    const altRate = p.altActive ? ALT_FIRE_RATE : 1;
     for (const wid of p.weapons) {
       const weapon = content.weapons.get(wid);
       if (!weapon) continue;
+      const alt = p.altActive ? weapon.alt : undefined;
+      const altRate = alt?.rate ?? (p.altActive ? ALT_FIRE_RATE : 1);
       if (weapon.kind === 'beam') {
         stepBeam(world, p, weapon, dt);
         p.beam ??= {
           color: weapon.color,
-          halfWidth: weapon.size * (p.altActive ? ALT_BEAM_WIDEN : 1),
+          halfWidth: weapon.size * (alt?.size ?? (p.altActive ? ALT_BEAM_WIDEN : 1)),
         };
         continue;
       }
@@ -118,6 +121,10 @@ export function stepPlayers(world: World, dt: number, inputs: Record<string, Inp
         rangeMult: p.stats.rangeMult,
         // Piercing Rounds draft: vulcan rounds punch through extra targets.
         pierceLeft: wid === 'vulcan' ? p.stats.vulcanPierce : undefined,
+        // Alt-fire overrun: the gun's own pattern, or nothing.
+        countMult: alt?.count,
+        spreadAdd: alt?.spread,
+        sizeMult: alt?.size,
       });
       p.cooldowns[wid] = 1 / (weapon.fireRate * p.stats.fireRateMult * altRate);
     }

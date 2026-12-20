@@ -150,6 +150,21 @@ describe('content registry', () => {
       }
     }
   });
+
+  it('player guns each carry their own distinct alt-fire pattern', () => {
+    const guns = [
+      'vulcan',
+      ...[...content.upgrades.values()].filter((u) => u.kind === 'weapon').map((u) => u.weapon!),
+    ];
+    const sigs = new Set<string>();
+    for (const id of guns) {
+      const alt = content.weapons.get(id)!.alt;
+      expect(alt, `${id} alt`).toBeDefined();
+      const sig = JSON.stringify(alt);
+      expect(sigs.has(sig), `${id} alt pattern`).toBe(false);
+      sigs.add(sig);
+    }
+  });
 });
 
 describe('schema guards', () => {

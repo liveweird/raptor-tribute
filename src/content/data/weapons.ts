@@ -21,6 +21,8 @@ export const WEAPONS: Weapon[] = [
     hp: 0,
     color: '#7df9ff',
     size: 0.14,
+    // Shredder: a faster, wider stream.
+    alt: { rate: 2.2, spread: 0.05 },
   },
   {
     id: 'scatter',
@@ -33,6 +35,8 @@ export const WEAPONS: Weapon[] = [
     spread: 0.55,
     color: '#ffd166',
     size: 0.12,
+    // Cone burst: the pellets fan out wide.
+    alt: { spread: 0.9 },
   },
   {
     id: 'lance',
@@ -45,6 +49,8 @@ export const WEAPONS: Weapon[] = [
     hp: 0,
     color: '#ff5d8f',
     size: 0.2,
+    // Wide lance: fatter piercing rounds.
+    alt: { size: 1.7 },
     life: 1.4,
   },
   {
@@ -59,6 +65,8 @@ export const WEAPONS: Weapon[] = [
     homing: 3.4,
     color: '#b3ff66',
     size: 0.18,
+    // Double rack: four missiles per volley.
+    alt: { count: 2, spread: 0.15 },
     life: 3.5,
   },
   {
@@ -71,6 +79,8 @@ export const WEAPONS: Weapon[] = [
     hp: 0,
     color: '#ff3b6b',
     size: 0.85,
+    // The corridor runs wide while the tank burns.
+    alt: { size: 1.5 },
   },
   {
     // Thrown mines decelerate, hover, and proximity-detonate.
@@ -86,6 +96,8 @@ export const WEAPONS: Weapon[] = [
     hp: 3,
     color: '#f6b93b',
     size: 0.22,
+    // Rapid throw: mines hurled twice as fast.
+    alt: { rate: 2.4 },
     life: 6.5,
   },
   {
@@ -99,6 +111,8 @@ export const WEAPONS: Weapon[] = [
     homing: 4.5,
     color: '#ff6b81',
     size: 0.2,
+    // Overcharge: a slower, fatter heavy missile.
+    alt: { size: 1.5, rate: 0.85 },
     life: 3.4,
   },
   {
@@ -113,6 +127,8 @@ export const WEAPONS: Weapon[] = [
     spread: 1.05,
     color: '#ffa502',
     size: 0.15,
+    // Big salvo: twelve rockets, a touch faster.
+    alt: { count: 2, rate: 1.4 },
     life: 1.8,
   },
   {
@@ -126,6 +142,8 @@ export const WEAPONS: Weapon[] = [
     speed: 8.5,
     color: '#7d5fff',
     size: 0.3,
+    // Rapid flood: torpedoes loosed twice as fast.
+    alt: { rate: 1.8 },
     life: 1.5,
   },
   {
@@ -141,6 +159,8 @@ export const WEAPONS: Weapon[] = [
     hp: 0,
     color: '#3ad1ff',
     size: 3,
+    // Wide wall: the sweeping wall grows.
+    alt: { size: 1.6 },
     life: 1.7,
   },
   // --- wild weapons ---
@@ -158,6 +178,8 @@ export const WEAPONS: Weapon[] = [
     life: 2,
     color: '#7efaed',
     size: 0.12,
+    // Overcharged rail: a fatter lance, cycles a touch faster.
+    alt: { size: 1.35, rate: 1.2 },
   },
   {
     // Flak: a burst of shells that airburst over the first target they close
@@ -175,6 +197,8 @@ export const WEAPONS: Weapon[] = [
     life: 1.4,
     color: '#ffd166',
     size: 0.15,
+    // Full burst: six shells, thrown wider.
+    alt: { count: 2, spread: 0.25 },
   },
   {
     // Boomerang plasma: hurls up-field, turns at the top and sweeps back
@@ -191,6 +215,8 @@ export const WEAPONS: Weapon[] = [
     life: 2.2,
     color: '#ff9ff3',
     size: 0.18,
+    // Twin throw: two plasmas, hurled faster.
+    alt: { count: 2, rate: 1.3 },
   },
   {
     // Ricochet laser: bounces off the field walls instead of dying on them,
@@ -208,6 +234,8 @@ export const WEAPONS: Weapon[] = [
     life: 2,
     color: '#00d2ff',
     size: 0.14,
+    // Wide bounce: the fan opens up around cover.
+    alt: { spread: 0.5 },
   },
   {
     // Orbiting drones: a trio of drones that takes up a guarding orbit around
@@ -224,6 +252,8 @@ export const WEAPONS: Weapon[] = [
     life: 4,
     color: '#7efad9',
     size: 0.16,
+    // Six-drone guard: the orbit doubles.
+    alt: { count: 2 },
   },
   {
     // Fired by orbiting draft drones, not by the ship's guns.

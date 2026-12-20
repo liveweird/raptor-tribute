@@ -18,7 +18,6 @@ import {
   refreshPlayerStats,
   ALT_COOLDOWN,
   ALT_DURATION,
-  ALT_FIRE_RATE,
   COMPANION_RATE,
   HP_BAR_DURATION,
   MAX_ENEMIES,
@@ -1339,16 +1338,17 @@ describe('alt fire', () => {
     expect(p.altActive).toBe(false);
   });
 
-  it('alt fire overruns every gun at once — vulcan and the bonus weapon', () => {
+  it('alt fire overruns every gun in its own flavour — vulcan and the bonus weapon', () => {
     const world = freshWorld(); // guns stay equipped: both must overrun
     const p = world.players[0];
     equipBonusWeapon(p, 'scatter');
     const vulcan = content.weapons.get('vulcan')!;
     const scatter = content.weapons.get('scatter')!;
     tick(world, STEP, { p1: { ...NO_INPUT, alt: true } });
-    // Both guns reload at the alt rate, not their baseline.
-    expect(p.cooldowns.vulcan).toBeCloseTo(1 / (vulcan.fireRate! * ALT_FIRE_RATE));
-    expect(p.cooldowns.scatter).toBeCloseTo(1 / (scatter.fireRate! * ALT_FIRE_RATE));
+    // Each gun reloads at its own alt rate: vulcan shreds faster, scatter
+    // keeps its cadence — its flavour is the wider cone.
+    expect(p.cooldowns.vulcan).toBeCloseTo(1 / (vulcan.fireRate! * vulcan.alt!.rate));
+    expect(p.cooldowns.scatter).toBeCloseTo(1 / (scatter.fireRate! * scatter.alt!.rate));
   });
 
   it('the tank drains while engaged, then a cooldown refreshes it', () => {
@@ -1377,6 +1377,25 @@ describe('alt fire', () => {
     const ray = content.weapons.get('ray')!;
     tick(world, STEP, { p1: { ...NO_INPUT, alt: true } });
     expect(p.beam).not.toBeNull();
-    expect(p.beam!.halfWidth).toBeCloseTo(ray.size * 1.5);
+    expect(p.beam!.halfWidth).toBeCloseTo(ray.size * ray.alt!.size);
+  });
+
+  it('swarm alt doubles the rack: four missiles per volley', () => {
+    const world = freshWorld();
+    disarm(world); // only the swarm fires
+    const p = world.players[0];
+    equipBonusWeapon(p, 'swarm');
+    tick(world, STEP, { p1: { ...NO_INPUT, alt: true } });
+    expect(world.bullets.length).toBe(4); // 2 missiles × alt count 2
+  });
+
+  it('vulcan alt shreds: markedly more rounds per second than baseline', () => {
+    const plain = freshWorld(); // vulcan stays equipped: the baseline gun
+    tick(plain, 1);
+    const base = plain.events.filter((e) => e.t === 'shot' && e.weaponId === 'vulcan').length;
+    const over = freshWorld();
+    tick(over, 1, { p1: { ...NO_INPUT, alt: true } });
+    const shred = over.events.filter((e) => e.t === 'shot' && e.weaponId === 'vulcan').length;
+    expect(shred).toBeGreaterThan(base * 1.5); // rate 5 → 11 per second
   });
 });
