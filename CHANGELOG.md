@@ -10,8 +10,9 @@ Releases are tagged in git and on GitHub.
 
 ### Fixed
 
-- Made the headless smoke run's random seed deterministic, preventing audio
-  and render initialization from changing the run seed between CI runs.
+- Made the headless smoke run's random seed deterministic and disabled
+  background timer throttling, preventing audio/render initialization and
+  headless CI scheduling from changing or stalling the run.
 
 ## [0.28.0] - 2026-12-20
 
