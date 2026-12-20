@@ -426,6 +426,20 @@ export function stepBoss(world: World, dt: number): void {
   const frozen = boss.freezeT > 0;
   if (frozen) boss.freezeT = Math.max(0, boss.freezeT - dt);
 
+  // Resolve phase transitions before movement and firing so this tick uses
+  // one consistent phase for both.
+  const frac = boss.hp / boss.maxHp;
+  while (
+    boss.phaseIndex + 1 < boss.def.phases.length &&
+    frac <= boss.def.phases[boss.phaseIndex + 1].at
+  ) {
+    boss.phaseIndex++;
+    boss.burstQueue = 0;
+    boss.fireTimer = Math.min(boss.fireTimer, 0.5); // breathing room between phases
+    boss.armor = PHASE_INVULN; // brief ricochet-only window while the phase settles
+    world.events.push({ t: 'bossPhase', index: boss.phaseIndex, x: boss.x, z: boss.z });
+    world.hitStop = Math.max(world.hitStop, 0.22);
+  }
   const phase = boss.def.phases[boss.phaseIndex];
 
   if (!frozen) {
@@ -454,20 +468,6 @@ export function stepBoss(world: World, dt: number): void {
         boss.aimAngle = Math.PI / 2;
       }
     }
-  }
-
-  // Phase transitions when HP crosses the next threshold.
-  const frac = boss.hp / boss.maxHp;
-  while (
-    boss.phaseIndex + 1 < boss.def.phases.length &&
-    frac <= boss.def.phases[boss.phaseIndex + 1].at
-  ) {
-    boss.phaseIndex++;
-    boss.burstQueue = 0;
-    boss.fireTimer = Math.min(boss.fireTimer, 0.5); // breathing room between phases
-    boss.armor = PHASE_INVULN; // brief ricochet-only window while the phase settles
-    world.events.push({ t: 'bossPhase', index: boss.phaseIndex, x: boss.x, z: boss.z });
-    world.hitStop = Math.max(world.hitStop, 0.22);
   }
 
   // Guns: bursts + optional radial rings. A frozen boss holds its fire.

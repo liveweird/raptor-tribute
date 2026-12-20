@@ -41,8 +41,7 @@ export class BulletPool {
    */
   sync(player: readonly Bullet[], enemy: readonly Bullet[], t = 0, alpha = 1): void {
     let i = 0;
-    const behavior = (b: Bullet): string =>
-      b.owner === 'player' ? (content.weapons.get(b.weaponId)?.behavior ?? 'standard') : 'standard';
+    const behavior = (b: Bullet): string => content.weapons.get(b.weaponId)?.behavior ?? 'standard';
 
     const putWave = (b: Bullet, bx: number, bz: number): void => {
       for (let k = 0; k < WAVE_SEGMENTS; k++) {

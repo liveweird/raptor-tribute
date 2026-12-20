@@ -204,23 +204,19 @@ export class Game {
       return;
     }
 
-    if (this.world.hitStop > 0) {
-      // Hit-stop: freeze the sim, keep rendering the frozen moment.
-      this.world.hitStop = Math.max(0, this.world.hitStop - realDt);
-    } else {
-      this.acc += realDt;
-      const inputs: Record<string, InputState> = { p1: this.input.state('p1') };
-      if (this.coop) inputs.p2 = this.input.state('p2');
-      let steps = 0;
-      while (this.acc >= STEP && steps < MAX_STEPS_PER_FRAME) {
-        stepSim(this.world, STEP, inputs);
-        this.acc -= STEP;
-        steps++;
-        this.recorder?.capture(inputs);
-        if (this.world.hitStop > 0 || this.world.over !== 'none') break; // big moment landed
-      }
-      if (steps >= MAX_STEPS_PER_FRAME) this.acc = 0;
+    this.acc += realDt;
+    const inputs: Record<string, InputState> = { p1: this.input.state('p1') };
+    if (this.coop) inputs.p2 = this.input.state('p2');
+    let steps = 0;
+    while (this.acc >= STEP && steps < MAX_STEPS_PER_FRAME) {
+      // Capture before the step so frozen and terminal transitions are recorded too.
+      this.recorder?.capture(inputs);
+      stepSim(this.world, STEP, inputs);
+      this.acc -= STEP;
+      steps++;
+      if (this.world.over !== 'none') break;
     }
+    if (steps >= MAX_STEPS_PER_FRAME) this.acc = 0;
 
     this.drainEvents();
 
@@ -270,7 +266,7 @@ export class Game {
     } catch {
       /* corrupt or unavailable */
     }
-    if (!data || data.version !== 1) {
+    if (!data || (data.version !== 1 && data.version !== 2)) {
       this.screens.showNotice('NO REPLAY ON RECORD');
       return;
     }
@@ -468,6 +464,7 @@ export class Game {
   // ---------------------------------------------------------- draft picks
 
   private openDraft(): void {
+    this.recorder?.noteDraftFrame();
     if (this.world.run.draftOptions.length === 0) {
       this.world.run.draftOptions = rollDraftOptions(this.world);
     }
@@ -497,14 +494,15 @@ export class Game {
     this.recorder?.noteDraft(id);
     this.audio.ui();
     if (this.world.run.draftPending > 0) {
-      // Another level-up is waiting — offer a fresh hand.
-      this.world.run.draftOptions = rollDraftOptions(this.world);
-      this.screens.showDraft(
-        this.world.run.draftOptions,
-        this.world.run.draftLevels,
-        this.world.run.xpLevel,
-      );
-      return;
+      // Another level-up is waiting — offer a fresh hand, unless the last
+      // available tier was just taken.
+      const options = rollDraftOptions(this.world);
+      if (options.length > 0) {
+        this.world.run.draftOptions = options;
+        this.screens.showDraft(options, this.world.run.draftLevels, this.world.run.xpLevel);
+        return;
+      }
+      this.world.run.draftPending = 0;
     }
     this.world.run.draftOptions = [];
     this.screens.hideDraft();

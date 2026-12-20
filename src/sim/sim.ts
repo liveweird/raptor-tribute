@@ -50,7 +50,18 @@ function snapshotPrev(world: World): void {
   }
 }
 
-export function stepSim(world: World, dt: number, inputs: Record<string, InputState>): void {
+export function stepSim(
+  world: World,
+  dt: number,
+  inputs: Record<string, InputState>,
+  options: { consumeHitStop?: boolean } = {},
+): void {
+  // Hit-stop is fixed-step state for new traces. Legacy replay opts out because
+  // old traces recorded only simulation steps, not wall-clock frozen frames.
+  if ((options.consumeHitStop ?? true) && world.hitStop > 0) {
+    world.hitStop = Math.max(0, world.hitStop - dt);
+    return;
+  }
   if (world.over !== 'none') return;
 
   snapshotPrev(world);

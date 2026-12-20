@@ -6,6 +6,30 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-20
+
+### Fixed
+
+- Replay traces capture complete launch/run state and exact canonical
+  simulation hashes, including fixed-step hit-stop and combo state. New v2
+  traces record frame-scoped draft checkpoints; legacy v1 timing remains
+  supported.
+- Drafts with no remaining upgrades no longer leave replay pending, terminal
+  steps do not roll drafts, and boss phases use the new phase's movement and
+  weapon on the transition tick.
+- Destructible cover honors `blocksBullets` for player and enemy fire, mines,
+  drones and flak; enemy cover intercepts before player hits, and piercing
+  rounds record prop hits instead of damaging the same cover repeatedly.
+- Player views use the selected ship mesh, and enemy projectiles use their
+  weapon's presentation behavior.
+
+### Added
+
+- Coverage thresholds and a CI coverage gate, plus deterministic smoke
+  gameplay-progress checks.
+- Content validation for boss movement patterns, props, hangar loadouts and
+  challenge modifiers.
+
 ## [0.27.0] - 2026-12-20
 
 ### Added

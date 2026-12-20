@@ -12,6 +12,7 @@
  *   - zero page exceptions / console errors / failed resource loads
  *   - the canvas mounts
  *   - Enter moves title → playing (HUD appears)
+ *   - gameplay produces a score or a rogue-lite draft
  *   - if a rogue-lite draft appears, picking with 1 resumes play
  *
  * A screenshot is written to the OS temp dir for eyeballing. Exits 0 on
@@ -201,8 +202,14 @@ await send('Page.enable');
 
 // Headless marks the page hidden and stalls the compositor once the game
 // renders; force visibility and a setTimeout-driven rAF so the loop runs.
+// Seed Math.random too, so the gameplay-progress assertion is reproducible.
 await send('Page.addScriptToEvaluateOnNewDocument', {
-  source: `Object.defineProperty(Document.prototype,'hidden',{get:()=>false,configurable:true});
+  source: `let smokeRandomState = 1;
+           Math.random = () => {
+             smokeRandomState = (Math.imul(smokeRandomState, 1664525) + 1013904223) >>> 0;
+             return smokeRandomState / 4294967296;
+           };
+           Object.defineProperty(Document.prototype,'hidden',{get:()=>false,configurable:true});
            Object.defineProperty(Document.prototype,'visibilityState',{get:()=>'visible',configurable:true});
            window.requestAnimationFrame = (cb) => setTimeout(() => cb(performance.now()), 16);`,
 });
@@ -291,6 +298,7 @@ check(stPlay.hudUp, 'HUD did not appear once play began');
 // all get exercised. The draft is checked only if it actually appears.
 let draftSeen = false;
 let draftPicked = false;
+let progressed = false;
 const trace = [];
 const dirs = ['KeyW', 'KeyD', 'KeyS', 'KeyA']; // kite: close range, strafe
 for (let i = 0; i < 64; i++) {
@@ -301,6 +309,8 @@ for (let i = 0; i < 64; i++) {
   await sleep(800);
   await key('keyUp', dir, letter, vk);
   const st = await tryProbe();
+  const score = Number(String(st?.score ?? '0').replace(/,/g, ''));
+  if (score > 0) progressed = true;
   trace.push(`${st?.score ?? '?'}${st?.overUp ? ' OVER' : ''}${st?.pauseUp ? ' PAUSE' : ''}`);
   if (st?.overUp) {
     await press('Enter', 'Enter', 13); // retry after death
@@ -309,6 +319,7 @@ for (let i = 0; i < 64; i++) {
   }
   if (st?.draftUp) {
     draftSeen = true;
+    progressed = true;
     await press('Digit1', '1', 49); // take the offered upgrade
     await sleep(500);
     const after = await tryProbe();
@@ -318,6 +329,7 @@ for (let i = 0; i < 64; i++) {
     break;
   }
 }
+check(progressed, 'no observable gameplay progress (score stayed at zero and no draft appeared)');
 console.log(`score trace: ${trace.join(' | ')}`);
 
 const shot = await send('Page.captureScreenshot', { format: 'png' }).catch(() => null);
@@ -329,7 +341,7 @@ if (shot) {
 if (errors.length) problems.push(...errors);
 
 console.log(
-  `boot=${boot.ready && boot.canvas} launched=${launched} hud=${stPlay.hudUp} draftSeen=${draftSeen} draftPicked=${draftPicked} errors=${errors.length}`,
+  `boot=${boot?.ready && boot?.canvas} launched=${launched} hud=${stPlay.hudUp} progressed=${progressed} draftSeen=${draftSeen} draftPicked=${draftPicked} errors=${errors.length}`,
 );
 console.log(`screenshot: ${shot ? shotPath : 'unavailable'}`);
 if (problems.length) {

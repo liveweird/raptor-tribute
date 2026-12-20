@@ -111,49 +111,64 @@ export type Ship = z.infer<typeof ShipSchema>;
  * of these; new patterns are added here and handled in sim/movement.ts.
  * Spline waypoints are [x, z] offsets from the spawn point.
  */
+const StraightPatternSchema = z.object({ kind: z.literal('straight') });
+const SinePatternSchema = z.object({
+  kind: z.literal('sine'),
+  amp: z.number().positive(),
+  freq: z.number().positive(),
+  phase: z.number().default(0),
+});
+const OrbitPatternSchema = z.object({
+  kind: z.literal('orbit'),
+  radius: z.number().positive(),
+  /** Angular velocity, rad/s (sign = direction). */
+  omega: z.number(),
+  phase: z.number().default(0),
+});
+const ChargePatternSchema = z.object({
+  kind: z.literal('charge'),
+  /** Seconds of approach before the dash. */
+  delay: z.number().min(0),
+  accel: z.number().positive(),
+});
+const SplinePatternSchema = z.object({
+  kind: z.literal('spline'),
+  points: z.array(z.tuple([z.number(), z.number()])).min(2),
+  speed: z.number().positive(),
+  loop: z.boolean().default(false),
+});
+const ZigzagPatternSchema = z.object({
+  kind: z.literal('zigzag'),
+  /** Lateral amplitude, units. */
+  amp: z.number().positive(),
+  /** Seconds for one full left-right cycle. */
+  period: z.number().positive(),
+});
+const Figure8PatternSchema = z.object({
+  kind: z.literal('figure8'),
+  ampX: z.number().positive(),
+  ampZ: z.number().positive(),
+  /** Angular frequency, rad/s. */
+  freq: z.number().positive(),
+});
+
 export const MovePatternSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('straight') }),
-  z.object({
-    kind: z.literal('sine'),
-    amp: z.number().positive(),
-    freq: z.number().positive(),
-    phase: z.number().default(0),
-  }),
-  z.object({
-    kind: z.literal('orbit'),
-    radius: z.number().positive(),
-    /** Angular velocity, rad/s (sign = direction). */
-    omega: z.number(),
-    phase: z.number().default(0),
-  }),
-  z.object({
-    kind: z.literal('charge'),
-    /** Seconds of approach before the dash. */
-    delay: z.number().min(0),
-    accel: z.number().positive(),
-  }),
-  z.object({
-    kind: z.literal('spline'),
-    points: z.array(z.tuple([z.number(), z.number()])).min(2),
-    speed: z.number().positive(),
-    loop: z.boolean().default(false),
-  }),
-  z.object({
-    kind: z.literal('zigzag'),
-    /** Lateral amplitude, units. */
-    amp: z.number().positive(),
-    /** Seconds for one full left-right cycle. */
-    period: z.number().positive(),
-  }),
-  z.object({
-    kind: z.literal('figure8'),
-    ampX: z.number().positive(),
-    ampZ: z.number().positive(),
-    /** Angular frequency, rad/s. */
-    freq: z.number().positive(),
-  }),
+  StraightPatternSchema,
+  SinePatternSchema,
+  OrbitPatternSchema,
+  ChargePatternSchema,
+  SplinePatternSchema,
+  ZigzagPatternSchema,
+  Figure8PatternSchema,
 ]);
 export type MovePattern = z.infer<typeof MovePatternSchema>;
+
+/** Boss movement currently implements hover, sine and spline patterns. */
+export const BossMovePatternSchema = z.discriminatedUnion('kind', [
+  SinePatternSchema,
+  SplinePatternSchema,
+]);
+export type BossMovePattern = z.infer<typeof BossMovePatternSchema>;
 
 // ------------------------------------------------------------- segments
 
@@ -235,6 +250,26 @@ export const DifficultySchema = z.object({
 });
 export type Difficulty = z.infer<typeof DifficultySchema>;
 
+// ------------------------------------------------------------- hangar/run
+
+export const LoadoutSchema = z.object({
+  id: Id,
+  name: z.string().min(1),
+  desc: z.string().min(1),
+  hullBonus: z.number().int().min(0).optional(),
+  creditBonus: z.number().int().min(0).optional(),
+});
+export type Loadout = z.infer<typeof LoadoutSchema>;
+
+export const ChallengeSchema = z.object({
+  id: Id,
+  name: z.string().min(1),
+  desc: z.string().min(1),
+  enemyHp: z.number().positive(),
+  score: z.number().positive(),
+});
+export type Challenge = z.infer<typeof ChallengeSchema>;
+
 export const EnemySchema = z.object({
   id: Id,
   name: z.string().min(1),
@@ -270,7 +305,7 @@ export type Enemy = z.infer<typeof EnemySchema>;
 export const BossPhaseSchema = z.object({
   /** HP fraction (0..1] at which this phase starts; phases run descending. */
   at: z.number().min(0).max(1),
-  pattern: MovePatternSchema,
+  pattern: BossMovePatternSchema,
   weapon: Id,
   fireRate: z.number().positive(),
   burst: z.number().int().min(1).max(16).default(1),
@@ -302,7 +337,7 @@ export const PropSchema = z.object({
   radius: z.number().positive(),
   mesh: z.enum(['rock', 'crate', 'pillar']),
   color: Color,
-  /** Cover: blocks bullets from both sides while alive. */
+  /** Cover: blocks ballistic bullets (including mines/drones) from both sides. */
   blocksBullets: z.boolean().default(true),
   drops: z.array(DropSchema).default([]),
 });

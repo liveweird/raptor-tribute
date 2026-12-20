@@ -34,7 +34,7 @@ export class ActorView {
   private free = new Map<string, ActorVisual[]>();
   /** Live views keyed by sim entity id. */
   private live = new Map<number, Slot>();
-  private playerViews = new Map<string, ActorVisual>();
+  private playerViews = new Map<string, Slot>();
   /** Translucent shells shown while an entity's armor is up. */
   private shields: ShieldSlot[] = [];
   /** Aegis Field bubbles — one per player seat (force-field super-shield). */
@@ -165,11 +165,14 @@ export class ActorView {
     for (const [i, p] of world.players.entries()) {
       const px = interpPos(p.px, p.x, alpha);
       const pz = interpPos(p.pz, p.z, alpha);
-      let visual = this.playerViews.get(p.id);
-      if (!visual) {
-        visual = this.acquire('interceptor', '#aebfd0');
-        this.playerViews.set(p.id, visual);
+      const key = `${p.ship.mesh}|#aebfd0`;
+      let slot = this.playerViews.get(p.id);
+      if (!slot || slot.key !== key) {
+        if (slot) this.release(slot);
+        slot = { key, visual: this.acquire(p.ship.mesh, '#aebfd0') };
+        this.playerViews.set(p.id, slot);
       }
+      const visual = slot.visual;
       visual.group.visible = p.alive && !(p.invuln > 0 && Math.floor(this.t * 14) % 2 === 0);
       visual.group.position.set(px, SHIP_Y, pz);
       visual.group.rotation.set(0, 0, -p.bank);
@@ -382,8 +385,7 @@ export class ActorView {
   reset(): void {
     for (const slot of this.live.values()) this.release(slot);
     this.live.clear();
-    for (const visual of this.playerViews.values())
-      this.release({ key: 'interceptor|#aebfd0', visual });
+    for (const slot of this.playerViews.values()) this.release(slot);
     this.playerViews.clear();
     for (const s of this.shields) s.mesh.visible = false;
     for (const s of this.fields) s.mesh.visible = false;

@@ -17,12 +17,15 @@ import { PROPS, propById } from './data/props';
 import { SHIPS, shipById } from './data/ships';
 import { UPGRADES, upgradeById } from './data/upgrades';
 import { WEAPONS, weaponById } from './data/weapons';
+import { ChallengeSchema, LoadoutSchema } from './schemas';
 import type {
   Biome,
   Boss,
+  Challenge,
   Difficulty,
   Draft,
   Enemy,
+  Loadout,
   Mission,
   PowerUp,
   Prop,
@@ -30,6 +33,7 @@ import type {
   Upgrade,
   Weapon,
 } from './schemas';
+export type { Challenge, Loadout } from './schemas';
 
 export interface Content {
   weapons: ReadonlyMap<string, Weapon>;
@@ -58,17 +62,6 @@ export interface Content {
   allChallenges: readonly Challenge[];
 }
 
-/** A hangar starting-loadout kit: persistent bonuses applied at launch. */
-export interface Loadout {
-  id: string;
-  name: string;
-  desc: string;
-  /** Flat hull plating granted at launch. */
-  hullBonus?: number;
-  /** Credits granted at launch. */
-  creditBonus?: number;
-}
-
 /** Hangar kits, in title-screen cycle order. */
 export const LOADOUTS: Loadout[] = [
   { id: 'standard', name: 'Standard', desc: 'No frills — a fresh hull, an empty wallet.' },
@@ -79,18 +72,7 @@ export const LOADOUTS: Loadout[] = [
     creditBonus: 250,
   },
   { id: 'ironhide', name: 'Ironhide', desc: 'Launch with +30 hull plating.', hullBonus: 30 },
-];
-
-/** A challenge mode: world-level rule modifiers layered on a run. */
-export interface Challenge {
-  id: string;
-  name: string;
-  desc: string;
-  /** Enemy hull multiplier. */
-  enemyHp: number;
-  /** Score multiplier. */
-  score: number;
-}
+].map((loadout) => LoadoutSchema.parse(loadout));
 
 /** Challenge modes, in title-screen cycle order. */
 export const CHALLENGES: Challenge[] = [
@@ -109,7 +91,7 @@ export const CHALLENGES: Challenge[] = [
     enemyHp: 1.15,
     score: 2,
   },
-];
+].map((challenge) => ChallengeSchema.parse(challenge));
 
 function fail(what: string, detail: string): never {
   throw new Error(`[content] ${what}: ${detail}`);
@@ -135,6 +117,14 @@ function requireRef(
 
 /** Cross-reference + invariant checks beyond per-entry schemas. */
 function validateCrossReferences(): void {
+  uniqueIds(
+    'loadout',
+    LOADOUTS.map((loadout) => loadout.id),
+  );
+  uniqueIds(
+    'challenge',
+    CHALLENGES.map((challenge) => challenge.id),
+  );
   uniqueIds(
     'weapon',
     WEAPONS.map((w) => w.id),

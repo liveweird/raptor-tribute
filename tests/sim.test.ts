@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { content } from '../src/content/registry';
-import { hurtPlayer, damageSegment } from '../src/sim/combat';
+import { collide, hurtPlayer, damageSegment, stepBullets } from '../src/sim/combat';
 import {
   currentMission,
   directorUpdate,
@@ -11,6 +11,7 @@ import {
 import { applyDraft, grantXp, rollDraftOptions, xpNeeded } from '../src/sim/drafts';
 import { STEP, stepSim } from '../src/sim/sim';
 import { spawnVolley } from '../src/sim/weapons';
+import { stepBoss } from '../src/sim/systems';
 import {
   addPlayer,
   createWorld,
@@ -29,6 +30,7 @@ import {
   SHIELD_REGEN_DELAY,
   XP_PICKUP,
   comboMult,
+  type Bullet,
   type InputState,
   type PickupEntity,
   type World,
@@ -59,15 +61,22 @@ function freshWorld(): World {
 
 const hasEvent = (world: World, t: string) => world.events.some((e) => e.t === t);
 
-/** A stationary player bullet parked at (x, z). */
+/** A stationary bullet parked at (x, z). */
 function bulletAt(
   world: World,
   x: number,
   z: number,
   damage: number,
-  opts: { weaponId?: string; life?: number; hp?: number } = {},
+  opts: {
+    weaponId?: string;
+    life?: number;
+    hp?: number;
+    owner?: 'player' | 'enemy';
+    pierceLeft?: number;
+  } = {},
 ): void {
-  world.bullets.push({
+  const owner = opts.owner ?? 'player';
+  const bullet: Bullet = {
     x,
     z,
     vx: 0,
@@ -75,9 +84,9 @@ function bulletAt(
     damage,
     radius: 0.2,
     life: opts.life ?? 1,
-    owner: 'player',
+    owner,
     weaponId: opts.weaponId ?? 'vulcan',
-    pierceLeft: 0,
+    pierceLeft: opts.pierceLeft ?? 0,
     hp: opts.hp ?? 1,
     interceptCd: 0,
     homing: 0,
@@ -85,7 +94,8 @@ function bulletAt(
     color: '#ffffff',
     size: 0.1,
     dead: false,
-  });
+  };
+  (owner === 'player' ? world.bullets : world.eBullets).push(bullet);
 }
 
 /** Isolate a mechanics test from autofire: the player holds no guns. */
@@ -153,8 +163,30 @@ describe('simulation smoke', () => {
     tick(world, STEP);
     expect(boss.phaseIndex).toBe(1);
     boss.hp = boss.maxHp * 0.2; // below the 0.25 phase-3 threshold
+    world.hitStop = 0; // isolate the threshold check from the transition freeze
     tick(world, STEP);
     expect(boss.phaseIndex).toBe(2);
+  });
+
+  it('uses the new phase weapon on a boss transition tick', () => {
+    const world = freshWorld();
+    const mission = currentMission(world);
+    world.director.waveIndex = mission.waves.length;
+    tick(world, 3.5);
+    const boss = world.boss!;
+    boss.hp = boss.maxHp * 0.55;
+    boss.fireTimer = 0;
+    boss.burstQueue = 0;
+    world.eBullets.length = 0;
+    world.events.length = 0;
+
+    stepBoss(world, STEP);
+
+    expect(boss.phaseIndex).toBe(1);
+    expect(world.events.some((event) => event.t === 'shot' && event.weaponId === 'fan')).toBe(true);
+    expect(world.events.some((event) => event.t === 'shot' && event.weaponId === 'pulse')).toBe(
+      false,
+    );
   });
 
   it('hive_assault fields the Spore Matriarch, and her phases cycle', () => {
@@ -683,6 +715,161 @@ describe('destructible cover', () => {
     expect(prop.hpBar).toBeGreaterThan(0);
     tick(world, HP_BAR_DURATION + 0.5);
     expect(prop.hpBar).toBe(0);
+  });
+
+  it('non-blocking cover ignores bullets from both sides', () => {
+    for (const owner of ['player', 'enemy'] as const) {
+      const world = freshWorld();
+      disarm(world);
+      world.enemies.length = 0;
+      world.boss = null;
+      world.bullets.length = 0;
+      world.eBullets.length = 0;
+      const prop = world.props[0];
+      world.props.splice(1);
+      prop.def = { ...prop.def, blocksBullets: false };
+      prop.x = 0;
+      prop.z = 0;
+      const player = world.players[0];
+      player.x = 10;
+      player.z = 10;
+      player.invuln = 999;
+
+      bulletAt(world, 0, 0, 10, { owner });
+      collide(world);
+
+      const bullets = owner === 'player' ? world.bullets : world.eBullets;
+      expect(prop.hp, owner).toBe(prop.maxHp);
+      expect(bullets[0].dead, owner).toBe(false);
+    }
+  });
+
+  it('piercing rounds record cover hits instead of damaging them repeatedly', () => {
+    const world = freshWorld();
+    disarm(world);
+    world.enemies.length = 0;
+    world.boss = null;
+    world.bullets.length = 0;
+    world.eBullets.length = 0;
+    const prop = world.props[0];
+    world.props.splice(1);
+    prop.x = 0;
+    prop.z = 0;
+
+    bulletAt(world, 0, 0, 10, { pierceLeft: Number.POSITIVE_INFINITY });
+    collide(world);
+
+    const bullet = world.bullets[0];
+    expect(prop.hp).toBe(prop.maxHp - 10);
+    expect(bullet.hit).toContain(prop.id);
+    const hpAfterFirstHit = prop.hp;
+    collide(world);
+    expect(prop.hp).toBe(hpAfterFirstHit);
+    expect(bullet.dead).toBe(false);
+  });
+
+  it('applies cover blocking to mines and orbiting drones', () => {
+    for (const weaponId of ['mine', 'orbiters']) {
+      const world = freshWorld();
+      disarm(world);
+      world.enemies.length = 0;
+      world.boss = null;
+      world.bullets.length = 0;
+      world.eBullets.length = 0;
+      const prop = world.props[0];
+      world.props.splice(1);
+      prop.x = 0;
+      prop.z = 0;
+
+      bulletAt(world, 0, 0, 10, { weaponId });
+      collide(world);
+
+      expect(prop.hp, weaponId).toBe(prop.maxHp - 10);
+      expect(world.bullets[0].dead, weaponId).toBe(true);
+    }
+  });
+
+  it('cover intercepts flak before it airbursts', () => {
+    const world = freshWorld();
+    disarm(world);
+    world.enemies.length = 0;
+    world.boss = null;
+    world.bullets.length = 0;
+    world.eBullets.length = 0;
+    const prop = world.props[0];
+    world.props.splice(1);
+    prop.x = 0;
+    prop.z = 0;
+    const enemy = spawnEnemy(world, content.enemies.get('wasp')!, 0, 1, 1);
+    const enemyHp = enemy.hp;
+    bulletAt(world, 0, 0, 10, { weaponId: 'flak' });
+    world.events.length = 0;
+
+    stepBullets(world, STEP);
+    collide(world);
+
+    expect(prop.hp).toBe(prop.maxHp - 10);
+    expect(enemy.hp).toBe(enemyHp);
+    expect(world.bullets[0].dead).toBe(true);
+    expect(hasEvent(world, 'blast')).toBe(false);
+  });
+
+  it('flak airbursts exactly once when cover is absent', () => {
+    const world = freshWorld();
+    disarm(world);
+    world.enemies.length = 0;
+    world.boss = null;
+    world.bullets.length = 0;
+    world.eBullets.length = 0;
+    world.props.length = 0;
+    const enemy = spawnEnemy(world, content.enemies.get('wasp')!, 0, 0, 1);
+    bulletAt(world, 0, 0, 10, { weaponId: 'flak' });
+    world.events.length = 0;
+
+    stepBullets(world, STEP);
+    collide(world);
+
+    expect(enemy.hp).toBe(enemy.maxHp - 10);
+    expect(world.events.filter((event) => event.t === 'blast')).toHaveLength(1);
+    expect(
+      world.events.filter((event) => event.t === 'hit' && event.target === 'enemy'),
+    ).toHaveLength(1);
+  });
+
+  it('enemy cover intercepts fire before player hits', () => {
+    for (const blocksBullets of [true, false]) {
+      const world = freshWorld();
+      disarm(world);
+      world.enemies.length = 0;
+      world.boss = null;
+      world.bullets.length = 0;
+      world.eBullets.length = 0;
+      const prop = world.props[0];
+      world.props.splice(1);
+      prop.x = 0;
+      prop.z = 0;
+      prop.def = { ...prop.def, blocksBullets };
+      const player = world.players[0];
+      player.x = 0;
+      player.z = 0;
+      player.invuln = 0;
+      player.hull = player.maxHull;
+      player.shield = 0;
+      player.shieldT = 0;
+      const hull = player.hull;
+
+      bulletAt(world, 0, 0, 10, { owner: 'enemy', weaponId: 'pulse' });
+      collide(world);
+
+      expect(world.eBullets[0].dead).toBe(true);
+      if (blocksBullets) {
+        expect(prop.hp).toBe(prop.maxHp - 10);
+        expect(player.hull).toBe(hull);
+      } else {
+        expect(prop.hp).toBe(prop.maxHp);
+        expect(player.hull).toBeCloseTo(hull - 10 * world.difficulty.damage);
+      }
+    }
   });
 });
 

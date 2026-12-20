@@ -13,7 +13,14 @@ import { content } from '../content/registry';
 import { applyDraft, rollDraftOptions } from './drafts';
 import { spawnEnemy, startMission } from './director';
 import { STEP, stepSim } from './sim';
-import { addPlayer, createWorld, type InputState, type RunState, type World } from './world';
+import {
+  addPlayer,
+  createWorld,
+  type InputState,
+  type PlayerEntity,
+  type RunState,
+  type World,
+} from './world';
 
 /** InputState → one bit per action (bit 0 = up … bit 6 = power). */
 const INPUT_BITS: Array<keyof InputState> = ['up', 'down', 'left', 'right', 'fire', 'alt', 'power'];
@@ -63,12 +70,24 @@ export function rleDecode(runs: InputRuns): number[] {
   return codes;
 }
 
-/** One recorded seat. Ships are fixed ids ('raptor' today). */
+/** Complete player state at mission start, excluding the registry object. */
+export type ReplayPlayerState = Omit<PlayerEntity, 'ship'>;
+
+/** World metadata that startMission does not reset. */
+export interface ReplayInitialState {
+  nextId: number;
+  events: World['events'];
+  hitStop: number;
+}
+
+/** One recorded seat. */
 export interface ReplaySeat {
   id: string;
   ship: string;
   /** Seat wallet at mission start (optional: older traces lacked it). */
   credits?: number;
+  /** Complete launch state (optional: older traces lacked it). */
+  state?: ReplayPlayerState;
   runs: InputRuns;
 }
 
@@ -90,16 +109,25 @@ export interface ReplaySpawn {
 
 /** The full serialized trace of one mission. */
 export interface ReplayData {
-  version: 1;
+  /** 1 = legacy wall-clock/draft semantics; 2 = fixed-step/checkpoint semantics. */
+  version: 1 | 2;
   seed: number;
   difficultyId: string;
   /** Challenge mode the run flew (optional: older traces flew Standard). */
   challengeId?: string;
   /** RNG stream position at mission start (retries resume mid-stream). */
   rng: number;
-  /** Run state at mission start — upgrades, credits, mission index, … */
+  /** Complete run state at mission start. */
   run: RunState;
   seats: ReplaySeat[];
+  /** World metadata not reset by startMission (optional for legacy traces). */
+  initial?: ReplayInitialState;
+  /** Hit-stop after any post-mission transition decay (v2 only). */
+  finalHitStop?: number;
+  /** Frame-end draft-open checkpoints, keyed by cumulative simulated step (v2). */
+  draftFrames?: number[];
+  /** 1 = legacy summary hash; 2 = canonical simulation-state hash. */
+  hashVersion?: 1 | 2;
   /** Simulated steps recorded (identical across seats). */
   steps: number;
   drafts: ReplayDraft[];
@@ -109,12 +137,19 @@ export interface ReplayData {
   hash: string;
 }
 
-/**
- * FNV-1a over a deterministic summary of the world. Positions and timers
- * are rounded to 4 decimals: Math.* results are not guaranteed bit-identical
- * across engines, and 0.0001 of a unit is far below anything visible.
- */
-export function worldHash(world: World): string {
+const sum = (xs: readonly number[]): number => xs.reduce((a, b) => a + b, 0);
+
+function fnv1a(text: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(16).padStart(8, '0');
+}
+
+/** Hash used by traces recorded before hashVersion 2 was introduced. */
+function legacyWorldHash(world: World): string {
   const r4 = (v: number) => v.toFixed(4);
   const parts: string[] = [
     world.over,
@@ -176,27 +211,95 @@ export function worldHash(world: World): string {
   parts.push(`ebullets|${world.eBullets.length}|${r4(sum(world.eBullets.map((x) => x.x)))}`);
   parts.push(`props|${world.props.length}`);
   parts.push(`pickups|${world.pickups.length}|${world.pickups.map((k) => k.kind).join('+')}`);
-
-  let h = 0x811c9dc5;
-  const text = parts.join(';');
-  for (let i = 0; i < text.length; i++) {
-    h ^= text.charCodeAt(i);
-    h = Math.imul(h, 0x01000193);
-  }
-  return (h >>> 0).toString(16).padStart(8, '0');
+  return fnv1a(parts.join(';'));
 }
 
-const sum = (xs: readonly number[]): number => xs.reduce((a, b) => a + b, 0);
+/** Presentation-only state is excluded from simulation hashing. */
+const PRESENTATION_FIELDS = new Set([
+  'events',
+  'px',
+  'pz',
+  'bank',
+  'beam',
+  'flash',
+  'hpBar',
+  'frostTick',
+]);
+const CONTENT_REFERENCE_FIELDS = new Set(['ship', 'def', 'difficulty', 'challenge']);
+
+function hashNumber(value: number): string {
+  if (Number.isNaN(value)) return 'NaN';
+  if (value === Number.POSITIVE_INFINITY) return 'Infinity';
+  if (value === Number.NEGATIVE_INFINITY) return '-Infinity';
+  // String() is a round-trip representation: distinct doubles remain distinct
+  // in the hash, unlike fixed-decimal rounding which can hide state tampering.
+  return Object.is(value, -0) ? '0' : String(value);
+}
+
+/** Stable, JSON-friendly representation with sorted object keys. */
+function canonicalize(value: unknown, key = ''): string {
+  if (value === null) return 'null';
+  switch (typeof value) {
+    case 'number':
+      return `number:${hashNumber(value)}`;
+    case 'string':
+      return `string:${JSON.stringify(value)}`;
+    case 'boolean':
+      return `boolean:${value}`;
+    case 'undefined':
+      return 'undefined';
+    case 'function':
+      return 'function';
+    case 'bigint':
+      return `bigint:${value.toString()}`;
+    case 'symbol':
+      return `symbol:${value.toString()}`;
+  }
+  if (Array.isArray(value)) {
+    return `[${value.map((entry) => canonicalize(entry)).join(',')}]`;
+  }
+  if (key === 'rng') {
+    return `rng:${hashNumber((value as { state(): number }).state())}`;
+  }
+  if (CONTENT_REFERENCE_FIELDS.has(key)) {
+    const id = (value as { id?: unknown }).id;
+    // Segment definitions do not have ids; serialize those in full.
+    if (typeof id === 'string') return `ref:${JSON.stringify(id)}`;
+  }
+  const record = value as Record<string, unknown>;
+  const entries = Object.keys(record)
+    .filter((entryKey) => !PRESENTATION_FIELDS.has(entryKey) && record[entryKey] !== undefined)
+    .sort()
+    .map((entryKey) => `${JSON.stringify(entryKey)}:${canonicalize(record[entryKey], entryKey)}`);
+  return `{${entries.join(',')}}`;
+}
+
+/**
+ * FNV-1a over canonical simulation state. Numbers use their exact round-trip
+ * representation so small state changes cannot be hidden by rounding.
+ * Presentation fields and the drained event queue are excluded.
+ */
+export function worldHash(world: World): string {
+  return fnv1a(canonicalize(world));
+}
+
+type RecordedSeat = Omit<ReplaySeat, 'runs'>;
+
+function clone<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T;
+}
 
 /**
  * Records one mission. `begin` must be called right BEFORE `startMission`
- * so the captured RNG position and run snapshot describe the mission start;
- * `capture` once per simulated step; `noteDraft` for every mid-mission
- * level-up pick. Call `data()` once the mission has ended.
+ * so the captured RNG position and launch snapshots describe the mission
+ * start; `capture` immediately BEFORE each simulated step; `noteDraftFrame`
+ * for every live draft-open checkpoint and `noteDraft` for every pick. Call
+ * `data()` once the mission has ended.
  */
 export class ReplayRecorder {
   private codes = new Map<string, number[]>();
   private drafts: ReplayDraft[] = [];
+  private draftFrames: number[] = [];
   private spawns: ReplaySpawn[] = [];
   private steps = 0;
 
@@ -207,24 +310,39 @@ export class ReplayRecorder {
     private challengeId: string,
     private rng: number,
     private run: RunState,
-    private seats: Array<{ id: string; ship: string; credits: number }>,
+    private seats: RecordedSeat[],
+    private initial: ReplayInitialState,
   ) {
     for (const seat of seats) this.codes.set(seat.id, []);
   }
 
   static begin(world: World, seed: number, difficultyId: string): ReplayRecorder {
+    const seats: RecordedSeat[] = world.players.map((player) => {
+      const { ship, ...state } = player;
+      return {
+        id: player.id,
+        ship: ship.id,
+        credits: player.credits,
+        state: clone(state),
+      };
+    });
     return new ReplayRecorder(
       world,
       seed,
       difficultyId,
       world.challenge.id,
       world.rng.state(),
-      JSON.parse(JSON.stringify(world.run)) as RunState,
-      world.players.map((p) => ({ id: p.id, ship: p.ship.id, credits: p.credits })),
+      clone(world.run),
+      seats,
+      {
+        nextId: world.nextId,
+        events: clone(world.events),
+        hitStop: world.hitStop,
+      },
     );
   }
 
-  /** Record one simulated step. No-ops once the mission is over. */
+  /** Record input immediately before a step. No-ops once the mission is over. */
   capture(inputs: Record<string, InputState>): void {
     if (this.world.over !== 'none') return;
     for (const seat of this.seats) {
@@ -232,6 +350,11 @@ export class ReplayRecorder {
       if (codes) codes.push(encodeInput(inputs[seat.id] ?? NO_INPUT));
     }
     this.steps++;
+  }
+
+  /** Record the frame-end checkpoint where live play opens a draft hand. */
+  noteDraftFrame(): void {
+    this.draftFrames.push(this.steps);
   }
 
   /** Record a draft pick made after `steps` simulated steps. */
@@ -255,16 +378,24 @@ export class ReplayRecorder {
   /** The finished trace, hashed against the world as it stands now. */
   data(): ReplayData {
     return {
-      version: 1,
+      version: 2,
       seed: this.seed,
       difficultyId: this.difficultyId,
       challengeId: this.challengeId,
       rng: this.rng,
-      run: this.run,
-      seats: this.seats.map((s) => ({ ...s, runs: rleEncode(this.codes.get(s.id) ?? []) })),
+      run: clone(this.run),
+      seats: this.seats.map((seat) => ({
+        ...seat,
+        state: seat.state ? clone(seat.state) : undefined,
+        runs: rleEncode(this.codes.get(seat.id) ?? []),
+      })),
+      initial: clone(this.initial),
+      finalHitStop: this.world.hitStop,
       steps: this.steps,
-      drafts: this.drafts,
-      spawns: this.spawns,
+      drafts: clone(this.drafts),
+      draftFrames: [...this.draftFrames],
+      spawns: clone(this.spawns),
+      hashVersion: 2,
       hash: worldHash(this.world),
     };
   }
@@ -294,29 +425,92 @@ export function replayMission(data: ReplayData): ReplayResult {
   applyRunSnapshot(world, data.run);
   for (const seat of data.seats) {
     const pl = addPlayer(world, seat.id, seat.ship);
-    pl.credits = seat.credits ?? 0; // older traces carried no wallets
+    if (seat.state) {
+      const restored: Partial<PlayerEntity> = { ...seat.state };
+      // The registry object is reconstructed by addPlayer from seat.ship.
+      delete restored.ship;
+      Object.assign(pl, restored);
+    } else {
+      pl.credits = seat.credits ?? 0; // older traces carried no wallets
+    }
+  }
+  if (data.initial) {
+    world.nextId = data.initial.nextId;
+    world.events = clone(data.initial.events);
+    world.hitStop = data.initial.hitStop;
   }
   world.rng.restore(data.rng);
   startMission(world);
 
+  const isV2 = data.version === 2;
+  if (isV2 && !data.initial) throw new Error('Replay v2 is missing its initial state');
+  if (isV2 && !Array.isArray(data.draftFrames)) {
+    throw new Error('Replay v2 is missing draft-frame checkpoints');
+  }
+
   const streams = data.seats.map((s) => rleDecode(s.runs));
   let draftIdx = 0;
-  /** Mirror the live draft flow exactly — including the RNG rolls for each
-   *  hand — so the stream stays in lockstep with the recording. */
-  const handleDrafts = (stepsDone: number): void => {
+  let draftFrameIdx = 0;
+
+  /** Legacy traces have no frame checkpoints. Preserve their original
+   *  record-gated draft handling and never open a draft after termination. */
+  const handleLegacyDrafts = (stepsDone: number): void => {
+    if (world.over !== 'none') return;
     while (world.run.draftPending > 0) {
       const rec = data.drafts[draftIdx];
       if (!rec || rec.step !== stepsDone) break;
       if (world.run.draftOptions.length === 0) {
         world.run.draftOptions = rollDraftOptions(world);
+        if (world.run.draftOptions.length === 0) {
+          world.run.draftPending = 0;
+          break;
+        }
       }
       applyDraft(world, rec.id);
       draftIdx++;
       if (world.run.draftPending > 0) {
-        // Another level-up is waiting — offer a fresh hand.
         world.run.draftOptions = rollDraftOptions(world);
+        if (world.run.draftOptions.length === 0) {
+          world.run.draftPending = 0;
+          world.run.draftOptions = [];
+          break;
+        }
       } else {
         world.run.draftOptions = [];
+      }
+    }
+  };
+
+  /** v2 records exactly when live play opened a draft, after the whole
+   *  fixed-step frame. Never roll merely because a step elapsed. */
+  const handleDraftFrame = (stepsDone: number): void => {
+    const frames = data.draftFrames ?? [];
+    while (draftFrameIdx < frames.length && frames[draftFrameIdx] <= stepsDone) {
+      draftFrameIdx++;
+      if (world.over !== 'none' || world.run.draftPending <= 0) continue;
+      if (world.run.draftOptions.length === 0) {
+        world.run.draftOptions = rollDraftOptions(world);
+        if (world.run.draftOptions.length === 0) {
+          world.run.draftPending = 0;
+          continue;
+        }
+      }
+      while (world.run.draftPending > 0) {
+        const rec = data.drafts[draftIdx];
+        if (!rec || rec.step !== stepsDone) break;
+        applyDraft(world, rec.id);
+        draftIdx++;
+        if (world.run.draftPending > 0) {
+          // stepDraft rerolls another hand without advancing simulation.
+          world.run.draftOptions = rollDraftOptions(world);
+          if (world.run.draftOptions.length === 0) {
+            world.run.draftPending = 0;
+            world.run.draftOptions = [];
+            break;
+          }
+        } else {
+          world.run.draftOptions = [];
+        }
       }
     }
   };
@@ -331,31 +525,37 @@ export function replayMission(data: ReplayData): ReplayResult {
   };
 
   applySpawns(0);
-  handleDrafts(0); // a level-up may still be pending from a previous mission
+  if (isV2) handleDraftFrame(0);
+  else handleLegacyDrafts(0); // a level-up may still be pending from a previous mission
   for (let step = 0; step < data.steps; step++) {
     const inputs: Record<string, InputState> = {};
     for (let i = 0; i < data.seats.length; i++) {
       inputs[data.seats[i].id] = decodeInput(streams[i][step] ?? 0);
     }
-    stepSim(world, STEP, inputs);
-    handleDrafts(step + 1);
-    applySpawns(step + 1);
+    stepSim(world, STEP, inputs, { consumeHitStop: isV2 });
+    if (isV2) {
+      // Out-of-band spawns happen after their recorded step and before the
+      // frame-end draft roll, matching the live test/repro harness.
+      applySpawns(step + 1);
+      handleDraftFrame(step + 1);
+    } else {
+      handleLegacyDrafts(step + 1);
+      applySpawns(step + 1);
+    }
   }
 
-  const hash = worldHash(world);
-  return { world, hash, ok: hash === data.hash };
+  // Post-mission frames may decay hit-stop without recording more inputs.
+  // Restore the recorded final value before hashing the complete v2 state.
+  if (isV2 && data.hashVersion === 2 && data.finalHitStop !== undefined) {
+    world.hitStop = data.finalHitStop;
+  }
+  const hash = data.hashVersion === 2 ? worldHash(world) : legacyWorldHash(world);
+  const metadataOk =
+    !isV2 || (draftIdx === data.drafts.length && draftFrameIdx === (data.draftFrames?.length ?? 0));
+  return { world, hash, ok: metadataOk && hash === data.hash };
 }
 
-/** Copy a run snapshot into a fresh world (before adding players). */
+/** Copy a complete run snapshot into a fresh world (before adding players). */
 export function applyRunSnapshot(world: World, run: RunState): void {
-  world.run.missionIndex = run.missionIndex;
-  world.run.sector = run.sector;
-  world.run.score = run.score;
-  world.run.upgradeLevels = { ...run.upgradeLevels };
-  world.run.unlockedWeapons = [...run.unlockedWeapons];
-  world.run.xp = run.xp;
-  world.run.xpLevel = run.xpLevel;
-  world.run.draftLevels = { ...run.draftLevels };
-  world.run.draftPending = run.draftPending;
-  world.run.draftOptions = [...run.draftOptions];
+  Object.assign(world.run, clone(run));
 }

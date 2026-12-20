@@ -123,11 +123,6 @@ export function stepBullets(world: World, dt: number): void {
       }
       bullet.life -= dt;
       bullet.interceptCd = Math.max(0, bullet.interceptCd - dt);
-      // Flak airbursts over the first target it closes with.
-      if (behavior === 'flak' && flakArmed(world, bullet)) {
-        detonateFlak(world, bullet);
-        continue;
-      }
       if (
         bullet.life <= 0 ||
         bullet.x < b.minX - 4 ||
@@ -476,6 +471,42 @@ export function stepPickups(world: World, dt: number): void {
 
 // ----------------------------------------------------------- collisions
 
+/** Resolve one ballistic bullet/cover interaction. Returns true when the
+ *  bullet is stopped by the prop. */
+function hitPropWithBullet(world: World, bullet: Bullet, prop: PropEntity): boolean {
+  if (
+    prop.dead ||
+    !prop.def.blocksBullets ||
+    bullet.hit.includes(prop.id) ||
+    !circlesOverlap(bullet, bullet.radius, prop, prop.def.radius)
+  ) {
+    return false;
+  }
+  const dealt = damageProp(world, prop, bullet.damage);
+  world.events.push({
+    t: 'hit',
+    x: bullet.x,
+    z: bullet.z,
+    color: prop.def.color,
+    target: 'prop',
+    dealt,
+  });
+  if (bullet.pierceLeft > 0) {
+    bullet.pierceLeft--;
+    bullet.hit.push(prop.id);
+    return false;
+  }
+  bullet.dead = true;
+  return true;
+}
+
+function hitPropsWithBullet(world: World, bullet: Bullet): boolean {
+  for (const prop of world.props) {
+    if (hitPropWithBullet(world, bullet, prop)) return true;
+  }
+  return false;
+}
+
 export function collide(world: World): void {
   // Opposing fire intercepts destructible projectiles first.
   interceptShots(world);
@@ -487,13 +518,15 @@ export function collide(world: World): void {
     // Proximity mines: spot a target, detonate, done — they never use the
     // normal collision path.
     if (behaviorOf(bullet) === 'mine') {
-      if (mineArmed(world, bullet)) detonateMine(world, bullet);
+      if (hitPropsWithBullet(world, bullet)) detonateMine(world, bullet);
+      else if (mineArmed(world, bullet)) detonateMine(world, bullet);
       continue;
     }
 
     // Orbiting drones: grind whatever they are touching on a cooldown —
-    // they never die on a hit and never use the normal collision path.
+    // they never die on an enemy hit, but cover can intercept them.
     if (behaviorOf(bullet) === 'orbit') {
+      if (hitPropsWithBullet(world, bullet)) continue;
       if ((bullet.hitCd ?? 0) <= 0) {
         let ground = false;
         for (const e of world.enemies) {
@@ -530,6 +563,14 @@ export function collide(world: World): void {
         if (ground) bullet.hitCd = ORBIT_HIT_CD;
       }
       continue;
+    }
+
+    if (behaviorOf(bullet) === 'flak') {
+      if (hitPropsWithBullet(world, bullet)) continue;
+      if (flakArmed(world, bullet)) {
+        detonateFlak(world, bullet);
+        continue;
+      }
     }
 
     for (const e of world.enemies) {
@@ -649,23 +690,7 @@ export function collide(world: World): void {
       continue;
     }
 
-    for (const prop of world.props) {
-      if (prop.dead) continue;
-      if (!circlesOverlap(bullet, bullet.radius, prop, prop.def.radius)) continue;
-      const dealt = damageProp(world, prop, bullet.damage);
-      world.events.push({
-        t: 'hit',
-        x: bullet.x,
-        z: bullet.z,
-        color: prop.def.color,
-        target: 'prop',
-        dealt,
-      });
-      if (bullet.pierceLeft <= 0) {
-        bullet.dead = true;
-        break;
-      }
-    }
+    hitPropsWithBullet(world, bullet);
   }
 
   // Enemy bullets → players → cover (cover works both ways).
@@ -673,30 +698,24 @@ export function collide(world: World): void {
     if (bullet.dead) continue;
     // CPU mines fuse on the players exactly like the player's fuse on enemies.
     if (behaviorOf(bullet) === 'mine') {
-      if (mineArmed(world, bullet)) detonateMine(world, bullet);
+      if (hitPropsWithBullet(world, bullet)) detonateMine(world, bullet);
+      else if (mineArmed(world, bullet)) detonateMine(world, bullet);
       continue;
     }
+    if (behaviorOf(bullet) === 'flak') {
+      if (hitPropsWithBullet(world, bullet)) continue;
+      if (flakArmed(world, bullet)) {
+        detonateFlak(world, bullet);
+        continue;
+      }
+    }
+    // Cover intercepts enemy fire before it can damage a player.
+    if (hitPropsWithBullet(world, bullet)) continue;
     for (const p of world.players) {
       if (!p.alive || p.invuln > 0) continue;
       if (!circlesOverlap(bullet, bullet.radius, p, p.ship.radius)) continue;
       bullet.dead = true;
       hurtPlayer(world, p, bullet.damage);
-      break;
-    }
-    if (bullet.dead) continue;
-    for (const prop of world.props) {
-      if (prop.dead) continue;
-      if (!circlesOverlap(bullet, bullet.radius, prop, prop.def.radius)) continue;
-      const dealt = damageProp(world, prop, bullet.damage);
-      world.events.push({
-        t: 'hit',
-        x: bullet.x,
-        z: bullet.z,
-        color: prop.def.color,
-        target: 'prop',
-        dealt,
-      });
-      bullet.dead = true;
       break;
     }
   }

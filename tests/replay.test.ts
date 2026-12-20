@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { content } from '../src/content/registry';
 import { applyDraft, rollDraftOptions } from '../src/sim/drafts';
 import { startMission } from '../src/sim/director';
 import {
@@ -43,10 +44,21 @@ function playSession(steps: number): { world: World; data: ReplayData } {
   startMission(world);
   for (let i = 0; i < steps; i++) {
     const inputs = { p1: scriptedInput(i) };
-    stepSim(world, STEP, inputs);
     rec.capture(inputs);
+    stepSim(world, STEP, inputs);
   }
   return { world, data: rec.data() };
+}
+
+function playUntilTerminal(world: World, rec: ReplayRecorder, maxSteps: number): number {
+  let steps = 0;
+  while (world.over === 'none' && steps < maxSteps) {
+    const inputs = { p1: NO_INPUT };
+    rec.capture(inputs);
+    stepSim(world, STEP, inputs);
+    steps++;
+  }
+  return steps;
 }
 
 describe('replay encoding', () => {
@@ -127,11 +139,12 @@ describe('replay verification', () => {
     let picked = false;
     for (let i = 0; i < 600 && !picked; i++) {
       const inputs = { p1: NO_INPUT };
-      stepSim(world, STEP, inputs);
       rec.capture(inputs);
+      stepSim(world, STEP, inputs);
       if (world.run.draftPending > 0) {
         // Mirror the game's draft flow exactly: roll a hand if needed,
         // pick the first option, clear the offer.
+        rec.noteDraftFrame();
         if (world.run.draftOptions.length === 0) {
           world.run.draftOptions = rollDraftOptions(world);
         }
@@ -146,8 +159,8 @@ describe('replay verification', () => {
     // Keep playing after the pick — proves the RNG stream stayed aligned.
     for (let i = 0; i < 60; i++) {
       const inputs = { p1: scriptedInput(i) };
-      stepSim(world, STEP, inputs);
       rec.capture(inputs);
+      stepSim(world, STEP, inputs);
     }
     const data = rec.data();
     const result = replayMission(data);
@@ -156,12 +169,51 @@ describe('replay verification', () => {
     expect(Object.keys(result.world.run.draftLevels).length).toBe(1);
   });
 
+  it('rolls drafts at frame end rather than inside a multi-step frame', () => {
+    const world = createWorld(123);
+    const player = addPlayer(world, 'p1', 'raptor');
+    player.weapons.length = 0;
+    world.run.draftPending = 1;
+    const rec = ReplayRecorder.begin(world, 123, 'pilot');
+    startMission(world);
+    const inputs = { p1: NO_INPUT };
+
+    rec.capture(inputs);
+    stepSim(world, STEP, inputs);
+    // This RNG draw happens after step one but before the frame-end draft.
+    rec.recordSpawn('wasp', 10, -10);
+    rec.capture(inputs);
+    stepSim(world, STEP, inputs);
+    rec.capture(inputs);
+    stepSim(world, STEP, inputs);
+
+    rec.noteDraftFrame();
+    world.run.draftOptions = rollDraftOptions(world);
+    const id = world.run.draftOptions[0];
+    expect(id).toBeDefined();
+    rec.noteDraft(id);
+    applyDraft(world, id);
+    world.run.draftOptions = [];
+
+    for (let i = 0; i < 5; i++) {
+      rec.capture(inputs);
+      stepSim(world, STEP, inputs);
+    }
+
+    const result = replayMission(rec.data());
+    expect(result.ok).toBe(true);
+    expect(result.world.run.draftLevels).toEqual(world.run.draftLevels);
+    expect(result.world.rng.state()).toBe(world.rng.state());
+  });
+
   it('carries run state (upgrades, mission index) into the replay', () => {
     const world = createWorld(1234);
     world.run.upgradeLevels = { hull: 2 };
     world.run.unlockedWeapons = ['railgun'];
     world.run.missionIndex = 3;
     world.run.sector = 2;
+    world.run.comboCount = 4;
+    world.run.comboT = 1.25;
     const snapshot = JSON.parse(JSON.stringify(world.run));
     const fresh = createWorld(1234);
     applyRunSnapshot(fresh, world.run);
@@ -169,6 +221,8 @@ describe('replay verification', () => {
     expect(fresh.run.unlockedWeapons).toEqual(['railgun']);
     expect(fresh.run.missionIndex).toBe(3);
     expect(fresh.run.sector).toBe(2);
+    expect(fresh.run.comboCount).toBe(4);
+    expect(fresh.run.comboT).toBe(1.25);
     expect(snapshot).toEqual(fresh.run);
   });
 
@@ -182,8 +236,8 @@ describe('replay verification', () => {
     startMission(world);
     for (let i = 0; i < 30; i++) {
       const inputs = { p1: NO_INPUT, p2: NO_INPUT };
-      stepSim(world, STEP, inputs);
       rec.capture(inputs);
+      stepSim(world, STEP, inputs);
     }
     const result = replayMission(rec.data());
     expect(result.ok).toBe(true);
@@ -198,11 +252,226 @@ describe('replay verification', () => {
     startMission(world);
     for (let i = 0; i < 20; i++) {
       const inputs = { p1: NO_INPUT };
-      stepSim(world, STEP, inputs);
       rec.capture(inputs);
+      stepSim(world, STEP, inputs);
     }
     const result = replayMission(rec.data());
     expect(result.ok).toBe(true);
     expect(result.world.challenge.id).toBe('bounty');
+  });
+
+  it('carries complete player launch state into replay', () => {
+    const world = createWorld(7);
+    const player = addPlayer(world, 'p1', 'raptor', 30);
+    player.weapons.push('railgun');
+    player.powerups = { field: 2 };
+    player.cooldowns.vulcan = 1.25;
+    const rec = ReplayRecorder.begin(world, 7, 'pilot');
+    startMission(world);
+
+    const result = replayMission(rec.data());
+
+    expect(result.ok).toBe(true);
+    expect(result.world.players[0].maxHull).toBe(130);
+    expect(result.world.players[0].weapons).toEqual(['vulcan', 'railgun']);
+    expect(result.world.players[0].powerups).toEqual({ field: 2 });
+    expect(result.world.players[0].cooldowns.vulcan).toBe(1.25);
+  });
+
+  it('includes simulation state omitted by the legacy hash', () => {
+    const world = createWorld(7);
+    const player = addPlayer(world, 'p1', 'raptor');
+    const before = worldHash(world);
+
+    const tinyBefore = worldHash(world);
+    player.cooldowns.vulcan += 0.00001;
+    expect(worldHash(world)).not.toBe(tinyBefore);
+
+    const comboBefore = worldHash(world);
+    world.run.comboCount += 1;
+    world.run.comboT += 1;
+    expect(worldHash(world)).not.toBe(comboBefore);
+
+    player.maxHull += 1;
+    player.stats.damageMult += 1;
+    player.cooldowns.vulcan = 123;
+
+    expect(worldHash(world)).not.toBe(before);
+  });
+
+  it('verifies legacy traces without snapshot or hash-version fields', () => {
+    const { data } = playSession(0);
+    const legacy = JSON.parse(JSON.stringify(data)) as ReplayData;
+    legacy.version = 1;
+    delete legacy.hashVersion;
+    delete legacy.initial;
+    delete legacy.draftFrames;
+    for (const seat of legacy.seats) delete seat.state;
+    // Pre-v2 hash for this seed's zero-step mission after startMission.
+    legacy.hash = '0c9069db';
+
+    const result = replayMission(legacy);
+
+    expect(result.ok).toBe(true);
+    expect(result.hash).toBe(legacy.hash);
+  });
+
+  it('verifies legacy traces with wall-clock hit-stop gaps', () => {
+    const world = createWorld(31);
+    const player = addPlayer(world, 'p1', 'raptor');
+    player.maxHull = 100000;
+    player.weapons.length = 0;
+    world.run.xpLevel = 1000000;
+    const rec = ReplayRecorder.begin(world, 31, 'pilot');
+    startMission(world);
+    const inputs = { p1: NO_INPUT };
+    let sawHitStop = false;
+    let steps = 0;
+
+    while (steps < 2500 && world.over === 'none') {
+      // Old live play expired hit-stop outside the recorded simulation steps.
+      if (world.hitStop > 0) {
+        world.hitStop = 0;
+        continue;
+      }
+      rec.capture(inputs);
+      stepSim(world, STEP, inputs);
+      steps++;
+      if (world.hitStop > 0) sawHitStop = true;
+    }
+    expect(sawHitStop).toBe(true);
+
+    const legacy = JSON.parse(JSON.stringify(rec.data())) as ReplayData;
+    legacy.version = 1;
+    delete legacy.hashVersion;
+    delete legacy.initial;
+    delete legacy.finalHitStop;
+    delete legacy.draftFrames;
+    legacy.hash = '00000000';
+
+    // Obtain the legacy summary hash from the compatibility path, then pin it
+    // and verify the complete trace again.
+    const probe = replayMission(legacy);
+    expect(probe.world.time).toBe(world.time);
+    expect(probe.world.rng.state()).toBe(world.rng.state());
+    legacy.hash = probe.hash;
+    expect(replayMission(legacy).ok).toBe(true);
+  });
+
+  it('replays fixed-step hit-stop ticks', () => {
+    const world = createWorld(7);
+    addPlayer(world, 'p1', 'raptor');
+    world.hitStop = 2 * STEP;
+    const rec = ReplayRecorder.begin(world, 7, 'pilot');
+    startMission(world);
+    const inputs = { p1: NO_INPUT };
+
+    for (let i = 0; i < 3; i++) {
+      rec.capture(inputs);
+      stepSim(world, STEP, inputs);
+    }
+
+    const result = replayMission(rec.data());
+    expect(world.time).toBeCloseTo(STEP, 10);
+    expect(result.ok).toBe(true);
+    expect(result.world.time).toBe(world.time);
+  });
+
+  it('rejects initial and final hit-stop tampering', () => {
+    const { data } = playSession(150);
+    const initialTampered = JSON.parse(JSON.stringify(data)) as ReplayData;
+    initialTampered.initial!.hitStop += 1;
+    expect(replayMission(initialTampered).ok).toBe(false);
+
+    const finalTampered = JSON.parse(JSON.stringify(data)) as ReplayData;
+    finalTampered.finalHitStop = (finalTampered.finalHitStop ?? 0) + 1;
+    expect(replayMission(finalTampered).ok).toBe(false);
+  });
+
+  it('clears pending drafts when every upgrade is maxed', () => {
+    const world = createWorld(99);
+    addPlayer(world, 'p1', 'raptor');
+    for (const draft of content.allDrafts) world.run.draftLevels[draft.id] = draft.maxTier;
+    world.run.draftPending = 1;
+    const rec = ReplayRecorder.begin(world, 99, 'pilot');
+    startMission(world);
+    const inputs = { p1: NO_INPUT };
+
+    rec.capture(inputs);
+    stepSim(world, STEP, inputs);
+    // Mirror Game.openDraft's exhausted-pool path.
+    rec.noteDraftFrame();
+    world.run.draftOptions = rollDraftOptions(world);
+    if (world.run.draftOptions.length === 0) world.run.draftPending = 0;
+
+    const result = replayMission(rec.data());
+    expect(result.ok).toBe(true);
+    expect(result.world.run.draftPending).toBe(0);
+    expect(result.world.run.draftOptions).toEqual([]);
+  });
+
+  it('does not roll a pending draft on a terminal step', () => {
+    const world = createWorld(1);
+    const player = addPlayer(world, 'p1', 'raptor');
+    player.maxHull = 1;
+    player.weapons.length = 0;
+    world.run.draftPending = 1;
+    const rec = ReplayRecorder.begin(world, 1, 'pilot');
+    startMission(world);
+
+    playUntilTerminal(world, rec, 2500);
+
+    expect(world.over).toBe('gameover');
+    const result = replayMission(rec.data());
+    expect(result.ok).toBe(true);
+    expect(result.world.run.draftPending).toBe(1);
+    expect(result.world.run.draftOptions).toEqual([]);
+    expect(result.world.rng.state()).toBe(world.rng.state());
+  });
+
+  it('records and replays the terminal game-over step', () => {
+    const world = createWorld(1);
+    addPlayer(world, 'p1', 'raptor');
+    const rec = ReplayRecorder.begin(world, 1, 'pilot');
+    startMission(world);
+
+    const steps = playUntilTerminal(world, rec, 2500);
+    // The game drains events and lets hit-stop expire before saving.
+    world.events.length = 0;
+    world.hitStop = 0;
+    const data = rec.data();
+    const result = replayMission(data);
+
+    expect(world.over).toBe('gameover');
+    expect(data.steps).toBe(steps);
+    expect(result.ok).toBe(true);
+    expect(result.world.over).toBe('gameover');
+  });
+
+  it('records and replays the terminal mission-complete step', () => {
+    const world = createWorld(1);
+    const player = addPlayer(world, 'p1', 'raptor');
+    // Avoid depending on random spline anchors crossing the Vulcan's x=0 lane.
+    // Keep the artificial fire rate modest so coverage instrumentation stays fast.
+    player.weapons = ['scatter'];
+    player.cooldowns.scatter = 0;
+    player.maxHull = 100000;
+    player.stats.damageMult = 1000;
+    player.stats.fireRateMult = 5;
+    world.run.xpLevel = 1000000;
+    const rec = ReplayRecorder.begin(world, 1, 'pilot');
+    startMission(world);
+
+    const steps = playUntilTerminal(world, rec, 5000);
+    // The game drains events and lets hit-stop expire before saving.
+    world.events.length = 0;
+    world.hitStop = 0;
+    const data = rec.data();
+    const result = replayMission(data);
+
+    expect(world.over).toBe('mission_complete');
+    expect(data.steps).toBe(steps);
+    expect(result.ok).toBe(true);
+    expect(result.world.over).toBe('mission_complete');
   });
 });

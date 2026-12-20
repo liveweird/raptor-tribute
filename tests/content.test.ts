@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { content } from '../src/content/registry';
-import { BossSchema, UpgradeSchema, WeaponSchema } from '../src/content/schemas';
+import {
+  BossSchema,
+  ChallengeSchema,
+  LoadoutSchema,
+  PropSchema,
+  UpgradeSchema,
+  WeaponSchema,
+} from '../src/content/schemas';
 
 /**
  * Contract tests: the registry import itself runs schema + cross-reference
@@ -240,7 +247,11 @@ describe('schema guards', () => {
   });
 
   it('bounds boss phase thresholds and requires at least one phase', () => {
-    const phase = { pattern: { kind: 'straight' }, weapon: 'vulcan', fireRate: 1 };
+    const phase = {
+      pattern: { kind: 'sine', amp: 1, freq: 1 },
+      weapon: 'vulcan',
+      fireRate: 1,
+    };
     const boss = {
       id: 'b',
       name: 'B',
@@ -255,5 +266,33 @@ describe('schema guards', () => {
     expect(BossSchema.safeParse({ ...boss, phases: [{ ...phase, at: 1.5 }] }).success).toBe(false);
     // Ordering (first phase at=1, descending) is enforced by the registry,
     // which throws at import — pinned by the registry test above.
+    expect(
+      BossSchema.safeParse({ ...boss, phases: [{ ...phase, pattern: { kind: 'straight' } }] })
+        .success,
+    ).toBe(false);
+  });
+
+  it('validates hangar loadouts and challenge modifiers', () => {
+    const loadout = { id: 'kit', name: 'Kit', desc: 'A test kit', hullBonus: 10 };
+    expect(LoadoutSchema.parse(loadout).hullBonus).toBe(10);
+    expect(LoadoutSchema.safeParse({ ...loadout, id: 'Not Valid' }).success).toBe(false);
+    expect(LoadoutSchema.safeParse({ ...loadout, hullBonus: -1 }).success).toBe(false);
+
+    const challenge = { id: 'mode', name: 'Mode', desc: 'A test mode', enemyHp: 1, score: 1 };
+    expect(ChallengeSchema.parse(challenge).score).toBe(1);
+    expect(ChallengeSchema.safeParse({ ...challenge, enemyHp: 0 }).success).toBe(false);
+  });
+
+  it('defaults cover to blocking bullets and allows explicit non-blocking cover', () => {
+    const prop = {
+      id: 'cover',
+      name: 'Cover',
+      hull: 10,
+      radius: 1,
+      mesh: 'rock',
+      color: '#ffffff',
+    };
+    expect(PropSchema.parse(prop).blocksBullets).toBe(true);
+    expect(PropSchema.parse({ ...prop, blocksBullets: false }).blocksBullets).toBe(false);
   });
 });
