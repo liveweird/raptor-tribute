@@ -18,6 +18,8 @@ export interface VolleyOpts {
   rangeMult?: number;
   /** Extra targets a round may pass through (Piercing Rounds draft). */
   pierceLeft?: number;
+  /** Flat damage that bypasses enemy/boss shields (Piercing Rounds draft). */
+  shieldPierce?: number;
   /** Alt-fire overrun: volley-size / spread / size multipliers. */
   countMult?: number;
   spreadAdd?: number;
@@ -38,6 +40,7 @@ function makeBullet(opts: VolleyOpts, angle: number): Bullet {
     owner: opts.owner,
     weaponId: w.id,
     pierceLeft: w.pierce ? Number.POSITIVE_INFINITY : (opts.pierceLeft ?? 0),
+    shieldPierce: w.shieldPierce + (opts.owner === 'player' ? (opts.shieldPierce ?? 0) : 0),
     hp: w.hp,
     interceptCd: 0,
     homing: w.kind === 'missile' ? w.homing : 0,

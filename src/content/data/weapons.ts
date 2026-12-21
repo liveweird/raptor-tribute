@@ -46,6 +46,8 @@ export const WEAPONS: Weapon[] = [
     fireRate: 2.2,
     speed: 62,
     pierce: true,
+    // Flat shield bypass is separate from target penetration.
+    shieldPierce: 4,
     hp: 0,
     color: '#ff5d8f',
     size: 0.2,
@@ -76,6 +78,12 @@ export const WEAPONS: Weapon[] = [
     kind: 'beam',
     damage: 62,
     fireRate: 10,
+    // Sustained fire drains a finite pool, then locks out briefly.
+    energy: 100,
+    energyDrain: 40,
+    energyRegen: 25,
+    cooldown: 2,
+    shieldPierce: 4,
     hp: 0,
     color: '#ff3b6b',
     size: 0.85,
@@ -174,6 +182,8 @@ export const WEAPONS: Weapon[] = [
     fireRate: 0.9,
     speed: 55,
     pierce: true,
+    // The heavy round also punches through a portion of entity shields.
+    shieldPierce: 12,
     hp: 0,
     life: 2,
     color: '#7efaed',

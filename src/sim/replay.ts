@@ -20,6 +20,7 @@ import {
   type PlayerEntity,
   type RunState,
   type World,
+  SIM_RULES_VERSION,
 } from './world';
 
 /** InputState → one bit per action (bit 0 = up … bit 6 = power). */
@@ -144,6 +145,8 @@ export interface ReplayTraceEvent {
 export interface ReplayData {
   /** 1 = legacy wall-clock/draft semantics; 2 = fixed-step/checkpoint semantics. */
   version: 1 | 2;
+  /** Simulation rules version; 0 is legacy, and absent traces predate shield/beam rules. */
+  rulesVersion?: number;
   seed: number;
   difficultyId: string;
   /** Challenge mode the run flew (optional: older traces flew Standard). */
@@ -271,8 +274,26 @@ function hashNumber(value: number): string {
   return Object.is(value, -0) ? '0' : String(value);
 }
 
+/** Fields introduced after the original v2 canonical hash format. */
+function omitLegacyField(parent: Record<string, unknown>, key: string): boolean {
+  if (
+    key === 'rulesVersion' ||
+    key === 'shieldPierce' ||
+    key === 'beamEnergy' ||
+    key === 'beamCooldowns' ||
+    key === 'maxShield'
+  ) {
+    return true;
+  }
+  // `shield`, `shieldRegen`, and `shieldDelay` also exist on players/stats.
+  // Only remove them from enemy/boss records, identified by their old shape.
+  const enemy = Array.isArray(parent.segments);
+  const boss = typeof parent.phaseIndex === 'number';
+  return (enemy || boss) && (key === 'shield' || key === 'shieldRegen' || key === 'shieldDelay');
+}
+
 /** Stable, JSON-friendly representation with sorted object keys. */
-function canonicalize(value: unknown, key = ''): string {
+function canonicalize(value: unknown, key = '', legacy = false): string {
   if (value === null) return 'null';
   switch (typeof value) {
     case 'number':
@@ -291,7 +312,7 @@ function canonicalize(value: unknown, key = ''): string {
       return `symbol:${value.toString()}`;
   }
   if (Array.isArray(value)) {
-    return `[${value.map((entry) => canonicalize(entry)).join(',')}]`;
+    return `[${value.map((entry) => canonicalize(entry, '', legacy)).join(',')}]`;
   }
   if (key === 'rng') {
     return `rng:${hashNumber((value as { state(): number }).state())}`;
@@ -303,19 +324,28 @@ function canonicalize(value: unknown, key = ''): string {
   }
   const record = value as Record<string, unknown>;
   const entries = Object.keys(record)
-    .filter((entryKey) => !PRESENTATION_FIELDS.has(entryKey) && record[entryKey] !== undefined)
+    .filter(
+      (entryKey) =>
+        !PRESENTATION_FIELDS.has(entryKey) &&
+        record[entryKey] !== undefined &&
+        !(legacy && omitLegacyField(record, entryKey)),
+    )
     .sort()
-    .map((entryKey) => `${JSON.stringify(entryKey)}:${canonicalize(record[entryKey], entryKey)}`);
+    .map(
+      (entryKey) =>
+        `${JSON.stringify(entryKey)}:${canonicalize(record[entryKey], entryKey, legacy)}`,
+    );
   return `{${entries.join(',')}}`;
 }
 
 /**
  * FNV-1a over canonical simulation state. Numbers use their exact round-trip
  * representation so small state changes cannot be hidden by rounding.
- * Presentation fields and the drained event queue are excluded.
+ * Presentation fields and the drained event queue are excluded. Version-0
+ * worlds use the pre-shield/pre-beam v2 field set for old trace verification.
  */
-export function worldHash(world: World): string {
-  return fnv1a(canonicalize(world));
+export function worldHash(world: World, legacy = world.rulesVersion === 0): string {
+  return fnv1a(canonicalize(world, '', legacy));
 }
 
 type RecordedSeat = Omit<ReplaySeat, 'runs'>;
@@ -425,6 +455,7 @@ export class ReplayRecorder {
   data(): ReplayData {
     return {
       version: 2,
+      rulesVersion: this.world.rulesVersion,
       seed: this.seed,
       difficultyId: this.difficultyId,
       challengeId: this.challengeId,
@@ -492,6 +523,13 @@ function validReplayBoundary(step: number, time: number | undefined, steps: numb
 /** Validate all untrusted sizes and metadata before doing replay work. */
 function validateReplayTrace(data: ReplayData): boolean {
   if (!data || (data.version !== 1 && data.version !== 2)) return false;
+  if (
+    data.rulesVersion !== undefined &&
+    data.rulesVersion !== 0 &&
+    data.rulesVersion !== SIM_RULES_VERSION
+  ) {
+    return false;
+  }
   if (!Number.isSafeInteger(data.steps) || data.steps < 0 || data.steps > MAX_REPLAY_STEPS) {
     return false;
   }
@@ -585,6 +623,9 @@ function replayMissionWithFallbackOrder(
     return { world, hash: '', ok: false };
   }
   const world = createWorld(data.seed, data.difficultyId, data.challengeId ?? 'standard');
+  // Missing rulesVersion means the trace predates entity shields and beam
+  // energy. Keep its original behavior and canonical hash field set.
+  world.rulesVersion = data.rulesVersion ?? 0;
   applyRunSnapshot(world, data.run);
   for (const seat of data.seats) {
     const pl = addPlayer(world, seat.id, seat.ship);

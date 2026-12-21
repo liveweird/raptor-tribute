@@ -34,6 +34,7 @@ function bulletAt(x: number, z: number, i: number): Bullet {
     owner: i % 2 === 0 ? 'player' : 'enemy',
     weaponId: 'vulcan',
     pierceLeft: 0,
+    shieldPierce: 0,
     hp: 0,
     interceptCd: 0,
     homing: 0,

@@ -37,6 +37,9 @@ export function spawnEnemy(world: World, def: Enemy, x: number, z: number, scale
   // Difficulty toughens or softens every hull, mobs included; challenge
   // modes layer their own multiplier on top.
   const hp = Math.round(def.hull * scale * world.difficulty.hp * world.challenge.enemyHp);
+  const shieldScale = scale * world.difficulty.hp * world.challenge.enemyHp;
+  const maxShield = Math.round(def.shield * shieldScale);
+  const shieldRegen = def.shieldRegen * shieldScale;
   const segments = def.segments.map((seg, i) => {
     const segHp = Math.round(seg.hull * scale * world.difficulty.hp * world.challenge.enemyHp);
     return {
@@ -65,6 +68,10 @@ export function spawnEnemy(world: World, def: Enemy, x: number, z: number, scale
     // Segmented mobs: the aggregate hull is the sum of the pieces.
     hp: segments.length > 0 ? segments.reduce((n, s) => n + s.maxHp, 0) : hp,
     maxHp: segments.length > 0 ? segments.reduce((n, s) => n + s.maxHp, 0) : hp,
+    shield: maxShield,
+    maxShield,
+    shieldRegen,
+    shieldDelay: 0,
     fireTimer: world.rng.range(0.4, 1.2), // desync volleys
     burstQueue: 0,
     burstTimer: 0,
@@ -122,7 +129,10 @@ export function spawnBoss(world: World): void {
   const mission = currentMission(world);
   const def = content.bosses.get(mission.boss);
   if (!def) return;
-  const hp = Math.round(def.hull * hpScale(world) * world.difficulty.hp);
+  const scale = hpScale(world) * world.difficulty.hp;
+  const hp = Math.round(def.hull * scale);
+  const maxShield = Math.round(def.shield * scale);
+  const shieldRegen = def.shieldRegen * scale;
   const z = world.bounds.minZ + 6;
   world.boss = {
     id: world.nextId++,
@@ -134,6 +144,10 @@ export function spawnBoss(world: World): void {
     t: 0,
     hp,
     maxHp: hp,
+    shield: maxShield,
+    maxShield,
+    shieldRegen,
+    shieldDelay: 0,
     phaseIndex: 0,
     fireTimer: 1.4,
     burstQueue: 0,
@@ -258,6 +272,13 @@ export function startMission(world: World): void {
     p.bank = 0;
     p.beam = null;
     p.beamTick = 0;
+    p.beamEnergy ??= {};
+    p.beamCooldowns ??= {};
+    for (const weapon of content.weapons.values()) {
+      if (weapon.kind !== 'beam') continue;
+      p.beamEnergy[weapon.id] = weapon.energy;
+      p.beamCooldowns[weapon.id] = 0;
+    }
     p.shieldT = 0; // temporary buffs do not carry between missions
     p.speedT = 0;
     p.rayT = 0;

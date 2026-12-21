@@ -6,6 +6,21 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-21
+
+### Added
+
+- Added per-seat Prism Laser energy drain, recharge, and lockout, plus
+  shield piercing for the Lance, Prism Laser, and Railgun and tiered
+  Piercing Rounds drafts.
+- Added rechargeable enemy and boss shield pools, shared across segmented
+  enemies, with blue translucent shield and immunity bubbles and impact VFX.
+
+### Fixed
+
+- Preserved legacy v1 and v2 replay behavior with explicit simulation rules
+  versions and compatibility hashing for traces without the new fields.
+
 ## [0.31.1] - 2026-12-21
 
 ### Fixed

@@ -202,8 +202,9 @@ export class Vfx {
         }
         case 'shieldHit': {
           // Bubble absorbed a hit: glassy blue ripple, no hull shake.
-          this.shockwave(ev.x, ev.z, '#48dbfb', 5, 0.22, 0.5, 0.8);
-          this.particles.burst(ev.x, 0.6, ev.z, 6, '#9be9ff', 5, 0.2, 0.3);
+          const color = ev.color ?? '#48dbfb';
+          this.shockwave(ev.x, ev.z, color, 5, 0.22, 0.5, 0.8);
+          this.particles.burst(ev.x, 0.6, ev.z, 6, color, 5, 0.2, 0.3);
           this.addTrauma(0.06);
           break;
         }

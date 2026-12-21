@@ -66,6 +66,8 @@ export const WeaponSchema = z
     spread: z.number().min(0).max(Math.PI).default(0),
     /** Piercing rounds pass through the first target they hit. */
     pierce: z.boolean().default(false),
+    /** Flat incoming damage that bypasses an enemy/boss shield per hit. */
+    shieldPierce: z.number().min(0).default(0),
     /** Missile turn rate in rad/s; 0 = dumbfire. */
     homing: z.number().min(0).default(0),
     /** Projectile lifetime in seconds. */
@@ -82,6 +84,14 @@ export const WeaponSchema = z
     color: Color,
     /** Beam: corridor half-width. Others: projectile size. */
     size: z.number().positive().default(0.16),
+    /** Beam only: energy pool; 0 = unlimited. */
+    energy: z.number().min(0).default(0),
+    /** Beam only: energy drained per second while firing. */
+    energyDrain: z.number().min(0).default(0),
+    /** Beam only: energy regenerated per second while not firing. */
+    energyRegen: z.number().min(0).default(0),
+    /** Beam only: seconds of lockout after energy is depleted. */
+    cooldown: z.number().min(0).default(0),
   })
   .refine((w) => w.kind === 'beam' || (w.fireRate != null && w.speed != null), {
     message: 'non-beam weapons need fireRate and speed',
@@ -278,6 +288,12 @@ export const EnemySchema = z.object({
   id: Id,
   name: z.string().min(1),
   hull: z.number().positive(),
+  /** Entity-level shield pool; segmented mobs share one pool. */
+  shield: z.number().min(0).default(0),
+  /** Shield recharge rate, points/second. */
+  shieldRegen: z.number().min(0).default(0),
+  /** Seconds after a hit before shield recharge resumes. */
+  shieldRegenDelay: z.number().min(0).default(3),
   speed: z.number().positive(),
   radius: z.number().positive(),
   score: z.number().int().positive(),
@@ -322,6 +338,10 @@ export const BossSchema = z.object({
   id: Id,
   name: z.string().min(1),
   hull: z.number().positive(),
+  /** Entity-level shield pool and recharge tuning. */
+  shield: z.number().min(0).default(0),
+  shieldRegen: z.number().min(0).default(0),
+  shieldRegenDelay: z.number().min(0).default(3),
   radius: z.number().positive(),
   mesh: z.string().min(1),
   color: Color,
@@ -442,7 +462,7 @@ export const DraftSchema = z.object({
   /** Effect per tier: fireRate/range fractional, hull/shield points,
    *  companions = drone count. */
   per: z.number().positive(),
-  /** Secondary effect per tier (shield regen rate, points/second). */
+  /** Secondary effect per tier (shield regen, shield piercing, or poison DPS). */
   per2: z.number().min(0).optional(),
   maxTier: z.number().int().min(1).max(5).default(3),
 });

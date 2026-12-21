@@ -113,6 +113,8 @@ export const ROCK_DAMAGE = 25;
 /** On-screen ceilings, scaled by the difficulty's spawn knob. */
 export const MAX_ENEMIES = 32;
 export const MAX_PROPS = 16;
+/** Bump when simulation rules change; old replay traces use version 0. */
+export const SIM_RULES_VERSION = 1;
 
 export interface Bullet {
   x: number;
@@ -127,6 +129,8 @@ export interface Bullet {
   /** Extra targets this round may pass through; 0 = dies on first hit,
    *  Infinity for weapons that pierce by definition. */
   pierceLeft: number;
+  /** Flat damage that bypasses an enemy/boss shield before hull damage. */
+  shieldPierce: number;
   /** Hits this projectile survives before being shot down; 0 = energy
    *  round, immune to interception. */
   hp: number;
@@ -199,6 +203,12 @@ export interface EnemyEntity {
   t: number;
   hp: number;
   maxHp: number;
+  /** Entity-level shield pool; segmented hulls share this pool. */
+  shield: number;
+  maxShield: number;
+  /** Shield recharge rate and hit delay, in points/second and seconds. */
+  shieldRegen: number;
+  shieldDelay: number;
   fireTimer: number;
   /** Pending burst shots + inter-shot timer (bursty guns). */
   burstQueue: number;
@@ -242,6 +252,11 @@ export interface BossEntity {
   t: number;
   hp: number;
   maxHp: number;
+  /** Entity-level shield pool and recharge state. */
+  shield: number;
+  maxShield: number;
+  shieldRegen: number;
+  shieldDelay: number;
   phaseIndex: number;
   fireTimer: number;
   burstQueue: number;
@@ -319,6 +334,9 @@ export interface PlayerEntity {
   beam: { color: string; halfWidth: number } | null;
   /** Accumulator for beam damage ticks (beams chunk, not per-frame). */
   beamTick: number;
+  /** Per-seat beam energy and lockout, keyed by weapon id. */
+  beamEnergy: Record<string, number>;
+  beamCooldowns: Record<string, number>;
   /** Seconds of remaining Aegis Field (total damage absorption). */
   shieldT: number;
   /** Seconds of remaining speed boost. */
@@ -394,7 +412,13 @@ export type GameEvent =
     }
   | { t: 'powerUp'; x: number; z: number; powerUpId: string }
   | { t: 'blast'; x: number; z: number; radius: number; color: string }
-  | { t: 'shieldHit'; x: number; z: number }
+  | {
+      t: 'shieldHit';
+      x: number;
+      z: number;
+      target?: 'player' | 'enemy' | 'boss';
+      color?: string;
+    }
   | { t: 'bomb'; x: number; z: number }
   | { t: 'playerHurt'; x: number; z: number }
   | { t: 'playerDown'; x: number; z: number }
@@ -425,6 +449,8 @@ export interface RunState {
 }
 
 export interface World {
+  /** Simulation rules version; zero selects legacy replay behavior. */
+  rulesVersion: number;
   time: number;
   rng: RNG;
   bounds: Bounds;
@@ -457,6 +483,7 @@ export function createWorld(seed = 1337, difficultyId = 'pilot', challengeId = '
   const challenge = content.challenges.get(challengeId);
   if (!challenge) throw new Error(`[sim] unknown challenge "${challengeId}"`);
   return {
+    rulesVersion: SIM_RULES_VERSION,
     time: 0,
     rng: makeRng(seed),
     bounds: { ...PLAY_BOUNDS },
@@ -503,6 +530,7 @@ export function addPlayer(
   const stats = computeStats(ship, world.run.upgradeLevels, world.run.draftLevels);
   // Unlocked weapons do NOT auto-equip: they enter the field as drops.
   const weapons = [...ship.defaultWeapons];
+  const beamWeapons = [...content.weapons.values()].filter((weapon) => weapon.kind === 'beam');
   const player: PlayerEntity = {
     id: playerId,
     ship,
@@ -522,6 +550,8 @@ export function addPlayer(
     bank: 0,
     beam: null,
     beamTick: 0,
+    beamEnergy: Object.fromEntries(beamWeapons.map((weapon) => [weapon.id, weapon.energy])),
+    beamCooldowns: Object.fromEntries(beamWeapons.map((weapon) => [weapon.id, 0])),
     shieldT: 0,
     speedT: 0,
     rayT: 0,
@@ -573,6 +603,13 @@ export function equipBonusWeapon(p: PlayerEntity, weaponId: string): void {
   p.weapons = p.weapons.filter((w) => p.ship.defaultWeapons.includes(w));
   if (!p.weapons.includes(weaponId)) p.weapons.push(weaponId);
   p.cooldowns[weaponId] = 0;
+  const weapon = content.weapons.get(weaponId);
+  if (weapon?.kind === 'beam') {
+    p.beamEnergy ??= {};
+    p.beamCooldowns ??= {};
+    p.beamEnergy[weaponId] ??= weapon.energy;
+    p.beamCooldowns[weaponId] ??= 0;
+  }
 }
 
 export const patternOf = (e: EnemyEntity): MovePattern => e.def.pattern;

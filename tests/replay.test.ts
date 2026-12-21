@@ -487,6 +487,7 @@ describe('replay verification', () => {
     const { data } = playSession(0);
     const legacy = JSON.parse(JSON.stringify(data)) as ReplayData;
     legacy.version = 1;
+    delete legacy.rulesVersion;
     delete legacy.hashVersion;
     delete legacy.initial;
     delete legacy.draftFrames;
@@ -527,6 +528,7 @@ describe('replay verification', () => {
 
     const legacy = JSON.parse(JSON.stringify(rec.data())) as ReplayData;
     legacy.version = 1;
+    delete legacy.rulesVersion;
     delete legacy.hashVersion;
     delete legacy.initial;
     delete legacy.finalHitStop;

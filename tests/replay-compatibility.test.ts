@@ -1,0 +1,92 @@
+import { describe, expect, it } from 'vitest';
+import { ReplayRecorder, replayMission, type ReplayData } from '../src/sim/replay';
+import { startMission } from '../src/sim/director';
+import { STEP, stepSim } from '../src/sim/sim';
+import {
+  addPlayer,
+  createWorld,
+  SIM_RULES_VERSION,
+  type InputState,
+  type World,
+} from '../src/sim/world';
+
+const NO_INPUT: InputState = {
+  up: false,
+  down: false,
+  left: false,
+  right: false,
+  fire: false,
+  alt: false,
+  power: false,
+};
+
+function recordBeamMission(rulesVersion: number): { world: World; data: ReplayData } {
+  const world = createWorld(4242);
+  world.rulesVersion = rulesVersion;
+  const player = addPlayer(world, 'p1', 'raptor');
+  player.weapons = ['ray'];
+  player.cooldowns.ray = 0;
+  const recorder = ReplayRecorder.begin(world, 4242, 'pilot');
+  startMission(world);
+  recorder.recordSpawn('centipede', 0, -4);
+  for (let i = 0; i < 120; i++) {
+    const inputs = { p1: NO_INPUT };
+    recorder.capture(inputs);
+    stepSim(world, STEP, inputs);
+  }
+  return { world, data: recorder.data() };
+}
+
+function makeLegacyTrace(data: ReplayData): ReplayData {
+  const legacy = JSON.parse(JSON.stringify(data)) as ReplayData;
+  delete legacy.rulesVersion;
+  for (const seat of legacy.seats) {
+    if (!seat.state) continue;
+    const state = seat.state as unknown as Record<string, unknown>;
+    delete state.beamEnergy;
+    delete state.beamCooldowns;
+    const stats = state.stats as Record<string, unknown>;
+    delete stats.shieldPierce;
+  }
+  return legacy;
+}
+
+describe('replay rules compatibility', () => {
+  it('round-trips new shield and beam state with an explicit rules version', () => {
+    const { data } = recordBeamMission(SIM_RULES_VERSION);
+    expect(data.rulesVersion).toBe(SIM_RULES_VERSION);
+
+    const result = replayMission(data);
+
+    expect(result.ok).toBe(true);
+    expect(result.hash).toBe(data.hash);
+  });
+
+  it('replays an old v2 trace with legacy beam and shield behavior', () => {
+    const { data } = recordBeamMission(0);
+    const legacy = makeLegacyTrace(data);
+
+    const result = replayMission(legacy);
+
+    expect(result.ok).toBe(true);
+    expect(result.hash).toBe(legacy.hash);
+    expect(result.world.rulesVersion).toBe(0);
+  });
+
+  it('accepts an explicit legacy rules version', () => {
+    const { data } = recordBeamMission(0);
+
+    const result = replayMission(data);
+
+    expect(result.ok).toBe(true);
+    expect(result.world.rulesVersion).toBe(0);
+  });
+
+  it('rejects unknown future rules versions instead of silently mis replaying', () => {
+    const { data } = recordBeamMission(SIM_RULES_VERSION);
+    const future = JSON.parse(JSON.stringify(data)) as ReplayData;
+    future.rulesVersion = SIM_RULES_VERSION + 1;
+
+    expect(replayMission(future).ok).toBe(false);
+  });
+});

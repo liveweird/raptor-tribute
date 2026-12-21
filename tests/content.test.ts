@@ -3,6 +3,7 @@ import { content } from '../src/content/registry';
 import {
   BossSchema,
   ChallengeSchema,
+  EnemySchema,
   LoadoutSchema,
   PropSchema,
   UpgradeSchema,
@@ -207,6 +208,40 @@ describe('content registry', () => {
       sigs.add(sig);
     }
   });
+
+  it('tunes shield piercing and finite beam energy', () => {
+    expect(content.weapons.get('lance')!.shieldPierce).toBe(4);
+    expect(content.weapons.get('railgun')!.shieldPierce).toBe(12);
+    expect(content.weapons.get('ray')).toMatchObject({
+      shieldPierce: 4,
+      energy: 100,
+      energyDrain: 40,
+      energyRegen: 25,
+      cooldown: 2,
+    });
+    expect(content.drafts.get('pierce_rounds')!.per2).toBe(3);
+  });
+
+  it('gives selected enemies and bosses entity-level shield pools', () => {
+    expect(content.enemies.get('warden')).toMatchObject({
+      shield: 60,
+      shieldRegen: 8,
+      shieldRegenDelay: 3,
+    });
+    expect(content.enemies.get('bulwark')).toMatchObject({ shield: 90, shieldRegen: 10 });
+    expect(content.enemies.get('centipede')).toMatchObject({ shield: 50, shieldRegen: 6 });
+    expect(content.enemies.get('wasp')).toMatchObject({
+      shield: 0,
+      shieldRegen: 0,
+      shieldRegenDelay: 3,
+    });
+    expect(content.bosses.get('iron_talon')).toMatchObject({ shield: 240, shieldRegen: 12 });
+    expect(content.bosses.get('vesper_crown')).toMatchObject({ shield: 180, shieldRegen: 10 });
+    expect(content.bosses.get('obsidian_pinnacle')).toMatchObject({
+      shield: 320,
+      shieldRegen: 14,
+    });
+  });
 });
 
 describe('schema guards', () => {
@@ -225,7 +260,55 @@ describe('schema guards', () => {
     expect(w.count).toBe(1);
     expect(w.spread).toBe(0);
     expect(w.pierce).toBe(false);
+    expect(w.shieldPierce).toBe(0);
     expect(w.homing).toBe(0);
+    expect(w.energy).toBe(0);
+    expect(w.energyDrain).toBe(0);
+    expect(w.energyRegen).toBe(0);
+    expect(w.cooldown).toBe(0);
+  });
+
+  it('fills enemy and boss shield defaults', () => {
+    const enemy = {
+      id: 'test_enemy',
+      name: 'Test',
+      hull: 10,
+      speed: 1,
+      radius: 1,
+      score: 1,
+      credits: [0, 0],
+      pattern: { kind: 'straight' },
+      mesh: 'm',
+      color: '#ffffff',
+    };
+    const boss = {
+      id: 'test_boss',
+      name: 'Test',
+      hull: 10,
+      radius: 1,
+      mesh: 'm',
+      color: '#ffffff',
+      score: 1,
+      credits: [0, 0],
+      phases: [
+        {
+          at: 1,
+          pattern: { kind: 'sine', amp: 1, freq: 1 },
+          weapon: 'vulcan',
+          fireRate: 1,
+        },
+      ],
+    };
+    expect(EnemySchema.parse(enemy)).toMatchObject({
+      shield: 0,
+      shieldRegen: 0,
+      shieldRegenDelay: 3,
+    });
+    expect(BossSchema.parse(boss)).toMatchObject({
+      shield: 0,
+      shieldRegen: 0,
+      shieldRegenDelay: 3,
+    });
   });
 
   it('rejects bad ids and colors', () => {

@@ -6,6 +6,7 @@ import { clamp, damp } from '../core/math';
 import { content } from '../content/registry';
 import { damageBoss, damageEnemyPart, damageProp, hurtPlayer } from './combat';
 import { movePatterned, nearestPlayerAngle, sampleSpline } from './movement';
+import { rechargeShield } from './shields';
 import { spawnRing, spawnVolley } from './weapons';
 import type { BossPhase, Weapon } from '../content/schemas';
 import type { BossEntity, EnemyEntity, InputState, PlayerEntity, World } from './world';
@@ -73,6 +74,16 @@ export function stepPlayers(world: World, dt: number, inputs: Record<string, Inp
     p.cloakT = Math.max(0, p.cloakT - dt);
     p.bombCd = Math.max(0, p.bombCd - dt);
 
+    // Beam lockouts tick even while a corridor is not cutting. Older replay
+    // snapshots may not have these records yet; initialize them in place.
+    p.beamEnergy ??= {};
+    p.beamCooldowns ??= {};
+    for (const weapon of content.weapons.values()) {
+      if (weapon.kind !== 'beam') continue;
+      p.beamEnergy[weapon.id] ??= weapon.energy;
+      p.beamCooldowns[weapon.id] = Math.max(0, (p.beamCooldowns[weapon.id] ?? 0) - dt);
+    }
+
     // Power key (edge-triggered per seat): looses the highest-priority
     // charge the ship carries — field → bomb → cloak → ray.
     if (inp.power && !p.powerHeld) activatePowerUp(world, p);
@@ -92,22 +103,22 @@ export function stepPlayers(world: World, dt: number, inputs: Record<string, Inp
     }
 
     // Guns: autofire — cooldowns are the only gate, no trigger needed.
-    // Beam weapons bypass cooldowns entirely: sustained corridors.
-    // Alt fire overruns every gun at once — each gun surges in its own
-    // flavour (weapon.alt); a gun without one falls back to the uniform
-    // rate/width surge.
+    // Beams use their own energy and lockout state instead of projectile
+    // cooldowns. Alt fire overruns every gun in its own flavour.
     p.beam = null;
+    const activeBeams = new Set<string>();
     for (const wid of p.weapons) {
       const weapon = content.weapons.get(wid);
       if (!weapon) continue;
       const alt = p.altActive ? weapon.alt : undefined;
       const altRate = alt?.rate ?? (p.altActive ? ALT_FIRE_RATE : 1);
       if (weapon.kind === 'beam') {
-        stepBeam(world, p, weapon, dt);
-        p.beam ??= {
-          color: weapon.color,
-          halfWidth: weapon.size * (alt?.size ?? (p.altActive ? ALT_BEAM_WIDEN : 1)),
-        };
+        const widthMult = alt?.size ?? (p.altActive ? ALT_BEAM_WIDEN : 1);
+        const halfWidth = weapon.size * widthMult;
+        if (stepBeam(world, p, weapon, dt, halfWidth)) {
+          activeBeams.add(wid);
+          p.beam ??= { color: weapon.color, halfWidth };
+        }
         continue;
       }
       p.cooldowns[wid] = Math.max(0, (p.cooldowns[wid] ?? 0) - dt);
@@ -120,8 +131,10 @@ export function stepPlayers(world: World, dt: number, inputs: Record<string, Inp
         owner: 'player',
         damageMult: p.stats.damageMult,
         rangeMult: p.stats.rangeMult,
-        // Piercing Rounds draft: vulcan rounds punch through extra targets.
+        // Piercing Rounds draft: target penetration and shield piercing are
+        // separate systems, but share the same tiered upgrade.
         pierceLeft: wid === 'vulcan' ? p.stats.vulcanPierce : undefined,
+        shieldPierce: p.stats.shieldPierce,
         // Alt-fire overrun: the gun's own pattern, or nothing.
         countMult: alt?.count,
         spreadAdd: alt?.spread,
@@ -131,12 +144,28 @@ export function stepPlayers(world: World, dt: number, inputs: Record<string, Inp
     }
 
     // Prism Lance power-up: a temporary sustained corridor while it burns.
+    // Do not drain or damage twice when the same beam is already equipped.
     if (p.rayT > 0) {
       const ray = content.weapons.get('ray');
-      if (ray) {
-        stepBeam(world, p, ray, dt);
+      if (
+        ray &&
+        (world.rulesVersion === 0 || !activeBeams.has(ray.id)) &&
+        stepBeam(world, p, ray, dt, ray.size)
+      ) {
+        activeBeams.add(ray.id);
         p.beam ??= { color: ray.color, halfWidth: ray.size };
       }
+    }
+
+    // Energy recharges only while a beam is not cutting. This also refills
+    // beams carried by a seat but not currently equipped.
+    if (world.rulesVersion > 0) {
+      for (const weapon of content.weapons.values()) {
+        if (weapon.kind !== 'beam' || activeBeams.has(weapon.id) || weapon.energy <= 0) continue;
+        const current = p.beamEnergy[weapon.id] ?? weapon.energy;
+        p.beamEnergy[weapon.id] = Math.min(weapon.energy, current + weapon.energyRegen * dt);
+      }
+      if (activeBeams.size === 0) p.beamTick = 0;
     }
 
     // Companion drones: periodic homing salvos from orbit.
@@ -156,6 +185,7 @@ export function stepPlayers(world: World, dt: number, inputs: Record<string, Inp
               owner: 'player',
               damageMult: p.stats.damageMult,
               rangeMult: p.stats.rangeMult,
+              shieldPierce: p.stats.shieldPierce,
             });
           }
         }
@@ -194,22 +224,43 @@ export function stepPropCollisions(world: World): void {
   }
 }
 
-/** Sustained beam: chunk damage into the up-field corridor every BEAM_TICK. */
-function stepBeam(world: World, p: PlayerEntity, weapon: Weapon, dt: number): void {
+/** Sustained beam: drain energy and chunk damage into the up-field corridor. */
+function stepBeam(
+  world: World,
+  p: PlayerEntity,
+  weapon: Weapon,
+  dt: number,
+  halfWidth = weapon.size,
+): boolean {
+  const legacy = world.rulesVersion === 0;
+  if (!legacy && (p.beamCooldowns[weapon.id] ?? 0) > 0) return false;
+  if (!legacy) {
+    const energy = p.beamEnergy[weapon.id] ?? weapon.energy;
+    if (weapon.energy > 0 && energy <= 0) {
+      p.beamCooldowns[weapon.id] = weapon.cooldown;
+      return false;
+    }
+    if (weapon.energy > 0) {
+      p.beamEnergy[weapon.id] = Math.max(0, energy - weapon.energyDrain * dt);
+      if (p.beamEnergy[weapon.id] === 0) p.beamCooldowns[weapon.id] = weapon.cooldown;
+    }
+  }
+
   p.beamTick += dt;
-  if (p.beamTick < BEAM_TICK) return;
+  if (p.beamTick < BEAM_TICK) return true;
   p.beamTick -= BEAM_TICK;
-  const half = weapon.size;
   const chunk = weapon.damage * BEAM_TICK;
+  const shieldPierce = legacy ? 0 : weapon.shieldPierce + p.stats.shieldPierce;
+  const half = legacy ? weapon.size : halfWidth;
   for (const e of world.enemies) {
     if (e.dead || e.z > p.z) continue; // the beam only cuts up-field
     if (Math.abs(e.x - p.x) > half + e.def.radius) continue;
-    const dealt = damageEnemyPart(world, e, chunk);
+    const dealt = damageEnemyPart(world, e, chunk, shieldPierce);
     world.events.push({ t: 'hit', x: e.x, z: e.z, color: weapon.color, target: 'enemy', dealt });
   }
   const boss = world.boss;
   if (boss && !boss.dead && boss.z <= p.z && Math.abs(boss.x - p.x) <= half + boss.def.radius) {
-    const dealt = damageBoss(world, boss, chunk);
+    const dealt = damageBoss(world, boss, chunk, shieldPierce);
     world.events.push({
       t: 'hit',
       x: boss.x,
@@ -219,6 +270,7 @@ function stepBeam(world: World, p: PlayerEntity, weapon: Weapon, dt: number): vo
       dealt,
     });
   }
+  return true;
 }
 
 /**
@@ -252,12 +304,12 @@ function detonateBomb(world: World, p: PlayerEntity): void {
   world.events.push({ t: 'bomb', x: p.x, z: p.z });
   for (const e of world.enemies) {
     if (e.dead) continue;
-    const dealt = damageEnemyPart(world, e, BOMB_DAMAGE);
+    const dealt = damageEnemyPart(world, e, BOMB_DAMAGE, p.stats.shieldPierce);
     world.events.push({ t: 'hit', x: e.x, z: e.z, color: '#ffd166', target: 'enemy', dealt });
   }
   const boss = world.boss;
   if (boss && !boss.dead) {
-    const dealt = damageBoss(world, boss, BOMB_BOSS_DAMAGE);
+    const dealt = damageBoss(world, boss, BOMB_BOSS_DAMAGE, p.stats.shieldPierce);
     world.events.push({ t: 'hit', x: boss.x, z: boss.z, color: '#ffd166', target: 'boss', dealt });
   }
   for (const b of world.eBullets) b.dead = true;
@@ -296,6 +348,7 @@ export function stepEnemies(world: World, dt: number): void {
     e.flash = Math.max(0, e.flash - dt);
     e.armor = Math.max(0, e.armor - dt);
     e.hpBar = Math.max(0, e.hpBar - dt);
+    if (world.rulesVersion > 0) rechargeShield(e, dt);
     // Venom Rounds: poison ticks in chunks so kills/loot stay routable.
     if (e.poisonT > 0) {
       e.poisonT -= dt;
@@ -422,6 +475,7 @@ export function stepBoss(world: World, dt: number): void {
   boss.t += dt;
   boss.flash = Math.max(0, boss.flash - dt);
   boss.armor = Math.max(0, boss.armor - dt);
+  if (world.rulesVersion > 0) rechargeShield(boss, dt);
   // Cryo freeze: heavy frames, short grip — movement and guns hold.
   const frozen = boss.freezeT > 0;
   if (frozen) boss.freezeT = Math.max(0, boss.freezeT - dt);

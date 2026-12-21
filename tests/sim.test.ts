@@ -73,6 +73,7 @@ function bulletAt(
     hp?: number;
     owner?: 'player' | 'enemy';
     pierceLeft?: number;
+    shieldPierce?: number;
   } = {},
 ): void {
   const owner = opts.owner ?? 'player';
@@ -87,6 +88,7 @@ function bulletAt(
     owner,
     weaponId: opts.weaponId ?? 'vulcan',
     pierceLeft: opts.pierceLeft ?? 0,
+    shieldPierce: opts.shieldPierce ?? 0,
     hp: opts.hp ?? 1,
     interceptCd: 0,
     homing: 0,
@@ -239,6 +241,7 @@ describe('simulation smoke', () => {
       owner: 'player',
       weaponId: 'vulcan',
       pierceLeft: 0,
+      shieldPierce: 0,
       hp: 1,
       interceptCd: 0,
       homing: 0,
@@ -317,6 +320,8 @@ describe('armor & health bars', () => {
     disarm(world);
     const def = content.enemies.get('warden')!;
     const e = spawnEnemy(world, def, 0, 0, 1);
+    e.shield = 0;
+    e.maxShield = 0; // isolate spawn armor from the new shield pool
     tick(world, def.armor + 0.2); // wait out the deploy armor
     expect(e.armor).toBe(0);
     world.props.length = 0; // isolate the direct enemy hit from cover
@@ -483,6 +488,7 @@ describe('power-ups', () => {
       owner: 'enemy',
       weaponId: 'pulse',
       pierceLeft: 0,
+      shieldPierce: 0,
       hp: 1,
       interceptCd: 0,
       homing: 0,
@@ -942,6 +948,7 @@ describe('vulcan specializations', () => {
       owner: 'player',
       weaponId: 'vulcan',
       pierceLeft: 0,
+      shieldPierce: 0,
       hp: 1,
       interceptCd: 0,
       homing: 0,
@@ -976,6 +983,7 @@ describe('vulcan specializations', () => {
       owner: 'player',
       weaponId: 'vulcan',
       pierceLeft: p.stats.vulcanPierce,
+      shieldPierce: p.stats.shieldPierce,
       hp: 0,
       interceptCd: 0,
       homing: 0,
@@ -1103,6 +1111,7 @@ describe('projectile interception', () => {
     owner,
     weaponId,
     pierceLeft: 0,
+    shieldPierce: 0,
     hp,
     interceptCd: 0,
     homing: 0,
@@ -1571,6 +1580,7 @@ describe('wild weapons', () => {
       owner: 'player',
       weaponId: 'ricochet',
       pierceLeft: 0,
+      shieldPierce: 0,
       hp: 0,
       interceptCd: 0,
       homing: 0,

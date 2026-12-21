@@ -23,6 +23,8 @@ export interface PlayerStats {
   shieldRegen: number;
   /** Extra targets vulcan rounds pass through (Piercing Rounds). */
   vulcanPierce: number;
+  /** Flat shield damage bypassed per hit (Piercing Rounds). */
+  shieldPierce: number;
   /** Pickup attraction radius beyond the base (Tractor Magnet). */
   magnet: number;
   /** Poison damage per second applied by vulcan hits (Venom Rounds). */
@@ -56,6 +58,7 @@ export function computeStats(
   let shieldMax = 0;
   let shieldRegen = 0;
   let vulcanPierce = 0;
+  let shieldPierce = 0;
   let magnet = 0;
   let poisonDps = 0;
   let poisonChance = 0;
@@ -104,6 +107,7 @@ export function computeStats(
         break;
       case 'pierce':
         vulcanPierce += Math.round(d.per) * lvl;
+        shieldPierce += (d.per2 ?? 0) * lvl;
         break;
       case 'magnet':
         magnet += d.per * lvl;
@@ -131,6 +135,7 @@ export function computeStats(
     shieldMax: Math.round(shieldMax),
     shieldRegen,
     vulcanPierce,
+    shieldPierce,
     magnet,
     poisonDps,
     poisonChance,

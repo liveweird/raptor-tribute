@@ -28,6 +28,7 @@ describe('computeStats', () => {
     expect(s.speed).toBe(ship.speed);
     expect(s.fireRateMult).toBe(1);
     expect(s.damageMult).toBe(1);
+    expect(s.shieldPierce).toBe(0);
   });
 
   it('applies additive hull and multiplicative fire rate per level', () => {
@@ -55,6 +56,14 @@ describe('computeStats', () => {
     expect(s.maxHull).toBe(ship.hull + 30);
     expect(s.shieldMax).toBe(15);
     expect(s.shieldRegen).toBeCloseTo(aegis.per2!);
+  });
+
+  it('derives shield piercing from piercing round tiers', () => {
+    const piercing = content.drafts.get('pierce_rounds')!;
+    const s = computeStats(ship, {}, { pierce_rounds: 2 });
+    expect(s.vulcanPierce).toBe(2);
+    expect(s.shieldPierce).toBe(piercing.per2! * 2);
+    expect(piercing.desc).toContain('3 shield piercing');
   });
 
   it('rolls poison and freeze chances from draft tiers', () => {

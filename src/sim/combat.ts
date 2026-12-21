@@ -40,6 +40,7 @@ import {
   shieldCap,
 } from './world';
 import { grantXp } from './drafts';
+import { absorbShield } from './shields';
 import { steerHoming } from './weapons';
 
 const INVULN_ON_HIT = 0.7;
@@ -182,11 +183,21 @@ export function hurtPlayer(world: World, p: PlayerEntity, damage: number): void 
   }
 }
 
-export function damageEnemy(world: World, e: EnemyEntity, damage: number): number {
+export function damageEnemy(
+  world: World,
+  e: EnemyEntity,
+  damage: number,
+  shieldPierce = 0,
+): number {
   if (e.dead) return 0;
+  // Keep aggregate hull and segment hull in sync for every damage source.
+  if (world.rulesVersion > 0 && e.segments.length > 0) {
+    return damageEnemyPart(world, e, damage, shieldPierce);
+  }
   // Armor soaks the hit whole: zero damage, the caller renders a ricochet.
   if (e.armor > 0) return 0;
-  e.hp -= damage;
+  const remaining = absorbShield(world, e, damage, shieldPierce, 'enemy');
+  e.hp -= remaining;
   e.flash = 0.12;
   e.hpBar = HP_BAR_DURATION;
   if (e.hp > 0) return damage;
@@ -226,13 +237,17 @@ export function damageSegment(
   e: EnemyEntity,
   s: SegmentState,
   damage: number,
+  shieldPierce = 0,
 ): number {
-  if (e.dead || s.dead) return 0;
-  s.hp -= damage;
+  if (e.dead || s.dead || (world.rulesVersion > 0 && e.armor > 0)) return 0;
+  const remaining = absorbShield(world, e, damage, shieldPierce, 'enemy');
+  s.hp -= remaining;
   s.flash = 0.12;
   s.hpBar = HP_BAR_DURATION;
   e.hp = e.segments.reduce((n, seg) => n + Math.max(0, seg.hp), 0);
-  if (s.hp > 0) return damage;
+  // A fully absorbed hit still returns the original damage for presentation,
+  // but cannot destroy a segment or trigger its destruction effects.
+  if ((world.rulesVersion > 0 && remaining <= 0) || s.hp > 0) return damage;
   s.dead = true;
   world.events.push({
     t: 'kill',
@@ -264,11 +279,16 @@ export function damageSegment(
  * Damage whatever part of an enemy a sourceless hit should land on:
  * a segmented mob's first living piece, or the body itself.
  */
-export function damageEnemyPart(world: World, e: EnemyEntity, damage: number): number {
-  if (e.segments.length === 0) return damageEnemy(world, e, damage);
+export function damageEnemyPart(
+  world: World,
+  e: EnemyEntity,
+  damage: number,
+  shieldPierce = 0,
+): number {
+  if (e.segments.length === 0) return damageEnemy(world, e, damage, shieldPierce);
   const s = e.segments.find((seg) => !seg.dead);
   if (!s) return 0;
-  return damageSegment(world, e, s, damage);
+  return damageSegment(world, e, s, damage, shieldPierce);
 }
 
 export function damageProp(world: World, p: PropEntity, damage: number): number {
@@ -296,11 +316,17 @@ export function damageProp(world: World, p: PropEntity, damage: number): number 
   return damage;
 }
 
-export function damageBoss(world: World, boss: BossEntity, damage: number): number {
+export function damageBoss(
+  world: World,
+  boss: BossEntity,
+  damage: number,
+  shieldPierce = 0,
+): number {
   if (boss.dead) return 0;
   // Phase-transition armor: brief ricochet-only window (see stepBoss).
   if (boss.armor > 0) return 0;
-  boss.hp -= damage;
+  const remaining = absorbShield(world, boss, damage, shieldPierce, 'boss');
+  boss.hp -= remaining;
   boss.flash = 0.1;
   if (boss.hp > 0) return damage;
   boss.dead = true;
@@ -540,7 +566,7 @@ export function collide(world: World): void {
         for (const e of world.enemies) {
           if (e.dead) continue;
           if (!circlesOverlap(bullet, bullet.radius, e, e.def.radius)) continue;
-          const dealt = damageEnemyPart(world, e, bullet.damage);
+          const dealt = damageEnemyPart(world, e, bullet.damage, bullet.shieldPierce);
           if (dealt > 0) {
             world.events.push({
               t: 'hit',
@@ -555,7 +581,7 @@ export function collide(world: World): void {
         }
         const boss = world.boss;
         if (boss && !boss.dead && circlesOverlap(bullet, bullet.radius, boss, boss.def.radius)) {
-          const dealt = damageBoss(world, boss, bullet.damage);
+          const dealt = damageBoss(world, boss, bullet.damage, bullet.shieldPierce);
           if (dealt > 0) {
             world.events.push({
               t: 'hit',
@@ -603,7 +629,7 @@ export function collide(world: World): void {
           }
         }
         if (!seg) continue;
-        const segDealt = damageSegment(world, e, seg, bullet.damage);
+        const segDealt = damageSegment(world, e, seg, bullet.damage, bullet.shieldPierce);
         world.events.push({
           t: 'hit',
           x: bullet.x,
@@ -631,7 +657,7 @@ export function collide(world: World): void {
       }
 
       if (!circlesOverlap(bullet, bullet.radius, e, e.def.radius)) continue;
-      const dealt = damageEnemy(world, e, bullet.damage);
+      const dealt = damageEnemy(world, e, bullet.damage, bullet.shieldPierce);
       world.events.push({
         t: 'hit',
         x: bullet.x,
@@ -661,7 +687,7 @@ export function collide(world: World): void {
               e.poisonTick = 0;
             }
             if (e.dead && shooter.stats.explosive > 0) {
-              vulcanBlast(world, e.x, e.z, shooter.stats.explosive);
+              vulcanBlast(world, e.x, e.z, shooter.stats.explosive, bullet.shieldPierce);
             }
           }
         }
@@ -683,7 +709,7 @@ export function collide(world: World): void {
       !bullet.hit.includes(boss.id) &&
       circlesOverlap(bullet, bullet.radius, boss, boss.def.radius)
     ) {
-      const dealt = damageBoss(world, boss, bullet.damage);
+      const dealt = damageBoss(world, boss, bullet.damage, bullet.shieldPierce);
       world.events.push({
         t: 'hit',
         x: bullet.x,
@@ -767,13 +793,13 @@ export function collide(world: World): void {
  * Explosive Rounds: a vulcan kill detonates, hurting everything nearby.
  * Blast kills do not chain (the blast is not a vulcan round).
  */
-function vulcanBlast(world: World, x: number, z: number, damage: number): void {
+function vulcanBlast(world: World, x: number, z: number, damage: number, shieldPierce = 0): void {
   world.events.push({ t: 'blast', x, z, radius: EXPLOSIVE_RADIUS, color: '#ffa502' });
   for (const e of world.enemies) {
     if (e.dead) continue;
     const r = EXPLOSIVE_RADIUS + e.def.radius;
     if ((e.x - x) ** 2 + (e.z - z) ** 2 > r * r) continue;
-    const dealt = damageEnemyPart(world, e, damage);
+    const dealt = damageEnemyPart(world, e, damage, shieldPierce);
     if (dealt > 0) {
       world.events.push({ t: 'hit', x, z, color: '#ffa502', target: 'enemy', dealt });
     }
@@ -890,14 +916,14 @@ function detonateMine(world: World, mine: Bullet): void {
     if (e.dead) continue;
     const r = MINE_BLAST + e.def.radius;
     if ((e.x - mine.x) ** 2 + (e.z - mine.z) ** 2 > r * r) continue;
-    const dealt = damageEnemyPart(world, e, mine.damage);
+    const dealt = damageEnemyPart(world, e, mine.damage, mine.shieldPierce);
     world.events.push({ t: 'hit', x: e.x, z: e.z, color: mine.color, target: 'enemy', dealt });
   }
   const boss = world.boss;
   if (boss && !boss.dead) {
     const r = MINE_BLAST + boss.def.radius;
     if ((boss.x - mine.x) ** 2 + (boss.z - mine.z) ** 2 <= r * r) {
-      const dealt = damageBoss(world, boss, mine.damage);
+      const dealt = damageBoss(world, boss, mine.damage, mine.shieldPierce);
       world.events.push({
         t: 'hit',
         x: boss.x,
@@ -950,7 +976,7 @@ function detonateFlak(world: World, flak: Bullet): void {
     if (e.dead) continue;
     const r = FLAK_BLAST + e.def.radius;
     if ((e.x - flak.x) ** 2 + (e.z - flak.z) ** 2 > r * r) continue;
-    const dealt = damageEnemyPart(world, e, flak.damage);
+    const dealt = damageEnemyPart(world, e, flak.damage, flak.shieldPierce);
     if (dealt > 0) {
       world.events.push({
         t: 'hit',
@@ -966,7 +992,7 @@ function detonateFlak(world: World, flak: Bullet): void {
   if (boss && !boss.dead) {
     const r = FLAK_BLAST + boss.def.radius;
     if ((boss.x - flak.x) ** 2 + (boss.z - flak.z) ** 2 <= r * r) {
-      const dealt = damageBoss(world, boss, flak.damage);
+      const dealt = damageBoss(world, boss, flak.damage, flak.shieldPierce);
       world.events.push({
         t: 'hit',
         x: flak.x,

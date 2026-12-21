@@ -52,8 +52,9 @@ export const DRAFTS: Draft[] = [
     id: 'pierce_rounds',
     name: 'Piercing Rounds',
     stat: 'pierce',
-    desc: 'Vulcan rounds punch through one extra target per tier.',
+    desc: 'Vulcan rounds punch through one extra target per tier; each tier also adds 3 shield piercing.',
     per: 1,
+    per2: 3,
     maxTier: 3,
   },
   {

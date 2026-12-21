@@ -9,7 +9,8 @@ import type { World } from '../sim/world';
 import { buildActorVisual, yawForAngle, type ActorVisual } from './ships';
 
 const SHIP_Y = 0.55;
-const SHIELD_CAP = 24;
+// Enough for every enemy plus the boss and spawn-armor telegraphs.
+const SHIELD_CAP = 48;
 const BEAM_CAP = 4;
 const DRONE_CAP = 8;
 
@@ -180,14 +181,16 @@ export class ActorView {
       if (p.flash > 0) {
         for (const mat of visual.flashMats) mat.emissiveIntensity += p.flash * 7;
       }
-      // Aegis Field: a pulsing force-field bubble around the fighter.
+      // Aegis Field and the regenerating pool share a blue bubble. The
+      // temporary field remains total immunity; the pool can spill to hull.
       const field = this.fields[i];
       if (field) {
-        field.mesh.visible = p.alive && p.shieldT > 0;
+        field.mesh.visible = p.alive && (p.shieldT > 0 || p.shield > 0);
         if (field.mesh.visible) {
           const pulse = 1 + 0.06 * Math.sin(this.t * 7);
           field.mesh.position.set(px, SHIP_Y, pz);
           field.mesh.scale.setScalar(p.ship.radius * 2.2 * pulse);
+          field.mat.color.set(p.shieldT > 0 ? 0x48dbfb : 0x9fd8ff);
           field.mat.opacity = 0.14 + 0.1 * (0.5 + 0.5 * Math.sin(this.t * 9));
           field.mesh.rotation.y = this.t * 0.8;
         }
@@ -360,13 +363,14 @@ export class ActorView {
     for (let i = used; i < BEAM_CAP; i++) this.beams[i].mesh.visible = false;
   }
 
-  /** Armor telegraph: pulsing shells over entities that currently ricochet. */
+  /** Blue shield bubbles and armor telegraphs over protected entities. */
   private syncShields(world: World, alpha: number): void {
     let used = 0;
-    const place = (x: number, z: number, radius: number): void => {
+    const place = (x: number, z: number, radius: number, color: string): void => {
       if (used >= SHIELD_CAP) return;
       const s = this.shields[used++];
       const pulse = 0.5 + 0.5 * Math.sin(this.t * 9);
+      s.mat.color.set(color);
       s.mat.opacity = 0.14 + 0.16 * pulse;
       s.mesh.visible = true;
       s.mesh.position.set(x, SHIP_Y + 0.12, z);
@@ -375,12 +379,23 @@ export class ActorView {
       s.mesh.rotation.x = this.t * 0.7;
     };
     for (const e of world.enemies) {
-      if (!e.dead && e.armor > 0)
-        place(interpPos(e.px, e.x, alpha), interpPos(e.pz, e.z, alpha), e.def.radius);
+      if (e.dead || (e.armor <= 0 && e.shield <= 0)) continue;
+      place(
+        interpPos(e.px, e.x, alpha),
+        interpPos(e.pz, e.z, alpha),
+        e.def.radius,
+        e.shield > 0 ? '#48dbfb' : '#9fd8ff',
+      );
     }
     const boss = world.boss;
-    if (boss && !boss.dead && boss.armor > 0)
-      place(interpPos(boss.px, boss.x, alpha), interpPos(boss.pz, boss.z, alpha), boss.def.radius);
+    if (boss && !boss.dead && (boss.armor > 0 || boss.shield > 0)) {
+      place(
+        interpPos(boss.px, boss.x, alpha),
+        interpPos(boss.pz, boss.z, alpha),
+        boss.def.radius,
+        boss.shield > 0 ? '#48dbfb' : '#9fd8ff',
+      );
+    }
     for (let i = used; i < SHIELD_CAP; i++) this.shields[i].mesh.visible = false;
   }
 
