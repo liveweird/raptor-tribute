@@ -20,6 +20,7 @@ import {
   type PlayerEntity,
   type RunState,
   type World,
+  HANGAR_RULES_VERSION,
   SIM_RULES_VERSION,
 } from './world';
 
@@ -274,8 +275,17 @@ function hashNumber(value: number): string {
   return Object.is(value, -0) ? '0' : String(value);
 }
 
-/** Fields introduced after the original v2 canonical hash format. */
-function omitLegacyField(parent: Record<string, unknown>, key: string): boolean {
+/** Fields introduced after a particular simulation rules version. */
+function omitVersionedField(
+  parent: Record<string, unknown>,
+  key: string,
+  rulesVersion: number,
+): boolean {
+  if (rulesVersion >= HANGAR_RULES_VERSION) return false;
+  // The pending-launch queue is transient in normal traces, but it still had
+  // to be absent from the shield-era canonical field set.
+  if (key === 'pendingLaunches') return true;
+  if (rulesVersion > 0) return false; // shield/beam rules are already present in v1
   if (
     key === 'rulesVersion' ||
     key === 'shieldPierce' ||
@@ -293,7 +303,7 @@ function omitLegacyField(parent: Record<string, unknown>, key: string): boolean 
 }
 
 /** Stable, JSON-friendly representation with sorted object keys. */
-function canonicalize(value: unknown, key = '', legacy = false): string {
+function canonicalize(value: unknown, key = '', rulesVersion = SIM_RULES_VERSION): string {
   if (value === null) return 'null';
   switch (typeof value) {
     case 'number':
@@ -312,7 +322,7 @@ function canonicalize(value: unknown, key = '', legacy = false): string {
       return `symbol:${value.toString()}`;
   }
   if (Array.isArray(value)) {
-    return `[${value.map((entry) => canonicalize(entry, '', legacy)).join(',')}]`;
+    return `[${value.map((entry) => canonicalize(entry, '', rulesVersion)).join(',')}]`;
   }
   if (key === 'rng') {
     return `rng:${hashNumber((value as { state(): number }).state())}`;
@@ -328,12 +338,12 @@ function canonicalize(value: unknown, key = '', legacy = false): string {
       (entryKey) =>
         !PRESENTATION_FIELDS.has(entryKey) &&
         record[entryKey] !== undefined &&
-        !(legacy && omitLegacyField(record, entryKey)),
+        !omitVersionedField(record, entryKey, rulesVersion),
     )
     .sort()
     .map(
       (entryKey) =>
-        `${JSON.stringify(entryKey)}:${canonicalize(record[entryKey], entryKey, legacy)}`,
+        `${JSON.stringify(entryKey)}:${canonicalize(record[entryKey], entryKey, rulesVersion)}`,
     );
   return `{${entries.join(',')}}`;
 }
@@ -341,11 +351,11 @@ function canonicalize(value: unknown, key = '', legacy = false): string {
 /**
  * FNV-1a over canonical simulation state. Numbers use their exact round-trip
  * representation so small state changes cannot be hidden by rounding.
- * Presentation fields and the drained event queue are excluded. Version-0
- * worlds use the pre-shield/pre-beam v2 field set for old trace verification.
+ * Presentation fields and the drained event queue are excluded. Each rules
+ * version uses its original canonical field set for trace verification.
  */
-export function worldHash(world: World, legacy = world.rulesVersion === 0): string {
-  return fnv1a(canonicalize(world, '', legacy));
+export function worldHash(world: World, rulesVersion = world.rulesVersion): string {
+  return fnv1a(canonicalize(world, '', rulesVersion));
 }
 
 type RecordedSeat = Omit<ReplaySeat, 'runs'>;
@@ -523,13 +533,10 @@ function validReplayBoundary(step: number, time: number | undefined, steps: numb
 /** Validate all untrusted sizes and metadata before doing replay work. */
 function validateReplayTrace(data: ReplayData): boolean {
   if (!data || (data.version !== 1 && data.version !== 2)) return false;
-  if (
-    data.rulesVersion !== undefined &&
-    data.rulesVersion !== 0 &&
-    data.rulesVersion !== SIM_RULES_VERSION
-  ) {
-    return false;
-  }
+  // 0 predates shields/beams; 1 is the released shield/beam ruleset; 2 adds
+  // hangar launches. Keep every released ruleset replayable.
+  const supportedRules = new Set([0, 1, SIM_RULES_VERSION]);
+  if (data.rulesVersion !== undefined && !supportedRules.has(data.rulesVersion)) return false;
   if (!Number.isSafeInteger(data.steps) || data.steps < 0 || data.steps > MAX_REPLAY_STEPS) {
     return false;
   }

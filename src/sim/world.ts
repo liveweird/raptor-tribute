@@ -98,6 +98,7 @@ export const SEGMENT_ROLE_COLOR: Record<SegmentRole, string> = {
   fuel: '#ffa502', // amber — detonates when it falls
   engine: '#48dbfb', // cyan — thrust
   radar: '#a29bfe', // violet — guidance
+  hangar: '#ffd166', // amber — launches fighter waves
 };
 /** Pickup magnetism: base attraction radius (drafts widen it). */
 export const MAGNET_BASE = 5.5;
@@ -113,8 +114,10 @@ export const ROCK_DAMAGE = 25;
 /** On-screen ceilings, scaled by the difficulty's spawn knob. */
 export const MAX_ENEMIES = 32;
 export const MAX_PROPS = 16;
-/** Bump when simulation rules change; old replay traces use version 0. */
-export const SIM_RULES_VERSION = 1;
+/** Hangar launches were introduced after the shield/beam rules. */
+export const HANGAR_RULES_VERSION = 2;
+/** Bump when simulation rules change; old replay traces use an older version. */
+export const SIM_RULES_VERSION = HANGAR_RULES_VERSION;
 
 export interface Bullet {
   x: number;
@@ -448,6 +451,14 @@ export interface RunState {
   comboT: number;
 }
 
+/** A fighter volley waiting until collision iteration has finished. */
+export interface PendingLaunch {
+  enemy: string;
+  x: number;
+  z: number;
+  count: number;
+}
+
 export interface World {
   /** Simulation rules version; zero selects legacy replay behavior. */
   rulesVersion: number;
@@ -460,6 +471,8 @@ export interface World {
   challenge: Challenge;
   players: PlayerEntity[];
   enemies: EnemyEntity[];
+  /** Destroyed hangar bays waiting for a mutation-safe launch pass. */
+  pendingLaunches: PendingLaunch[];
   /** Player-owned bullets. */
   bullets: Bullet[];
   /** Enemy-owned bullets. */
@@ -491,6 +504,7 @@ export function createWorld(seed = 1337, difficultyId = 'pilot', challengeId = '
     challenge,
     players: [],
     enemies: [],
+    pendingLaunches: [],
     bullets: [],
     eBullets: [],
     props: [],

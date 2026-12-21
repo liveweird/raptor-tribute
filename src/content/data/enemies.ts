@@ -193,6 +193,50 @@ export const ENEMIES: Enemy[] = [
     ],
   },
   {
+    // A docking hangar flies to a fixed point, then holds station. Each
+    // destructible bay launches a small fighter volley; the bays share the
+    // entity shield pool just like other segmented enemies.
+    id: 'hangar',
+    name: 'Bastion Hangar',
+    hull: 140,
+    speed: 3,
+    radius: 1.4,
+    score: 900,
+    credits: [20, 35],
+    pattern: {
+      kind: 'spline',
+      points: [
+        [0, 0],
+        [0, 20],
+      ],
+      speed: 3,
+    },
+    mesh: 'carrier',
+    color: '#607d8b',
+    segments: [
+      {
+        role: 'hangar',
+        hull: 70,
+        radius: 0.75,
+        mesh: 'hangar',
+        launchEnemy: 'wasp',
+        launchCount: 3,
+      },
+      {
+        role: 'hangar',
+        hull: 70,
+        radius: 0.75,
+        mesh: 'hangar',
+        launchEnemy: 'wasp',
+        launchCount: 3,
+      },
+    ],
+    drops: [
+      { kind: 'credit', chance: 0.5 },
+      { kind: 'shield', chance: 0.25 },
+    ],
+  },
+  {
     // Ash Centipede: a train of linked pieces. Gun pods shoot, the fuel
     // tank detonates when it falls, dead engine pods drag it down, and a
     // dead radar pod throws its guidance into erratic wanderings.

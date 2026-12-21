@@ -398,6 +398,23 @@ export function buildActorVisual(kind: string, color: string): ActorVisual {
       g.add(torso, head, eye, armL, armR, treadL, treadR);
       break;
     }
+    case 'hangar': {
+      // Destructible fighter bay: armored shell, dark roof, glowing launch door.
+      const hull = std(color, { metalness: 0.65, roughness: 0.35 });
+      const body = mesh(new THREE.BoxGeometry(1.25, 0.55, 1.0), hull);
+      const roof = mesh(new THREE.BoxGeometry(1.0, 0.18, 0.75), std('#354049'), 0, 0.36, 0);
+      const door = mesh(
+        new THREE.BoxGeometry(0.72, 0.32, 0.08),
+        glow('#ffd166', 1.8),
+        0,
+        0.05,
+        -0.54,
+      );
+      const strip = mesh(new THREE.BoxGeometry(1.3, 0.08, 0.12), glow(color, 1.8), 0, 0.32, 0.45);
+      g.add(body, roof, door, strip);
+      addArmorPanels(g, color, 1.25, 0.15);
+      break;
+    }
     case 'carrier': {
       const hull = std(color, { metalness: 0.5, roughness: 0.4 });
       const body = mesh(new THREE.BoxGeometry(3.6, 0.75, 2.1), hull);

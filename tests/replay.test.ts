@@ -503,6 +503,7 @@ describe('replay verification', () => {
 
   it('verifies legacy traces with wall-clock hit-stop gaps', () => {
     const world = createWorld(31);
+    world.rulesVersion = 0;
     const player = addPlayer(world, 'p1', 'raptor');
     player.maxHull = 100000;
     player.weapons.length = 0;

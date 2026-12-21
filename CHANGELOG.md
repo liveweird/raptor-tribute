@@ -6,6 +6,15 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.33.0] - 2026-12-21
+
+### Added
+
+- Added destroyable Bastion Hangar segments that dock in the mission field
+  and launch deterministic wasp fighter waves when destroyed.
+- Added mutation-safe, on-screen-capped launch handling and preserved legacy
+  replay behavior with simulation rules version 2.
+
 ## [0.32.0] - 2026-12-21
 
 ### Added

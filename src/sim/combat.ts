@@ -26,6 +26,7 @@ import {
   FUEL_BLAST_DAMAGE,
   FUEL_BLAST_RADIUS,
   FREEZE_DURATION,
+  HANGAR_RULES_VERSION,
   HP_BAR_DURATION,
   INTERCEPT_CD,
   MAGNET_BASE,
@@ -249,6 +250,14 @@ export function damageSegment(
   // but cannot destroy a segment or trigger its destruction effects.
   if ((world.rulesVersion > 0 && remaining <= 0) || s.hp > 0) return damage;
   s.dead = true;
+  if (world.rulesVersion >= HANGAR_RULES_VERSION && s.def.role === 'hangar' && s.def.launchEnemy) {
+    world.pendingLaunches.push({
+      enemy: s.def.launchEnemy,
+      x: s.x,
+      z: s.z,
+      count: s.def.launchCount ?? 1,
+    });
+  }
   world.events.push({
     t: 'kill',
     x: s.x,

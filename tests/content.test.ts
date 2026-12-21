@@ -6,6 +6,7 @@ import {
   EnemySchema,
   LoadoutSchema,
   PropSchema,
+  SegmentSchema,
   UpgradeSchema,
   WeaponSchema,
 } from '../src/content/schemas';
@@ -242,6 +243,18 @@ describe('content registry', () => {
       shieldRegen: 14,
     });
   });
+
+  it('defines stationary hangars with launch-capable destructible bays', () => {
+    const hangar = content.enemies.get('hangar')!;
+    expect(hangar.pattern).toMatchObject({ kind: 'spline' });
+    expect(hangar.segments).toHaveLength(2);
+    for (const segment of hangar.segments) {
+      expect(segment).toMatchObject({ role: 'hangar', launchEnemy: 'wasp', launchCount: 3 });
+    }
+    expect(content.missions.get('cinder_run')!.waves.flatMap((wave) => wave.spawns)).toContainEqual(
+      expect.objectContaining({ enemy: 'hangar' }),
+    );
+  });
 });
 
 describe('schema guards', () => {
@@ -309,6 +322,12 @@ describe('schema guards', () => {
       shieldRegen: 0,
       shieldRegenDelay: 3,
     });
+  });
+
+  it('requires hangar launch targets without adding defaults to old segments', () => {
+    const gun = SegmentSchema.parse({ role: 'gun', hull: 10, weapon: 'vulcan', fireRate: 1 });
+    expect(gun).not.toHaveProperty('launchCount');
+    expect(() => SegmentSchema.parse({ role: 'hangar', hull: 10 })).toThrow(/launchEnemy/);
   });
 
   it('rejects bad ids and colors', () => {

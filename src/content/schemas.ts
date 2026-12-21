@@ -183,7 +183,7 @@ export type BossMovePattern = z.infer<typeof BossMovePatternSchema>;
 // ------------------------------------------------------------- segments
 
 /** Role of a multi-segment mob piece; each role changes on destruction. */
-export const SegmentRole = z.enum(['gun', 'fuel', 'engine', 'radar']);
+export const SegmentRole = z.enum(['gun', 'fuel', 'engine', 'radar', 'hangar']);
 export type SegmentRole = z.infer<typeof SegmentRole>;
 
 export const SegmentSchema = z
@@ -196,9 +196,16 @@ export const SegmentSchema = z
     /** gun segments: what they shoot and how often. */
     weapon: Id.optional(),
     fireRate: z.number().positive().optional(),
+    /** hangar segments: fighter released when this piece is destroyed. */
+    launchEnemy: Id.optional(),
+    /** Optional to keep pre-hangar segment definitions byte-for-byte stable. */
+    launchCount: z.number().int().min(1).max(8).optional(),
   })
   .refine((s) => s.role !== 'gun' || (s.weapon != null && s.fireRate != null), {
     message: 'gun segments need weapon and fireRate',
+  })
+  .refine((s) => s.role !== 'hangar' || s.launchEnemy != null, {
+    message: 'hangar segments need launchEnemy',
   });
 export type Segment = z.infer<typeof SegmentSchema>;
 

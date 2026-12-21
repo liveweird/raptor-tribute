@@ -9,6 +9,7 @@ import type { EnemyEntity, World } from './world';
 import {
   ALT_DURATION,
   FROST_TICK,
+  HANGAR_RULES_VERSION,
   MAX_ENEMIES,
   MAX_PROPS,
   PROP_DRIFT,
@@ -95,6 +96,32 @@ export function spawnEnemy(world: World, def: Enemy, x: number, z: number, scale
   return e;
 }
 
+/**
+ * Release hangar bays only after combat has finished iterating enemies.
+ * Launches are deterministic: fixed formation offsets, normal spawn RNG,
+ * and the same on-screen cap as director waves.
+ */
+export function releasePendingLaunches(world: World): void {
+  const launches = world.pendingLaunches.splice(0);
+  if (world.rulesVersion < HANGAR_RULES_VERSION || world.over !== 'none') return;
+  const b = world.bounds;
+  const cap = Math.round(MAX_ENEMIES * world.difficulty.spawns);
+  let alive = world.enemies.reduce((count, enemy) => count + (enemy.dead ? 0 : 1), 0);
+  for (const launch of launches) {
+    const def = content.enemies.get(launch.enemy);
+    // Never chain a hangar into another hangar; launched contacts are fighters.
+    if (!def || def.segments.some((segment) => segment.role === 'hangar')) continue;
+    const count = Math.max(0, Math.min(Math.floor(launch.count), cap - alive));
+    for (let i = 0; i < count; i++) {
+      const offset = (i - (count - 1) / 2) * 1.4;
+      const x = clamp(launch.x + offset, b.minX + 1.5, b.maxX - 1.5);
+      const z = launch.z - 1 - Math.abs(offset) * 0.25;
+      spawnEnemy(world, def, x, z, hpScale(world));
+      alive++;
+    }
+  }
+}
+
 function spawnWave(world: World, wave: Wave, scale: number): void {
   const b = world.bounds;
   const width = b.maxX - b.minX;
@@ -103,6 +130,14 @@ function spawnWave(world: World, wave: Wave, scale: number): void {
   for (const s of wave.spawns) {
     const def = content.enemies.get(s.enemy);
     if (!def) continue; // registry-validated; belt and braces
+    // Hangar content did not exist in earlier replay rules. Skipping before
+    // any formation RNG preserves the old director stream exactly.
+    if (
+      world.rulesVersion < HANGAR_RULES_VERSION &&
+      def.segments.some((segment) => segment.role === 'hangar')
+    ) {
+      continue;
+    }
     const slots = cap - world.enemies.length;
     if (slots <= 0) break; // the field is full
     // Difficulty thickens or thins the wave.
@@ -243,6 +278,7 @@ export function startMission(world: World): void {
   if (!biome) throw new Error(`[director] mission "${mission.id}" references unknown biome`);
 
   world.enemies.length = 0;
+  world.pendingLaunches.length = 0;
   world.bullets.length = 0;
   world.eBullets.length = 0;
   world.pickups.length = 0;

@@ -4,7 +4,7 @@
  * calls it from a fixed-timestep accumulator; tests call it directly.
  */
 import { collide, cullWorld, stepBullets, stepPickups } from './combat';
-import { directorUpdate, stepProps } from './director';
+import { directorUpdate, releasePendingLaunches, stepProps } from './director';
 import { stepBoss, stepCombo, stepEnemies, stepPlayers, stepPropCollisions } from './systems';
 import type { InputState, World } from './world';
 
@@ -74,6 +74,9 @@ export function stepSim(
   stepBoss(world, dt);
   stepBullets(world, dt);
   collide(world);
+  // Hangar launches are queued by damage and spawned only after every
+  // collision loop has finished iterating the enemy array.
+  releasePendingLaunches(world);
   stepPickups(world, dt);
   stepCombo(world, dt);
   cullWorld(world);

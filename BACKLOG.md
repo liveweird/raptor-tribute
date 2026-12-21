@@ -8,7 +8,6 @@ Done items get removed (history lives in CHANGELOG / git tags).
 ## Fun milestones
 
 - [new] Tune energy missiles, rockets, and homing behavior.
-- [new] Add destroyable hangar segments that release fighter waves.
 
 ## Tech
 

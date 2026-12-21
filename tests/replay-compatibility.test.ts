@@ -62,6 +62,16 @@ describe('replay rules compatibility', () => {
     expect(result.hash).toBe(data.hash);
   });
 
+  it('round-trips shield-era rules version 1 without the hangar queue', () => {
+    const { data } = recordBeamMission(1);
+
+    const result = replayMission(data);
+
+    expect(result.ok).toBe(true);
+    expect(result.world.rulesVersion).toBe(1);
+    expect(result.world.pendingLaunches).toHaveLength(0);
+  });
+
   it('replays an old v2 trace with legacy beam and shield behavior', () => {
     const { data } = recordBeamMission(0);
     const legacy = makeLegacyTrace(data);
@@ -80,6 +90,35 @@ describe('replay rules compatibility', () => {
 
     expect(result.ok).toBe(true);
     expect(result.world.rulesVersion).toBe(0);
+  });
+
+  it('round-trips hangar destruction and its launched fighters', () => {
+    const world = createWorld(2024);
+    const player = addPlayer(world, 'p1', 'raptor');
+    player.weapons = ['vulcan'];
+    player.stats.damageMult = 1000;
+    player.stats.fireRateMult = 50;
+    player.maxHull = 100000;
+    player.hull = 100000;
+    world.run.xpLevel = 1000000;
+    const recorder = ReplayRecorder.begin(world, 2024, 'pilot');
+    startMission(world);
+    recorder.recordSpawn('hangar', 0, 4);
+    let launched = false;
+    for (let i = 0; i < 180; i++) {
+      const inputs = { p1: NO_INPUT };
+      recorder.capture(inputs);
+      stepSim(world, STEP, inputs);
+      launched ||= world.enemies.some((enemy) => enemy.def.id === 'wasp');
+    }
+    expect(launched).toBe(true);
+
+    const data = recorder.data();
+    const result = replayMission(data);
+
+    expect(result.ok).toBe(true);
+    expect(result.hash).toBe(data.hash);
+    expect(result.world.enemies.some((enemy) => enemy.def.id === 'wasp')).toBe(true);
   });
 
   it('rejects unknown future rules versions instead of silently mis replaying', () => {

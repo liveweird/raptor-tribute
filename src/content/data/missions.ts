@@ -38,6 +38,7 @@ export const MISSIONS: Mission[] = [
           { enemy: 'bulwark', count: 1, formation: 'random' },
           { enemy: 'sentry', count: 3, formation: 'random' },
           { enemy: 'lancer', count: 1, formation: 'random' },
+          { enemy: 'hangar', count: 1, formation: 'random' },
         ],
       },
       {

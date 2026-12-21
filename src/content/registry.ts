@@ -179,6 +179,8 @@ function validateCrossReferences(): void {
     if (e.weapon && e.fireRate === undefined) fail('enemy', `${e.id} has a weapon but no fireRate`);
     for (const s of e.segments) {
       requireRef('enemy', `segment weapon of ${e.id}`, s.weapon, weaponById);
+      requireRef('enemy', `hangar launch of ${e.id}`, s.launchEnemy, enemyById);
+      if (s.launchEnemy === e.id) fail('enemy', `${e.id} cannot launch itself`);
     }
     for (const d of e.drops) {
       requireRef('enemy', `powerup drop of ${e.id}`, d.powerUp, powerUpById);
