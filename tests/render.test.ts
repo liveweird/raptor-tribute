@@ -25,6 +25,26 @@ describe('render contracts', () => {
     view.reset();
   });
 
+  it('builds layered models for every hangar and enemy spacecraft', () => {
+    const keys = new Set([
+      ...content.allShips.map((ship) => ship.mesh),
+      'fighter',
+      'carrier',
+      'drone',
+    ]);
+    for (const key of keys) {
+      const visual = buildActorVisual(key, '#aebfd0');
+      expect(visual.group.children.length, key).toBeGreaterThanOrEqual(8);
+      expect(visual.flashMats.length, key).toBeGreaterThan(0);
+      expect(
+        visual.group.children.some(
+          (child) => child instanceof THREE.Mesh && child.geometry.type === 'TetrahedronGeometry',
+        ),
+        key,
+      ).toBe(false);
+    }
+  });
+
   it('uses distinct models and labels for every power-up drop', () => {
     const scene = new THREE.Scene();
     const view = new ActorView(scene);

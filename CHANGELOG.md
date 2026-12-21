@@ -6,6 +6,13 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.30.0] - 2026-12-21
+
+### Added
+
+- Expanded every hangar and enemy spacecraft with reusable layered armor,
+  canopy frames, wingtip weapons, and detailed engine nacelles.
+
 ## [0.29.0] - 2026-12-21
 
 ### Fixed

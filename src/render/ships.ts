@@ -35,6 +35,115 @@ function mesh(geo: THREE.BufferGeometry, mat: THREE.Material, x = 0, y = 0, z = 
   return m;
 }
 
+/** Reusable engine nacelles and hot rear rings for spacecraft silhouettes. */
+function addEnginePair(
+  g: THREE.Group,
+  color: string,
+  spacing: number,
+  y: number,
+  z: number,
+  scale = 1,
+): void {
+  const housing = std('#263442', { metalness: 0.82, roughness: 0.26 });
+  const flame = glow(color, 2.8);
+  for (const side of [-1, 1]) {
+    const nacelle = mesh(
+      new THREE.CylinderGeometry(0.1 * scale, 0.15 * scale, 0.42 * scale, 10),
+      housing,
+      side * spacing,
+      y,
+      z,
+    );
+    nacelle.rotation.x = Math.PI / 2;
+    const ring = mesh(
+      new THREE.TorusGeometry(0.12 * scale, 0.025 * scale, 6, 14),
+      flame,
+      side * spacing,
+      y,
+      z + 0.22 * scale,
+    );
+    const core = mesh(
+      new THREE.CircleGeometry(0.085 * scale, 12),
+      flame,
+      side * spacing,
+      y,
+      z + 0.225 * scale,
+    );
+    g.add(nacelle, ring, core);
+  }
+}
+
+/** Small wingtip cannons make the ship role readable at gameplay distance. */
+function addWingtipGuns(
+  g: THREE.Group,
+  color: string,
+  spacing: number,
+  z: number,
+  scale = 1,
+): void {
+  const gunmetal = std('#3c4958', { metalness: 0.78, roughness: 0.3 });
+  const tipGlow = glow(color, 1.8);
+  for (const side of [-1, 1]) {
+    const barrel = mesh(
+      new THREE.CylinderGeometry(0.035 * scale, 0.05 * scale, 0.65 * scale, 8),
+      gunmetal,
+      side * spacing,
+      0.08,
+      z,
+    );
+    barrel.rotation.x = Math.PI / 2;
+    const tip = mesh(
+      new THREE.SphereGeometry(0.055 * scale, 8, 6),
+      tipGlow,
+      side * spacing,
+      0.08,
+      z - 0.34 * scale,
+    );
+    g.add(barrel, tip);
+  }
+}
+
+/** A slim canopy frame adds a cockpit read without a texture asset. */
+function addCanopyFrame(g: THREE.Group, x: number, y: number, z: number, scale = 1): void {
+  const frame = std('#d7e5ef', { metalness: 0.85, roughness: 0.22 });
+  for (const side of [-1, 1]) {
+    g.add(
+      mesh(
+        new THREE.BoxGeometry(0.025 * scale, 0.035 * scale, 0.28 * scale),
+        frame,
+        x + side * 0.11 * scale,
+        y,
+        z,
+      ),
+    );
+  }
+  g.add(
+    mesh(
+      new THREE.BoxGeometry(0.24 * scale, 0.035 * scale, 0.025 * scale),
+      frame,
+      x,
+      y,
+      z + 0.14 * scale,
+    ),
+  );
+}
+
+/** Layered armor strips break up broad wings and hulls. */
+function addArmorPanels(g: THREE.Group, color: string, span: number, z: number): void {
+  const panelMat = std(color, { metalness: 0.76, roughness: 0.3 });
+  for (const side of [-1, 1]) {
+    const panel = mesh(
+      new THREE.BoxGeometry(span * 0.32, 0.035, 0.2),
+      panelMat,
+      side * span * 0.28,
+      0.13,
+      z,
+    );
+    panel.rotation.y = side * 0.18;
+    g.add(panel);
+  }
+}
+
 /** Jittered dodecahedron for rocks — shared geometry, per-instance rotation hides repeats. */
 function rockGeometry(): THREE.BufferGeometry {
   const geo = new THREE.DodecahedronGeometry(1, 0);
@@ -57,11 +166,18 @@ export function buildActorVisual(kind: string, color: string): ActorVisual {
   const g = new THREE.Group();
   switch (kind) {
     case 'interceptor': {
-      const hull = std('#aebfd0');
+      const hull = std(color, { metalness: 0.62, roughness: 0.32 });
       const nose = mesh(new THREE.ConeGeometry(0.3, 1.6, 6), hull, 0, 0.1, -0.35);
       nose.rotation.x = -Math.PI / 2;
       const wing = mesh(new THREE.BoxGeometry(2.15, 0.07, 0.6), hull, 0, 0.05, 0.3);
       const fin = mesh(new THREE.BoxGeometry(0.08, 0.34, 0.5), hull, 0, 0.22, 0.45);
+      const spine = mesh(
+        new THREE.BoxGeometry(0.18, 0.12, 1.05),
+        std('#526273', { metalness: 0.78, roughness: 0.28 }),
+        0,
+        0.12,
+        0.05,
+      );
       const cockpit = mesh(
         new THREE.SphereGeometry(0.13, 10, 8),
         glow('#7df9ff', 1.6),
@@ -69,17 +185,11 @@ export function buildActorVisual(kind: string, color: string): ActorVisual {
         0.2,
         -0.25,
       );
-      const engineL = mesh(
-        new THREE.CylinderGeometry(0.09, 0.12, 0.34, 8),
-        glow('#ff9d4d', 2.6),
-        -0.42,
-        0.06,
-        0.62,
-      );
-      const engineR = engineL.clone();
-      engineR.position.x = 0.42;
-      engineL.rotation.x = engineR.rotation.x = Math.PI / 2;
-      g.add(nose, wing, fin, cockpit, engineL, engineR);
+      g.add(nose, wing, fin, spine, cockpit);
+      addCanopyFrame(g, 0, 0.2, -0.25, 0.9);
+      addArmorPanels(g, color, 2.15, 0.3);
+      addWingtipGuns(g, '#7df9ff', 1.0, 0.25, 0.85);
+      addEnginePair(g, '#ff9d4d', 0.42, 0.06, 0.62, 0.9);
       break;
     }
     case 'striker': {
@@ -100,17 +210,18 @@ export function buildActorVisual(kind: string, color: string): ActorVisual {
         0.18,
         -0.3,
       );
-      const thrL = mesh(
-        new THREE.CylinderGeometry(0.06, 0.09, 0.4, 8),
-        glow('#ff7a3d', 3),
-        -0.2,
-        0.06,
-        0.66,
+      const spine = mesh(
+        new THREE.BoxGeometry(0.1, 0.1, 1.2),
+        std('#766f58', { metalness: 0.72, roughness: 0.28 }),
+        0,
+        0.12,
+        0.05,
       );
-      const thrR = thrL.clone();
-      thrR.position.x = 0.2;
-      thrL.rotation.x = thrR.rotation.x = Math.PI / 2;
-      g.add(needle, wingL, wingR, canopy, thrL, thrR);
+      g.add(needle, wingL, wingR, spine, canopy);
+      addCanopyFrame(g, 0, 0.18, -0.3, 0.75);
+      addArmorPanels(g, '#d8cfa8', 1.5, 0.28);
+      addWingtipGuns(g, '#ffe27a', 0.72, 0.22, 0.7);
+      addEnginePair(g, '#ff7a3d', 0.2, 0.06, 0.66, 0.75);
       break;
     }
     case 'gunship': {
@@ -140,17 +251,11 @@ export function buildActorVisual(kind: string, color: string): ActorVisual {
         0.3,
         -0.45,
       );
-      const driveL = mesh(
-        new THREE.CylinderGeometry(0.16, 0.2, 0.4, 8),
-        glow('#ff9d4d', 2.2),
-        -0.35,
-        0.08,
-        0.85,
-      );
-      const driveR = driveL.clone();
-      driveR.position.x = 0.35;
-      driveL.rotation.x = driveR.rotation.x = Math.PI / 2;
-      g.add(body, nose, sponL, sponR, turretL, turretR, cockpit, driveL, driveR);
+      g.add(body, nose, sponL, sponR, turretL, turretR, cockpit);
+      addCanopyFrame(g, 0, 0.3, -0.45, 1.05);
+      addArmorPanels(g, '#8f9aa8', 1.1, 0.15);
+      addWingtipGuns(g, '#9ad0ff', 0.72, -0.6, 1.1);
+      addEnginePair(g, '#ff9d4d', 0.35, 0.08, 0.85, 1.15);
       break;
     }
     case 'drone': {
@@ -159,6 +264,15 @@ export function buildActorVisual(kind: string, color: string): ActorVisual {
       const core = mesh(new THREE.BoxGeometry(0.4, 0.24, 0.5), hull, 0, 0.1, 0);
       const eye = mesh(new THREE.SphereGeometry(0.09, 8, 6), glow('#ff4d4d', 2.4), 0, 0.12, -0.26);
       g.add(core, eye);
+      addArmorPanels(g, color, 0.8, 0);
+      const sensorRing = mesh(
+        new THREE.TorusGeometry(0.14, 0.025, 6, 16),
+        glow('#ff4d4d', 2),
+        0,
+        0.12,
+        -0.26,
+      );
+      g.add(sensorRing);
       const rotorMat = glow(color, 1.5);
       const rotorGeo = new THREE.CylinderGeometry(0.24, 0.24, 0.045, 14);
       const armGeo = new THREE.BoxGeometry(0.5, 0.05, 0.09);
@@ -192,17 +306,11 @@ export function buildActorVisual(kind: string, color: string): ActorVisual {
         0.18,
         -0.32,
       );
-      const engL = mesh(
-        new THREE.CylinderGeometry(0.08, 0.11, 0.3, 8),
-        glow('#ff9d4d', 2.6),
-        -0.16,
-        0.06,
-        0.6,
-      );
-      const engR = engL.clone();
-      engR.position.x = 0.16;
-      engL.rotation.x = engR.rotation.x = Math.PI / 2;
-      g.add(fus, wingL, wingR, finL, finR, canopy, engL, engR);
+      g.add(fus, wingL, wingR, finL, finR, canopy);
+      addCanopyFrame(g, 0, 0.18, -0.32, 0.8);
+      addArmorPanels(g, color, 0.95, 0.2);
+      addWingtipGuns(g, '#7df9ff', 0.52, 0.18, 0.75);
+      addEnginePair(g, '#ff9d4d', 0.16, 0.06, 0.6, 0.8);
       break;
     }
     case 'turret': {
@@ -299,17 +407,10 @@ export function buildActorVisual(kind: string, color: string): ActorVisual {
       const podR = podL.clone();
       podR.position.x = 2.1;
       const strip = mesh(new THREE.BoxGeometry(3.7, 0.1, 0.24), glow('#ff4d6d', 2.4), 0, 0.42, 0);
-      const eng1 = mesh(
-        new THREE.CylinderGeometry(0.22, 0.28, 0.5, 8),
-        glow('#ffa54d', 2.8),
-        -1.1,
-        0,
-        1.25,
-      );
-      const eng2 = eng1.clone();
-      eng2.position.x = 1.1;
-      eng1.rotation.x = eng2.rotation.x = Math.PI / 2;
-      g.add(body, nose, podL, podR, strip, eng1, eng2);
+      g.add(body, nose, podL, podR, strip);
+      addArmorPanels(g, color, 3.6, 0.25);
+      addWingtipGuns(g, '#ff4d6d', 1.8, -1.1, 1.35);
+      addEnginePair(g, '#ffa54d', 1.1, 0, 1.25, 1.2);
       break;
     }
     case 'queen': {
