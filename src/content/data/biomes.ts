@@ -22,6 +22,13 @@ export const BIOMES: Biome[] = [
       { prop: 'rock', density: 0.25 },
       { prop: 'crate', density: 0.15 },
     ],
+    space: {
+      starCount: 180,
+      nebula: '#ff7b39',
+      nebulaOpacity: 0.08,
+      parallax: 0.18,
+      planet: '#5b2d3a',
+    },
     music: { bpm: 132, root: 45 },
   },
   {
@@ -42,6 +49,13 @@ export const BIOMES: Biome[] = [
       { prop: 'rock', density: 0.22 },
       { prop: 'crate', density: 0.12 },
     ],
+    space: {
+      starCount: 260,
+      nebula: '#48dbfb',
+      nebulaOpacity: 0.12,
+      parallax: 0.28,
+      planet: '#8bd8ff',
+    },
     music: { bpm: 122, root: 43 },
   },
   {
@@ -62,6 +76,13 @@ export const BIOMES: Biome[] = [
       { prop: 'rock', density: 0.2 },
       { prop: 'crate', density: 0.18 },
     ],
+    space: {
+      starCount: 140,
+      nebula: '#a3e635',
+      nebulaOpacity: 0.06,
+      parallax: 0.16,
+      planet: '#4c6b35',
+    },
     music: { bpm: 128, root: 44 },
   },
   {
@@ -79,6 +100,13 @@ export const BIOMES: Biome[] = [
     decorCount: 160,
     decorKind: 'wreck',
     props: [{ prop: 'crate', density: 0.2 }],
+    space: {
+      starCount: 420,
+      nebula: '#a78bfa',
+      nebulaOpacity: 0.16,
+      parallax: 0.4,
+      planet: '#6d4ba8',
+    },
     music: { bpm: 108, root: 40 },
   },
 ].map((b) => BiomeSchema.parse(b));

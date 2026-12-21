@@ -5,6 +5,7 @@
  */
 import * as THREE from 'three';
 import type { Biome } from '../content/schemas';
+import { SpaceBackground } from './space';
 
 const GROUND_W = 90;
 const GROUND_H = 320;
@@ -96,6 +97,7 @@ export class Background {
   private clouds: THREE.Sprite[] = [];
   private cloudTex: THREE.CanvasTexture;
   private biome: Biome;
+  private space?: SpaceBackground;
 
   constructor(scene: THREE.Scene, biome: Biome) {
     this.biome = biome;
@@ -108,6 +110,8 @@ export class Background {
     this.ground.rotation.x = -Math.PI / 2;
     this.ground.position.z = -40; // centered on the long scroll span
     scene.add(this.ground);
+
+    if (biome.space) this.space = new SpaceBackground(scene, biome);
 
     this.decor = new THREE.InstancedMesh(
       decorGeometry(biome.decorKind),
@@ -186,6 +190,7 @@ export class Background {
     // Ground streams toward +z (past the player). UV v runs toward -z,
     // so raising offset.y moves painted features down-field.
     this.tex.offset.y += (speed * dt) / TILE;
+    this.space?.update(dt, speed);
 
     // Scenery recycling: low ground rocks streaming past below the ships.
     for (let i = 0; i < this.decorState.length; i++) {
@@ -226,6 +231,8 @@ export class Background {
   }
 
   dispose(scene: THREE.Scene): void {
+    this.space?.dispose(scene);
+    this.space = undefined;
     scene.remove(this.ground, this.decor, this.embers);
     this.ground.geometry.dispose();
     this.tex.dispose();

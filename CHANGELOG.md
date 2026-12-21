@@ -6,6 +6,13 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-21
+
+### Added
+
+- Added deterministic starfields, nebula haze, and ringed planets to every
+  biome with biome-specific palettes and parallax.
+
 ## [0.30.0] - 2026-12-21
 
 ### Added

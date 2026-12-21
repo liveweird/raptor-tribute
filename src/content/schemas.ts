@@ -349,6 +349,19 @@ export type Prop = z.infer<typeof PropSchema>;
 
 // ------------------------------------------------------------------ biome
 
+export const SpaceSchema = z.object({
+  /** Number of deterministic parallax stars. */
+  starCount: z.number().int().min(0).max(2000),
+  /** Optional colored nebula haze. */
+  nebula: Color.optional(),
+  nebulaOpacity: z.number().min(0).max(1).default(0.12),
+  /** Starfield speed as a fraction of the biome's ground scroll. */
+  parallax: z.number().min(0).default(0.25),
+  /** Optional flat planet/ring backdrop, kept below the action plane. */
+  planet: Color.optional(),
+});
+export type Space = z.infer<typeof SpaceSchema>;
+
 export const BiomeSchema = z.object({
   id: Id,
   name: z.string().min(1),
@@ -366,6 +379,8 @@ export const BiomeSchema = z.object({
   decorKind: z.enum(['rock', 'dune', 'crystal', 'wreck']),
   /** Destructible cover placement: density = props per 100 units of depth. */
   props: z.array(z.object({ prop: Id, density: z.number().min(0) })).default([]),
+  /** Optional deep-space backdrop; existing missions keep their indices. */
+  space: SpaceSchema.optional(),
   music: z.object({
     bpm: z.number().positive().default(132),
     /** MIDI root note for the generative music engine. */

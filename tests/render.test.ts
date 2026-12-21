@@ -4,6 +4,7 @@ import { content } from '../src/content/registry';
 import { ActorView } from '../src/render/actors';
 import { BulletPool } from '../src/render/pools';
 import { buildActorVisual } from '../src/render/ships';
+import { SpaceBackground } from '../src/render/space';
 import { spawnVolley } from '../src/sim/weapons';
 import { addPlayer, createWorld } from '../src/sim/world';
 
@@ -78,6 +79,31 @@ describe('render contracts', () => {
       content.allPowerUps.length,
     );
     view.reset();
+  });
+
+  it('builds deterministic space backdrops and disposes them cleanly', () => {
+    const biome = content.biomes.get('void_sector')!;
+    const firstScene = new THREE.Scene();
+    const secondScene = new THREE.Scene();
+    const first = new SpaceBackground(firstScene, biome);
+    const second = new SpaceBackground(secondScene, biome);
+    const stars = (scene: THREE.Scene): THREE.Points =>
+      scene.children.find((child): child is THREE.Points => child instanceof THREE.Points)!;
+    const initial = Array.from(stars(firstScene).geometry.attributes.position.array);
+
+    expect(initial).toEqual(Array.from(stars(secondScene).geometry.attributes.position.array));
+    expect(firstScene.children.length).toBeGreaterThan(1);
+    first.update(0.5, biome.scrollSpeed);
+    second.update(0.5, biome.scrollSpeed);
+    expect(Array.from(stars(firstScene).geometry.attributes.position.array)).toEqual(
+      Array.from(stars(secondScene).geometry.attributes.position.array),
+    );
+    expect(Array.from(stars(firstScene).geometry.attributes.position.array)).not.toEqual(initial);
+
+    first.dispose(firstScene);
+    second.dispose(secondScene);
+    expect(firstScene.children).toHaveLength(0);
+    expect(secondScene.children).toHaveLength(0);
   });
 
   it('uses weapon behavior for enemy projectiles too', () => {
