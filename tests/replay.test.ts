@@ -89,6 +89,12 @@ describe('replay encoding', () => {
     ]);
     expect(rleDecode(rleEncode(codes))).toEqual(codes);
   });
+
+  it('rejects malformed RLE counts instead of decoding them unsafely', () => {
+    expect(() => rleDecode([[0, 1.5]])).toThrow(/run length/);
+    expect(() => rleDecode([[0, Number.POSITIVE_INFINITY]])).toThrow(/run length/);
+    expect(() => rleDecode([[0, Number.MAX_SAFE_INTEGER]])).toThrow(/exceeds/);
+  });
 });
 
 describe('replay verification', () => {
@@ -204,6 +210,184 @@ describe('replay verification', () => {
     expect(result.ok).toBe(true);
     expect(result.world.run.draftLevels).toEqual(world.run.draftLevels);
     expect(result.world.rng.state()).toBe(world.rng.state());
+  });
+
+  it('replays a spawn recorded after capture but before its step', () => {
+    const world = createWorld(7);
+    addPlayer(world, 'p1', 'raptor');
+    const rec = ReplayRecorder.begin(world, 7, 'pilot');
+    startMission(world);
+    const inputs = { p1: NO_INPUT };
+
+    rec.capture(inputs);
+    rec.recordSpawn('wasp', 10, -10);
+    stepSim(world, STEP, inputs);
+
+    const result = replayMission(rec.data());
+    expect(result.ok).toBe(true);
+    expect(result.world.enemies[0].t).toBe(STEP);
+  });
+
+  it('preserves spawn and draft order at the same simulation time', () => {
+    const world = createWorld(123);
+    const player = addPlayer(world, 'p1', 'raptor');
+    player.weapons.length = 0;
+    world.run.draftPending = 1;
+    const rec = ReplayRecorder.begin(world, 123, 'pilot');
+    startMission(world);
+    const inputs = { p1: NO_INPUT };
+
+    rec.capture(inputs);
+    stepSim(world, STEP, inputs);
+    rec.noteDraftFrame();
+    world.run.draftOptions = rollDraftOptions(world);
+    const id = world.run.draftOptions[0];
+    rec.noteDraft(id);
+    applyDraft(world, id);
+    world.run.draftOptions = [];
+    // This spawn happens after the draft in live play, at the same time.
+    rec.recordSpawn('wasp', 10, -10);
+    rec.capture(inputs);
+    stepSim(world, STEP, inputs);
+
+    const result = replayMission(rec.data());
+    expect(result.ok).toBe(true);
+    expect(result.world.run.draftLevels).toEqual(world.run.draftLevels);
+    expect(result.world.rng.state()).toBe(world.rng.state());
+    expect(result.world.enemies[0].t).toBe(STEP);
+  });
+
+  it('replays old same-step spawn/draft traces in either recorded order', () => {
+    const makeTrace = (spawnBeforeDraft: boolean): ReplayData => {
+      const world = createWorld(123);
+      const player = addPlayer(world, 'p1', 'raptor');
+      player.weapons.length = 0;
+      world.run.draftPending = 1;
+      const rec = ReplayRecorder.begin(world, 123, 'pilot');
+      startMission(world);
+      const inputs = { p1: NO_INPUT };
+
+      rec.capture(inputs);
+      stepSim(world, STEP, inputs);
+      if (spawnBeforeDraft) rec.recordSpawn('wasp', 10, -10);
+      rec.noteDraftFrame();
+      world.run.draftOptions = rollDraftOptions(world);
+      const id = world.run.draftOptions[0];
+      rec.noteDraft(id);
+      applyDraft(world, id);
+      world.run.draftOptions = [];
+      if (!spawnBeforeDraft) rec.recordSpawn('wasp', 10, -10);
+      rec.capture(inputs);
+      stepSim(world, STEP, inputs);
+
+      const data = rec.data();
+      delete data.events;
+      for (const spawn of data.spawns) delete spawn.time;
+      for (const draft of data.drafts) delete draft.time;
+      return data;
+    };
+
+    for (const spawnBeforeDraft of [false, true]) {
+      const data = makeTrace(spawnBeforeDraft);
+      const result = replayMission(data);
+      expect(result.ok).toBe(true);
+      expect(Object.keys(result.world.run.draftLevels)).toHaveLength(1);
+      expect(result.world.enemies).toHaveLength(1);
+    }
+  });
+
+  it('rejects duplicate draft-frame checkpoints without a journal', () => {
+    const world = createWorld(123);
+    const player = addPlayer(world, 'p1', 'raptor');
+    player.weapons.length = 0;
+    world.run.draftPending = 1;
+    const rec = ReplayRecorder.begin(world, 123, 'pilot');
+    startMission(world);
+    const inputs = { p1: NO_INPUT };
+    rec.capture(inputs);
+    stepSim(world, STEP, inputs);
+    rec.noteDraftFrame();
+    world.run.draftOptions = rollDraftOptions(world);
+    const id = world.run.draftOptions[0];
+    rec.noteDraft(id);
+    applyDraft(world, id);
+    world.run.draftOptions = [];
+    rec.capture(inputs);
+    stepSim(world, STEP, inputs);
+
+    const data = rec.data();
+    delete data.events;
+    data.draftFrames!.push(data.draftFrames![0]);
+    expect(replayMission(data).ok).toBe(false);
+  });
+
+  it('rejects unconsumed spawns and steps after terminal state', () => {
+    const { data } = playSession(20);
+    const spawnTampered = JSON.parse(JSON.stringify(data)) as ReplayData;
+    spawnTampered.spawns.push({
+      step: data.steps + 1,
+      time: data.steps * STEP + STEP,
+      defId: 'wasp',
+      x: 0,
+      z: 0,
+      scale: 1,
+    });
+    expect(replayMission(spawnTampered).ok).toBe(false);
+
+    const world = createWorld(1);
+    addPlayer(world, 'p1', 'raptor');
+    const rec = ReplayRecorder.begin(world, 1, 'pilot');
+    startMission(world);
+    playUntilTerminal(world, rec, 2500);
+    const terminal = rec.data();
+    const stepsTampered = JSON.parse(JSON.stringify(terminal)) as ReplayData;
+    stepsTampered.steps += 1;
+    for (const seat of stepsTampered.seats) {
+      seat.runs = rleEncode([...rleDecode(seat.runs), 0]);
+    }
+    expect(replayMission(stepsTampered).ok).toBe(false);
+  });
+
+  it('rejects invalid step counts and journal metadata before simulation', () => {
+    const { data } = playSession(20);
+    const infiniteSteps = JSON.parse(JSON.stringify(data)) as ReplayData;
+    infiniteSteps.steps = Number.POSITIVE_INFINITY;
+    expect(replayMission(infiniteSteps).ok).toBe(false);
+    const maximumSteps = JSON.parse(JSON.stringify(data)) as ReplayData;
+    maximumSteps.steps = Number.MAX_SAFE_INTEGER;
+    expect(replayMission(maximumSteps).ok).toBe(false);
+
+    const fractionalRuns = JSON.parse(JSON.stringify(data)) as ReplayData;
+    fractionalRuns.seats[0].runs = [[0, 1.5]];
+    expect(replayMission(fractionalRuns).ok).toBe(false);
+
+    const world = createWorld(7);
+    addPlayer(world, 'p1', 'raptor');
+    const rec = ReplayRecorder.begin(world, 7, 'pilot');
+    startMission(world);
+    const inputs = { p1: NO_INPUT };
+    rec.capture(inputs);
+    stepSim(world, STEP, inputs);
+    rec.recordSpawn('wasp', 10, -10);
+    rec.capture(inputs);
+    stepSim(world, STEP, inputs);
+    const journalTampered = rec.data();
+    journalTampered.spawns[0].step = 0;
+    journalTampered.events![0].step = 0;
+    expect(replayMission(journalTampered).ok).toBe(false);
+
+    const fallbackTampered = rec.data();
+    delete fallbackTampered.events;
+    fallbackTampered.spawns[0].step = 0;
+    expect(replayMission(fallbackTampered).ok).toBe(false);
+  });
+
+  it('does not mutate serialized seat snapshots during replay', () => {
+    const { data } = playSession(150);
+    const before = JSON.stringify(data.seats[0].state);
+    expect(replayMission(data).ok).toBe(true);
+    expect(replayMission(data).ok).toBe(true);
+    expect(JSON.stringify(data.seats[0].state)).toBe(before);
   });
 
   it('carries run state (upgrades, mission index) into the replay', () => {

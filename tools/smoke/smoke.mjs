@@ -5,9 +5,9 @@
  *   SMOKE_NO_BUILD=1 npm run smoke   # reuse the existing dist/
  *
  * Boots the production bundle in headless Chrome over CDP, forces the page
- * "visible" and reroutes requestAnimationFrame through setTimeout (headless
- * stalls the compositor otherwise), launches a run, sweeps the field for a
- * few seconds, and hard-asserts only the deterministic parts:
+ * "visible" and drives requestAnimationFrame explicitly (headless stalls the
+ * compositor otherwise), launches a run, sweeps the field for a few seconds,
+ * and hard-asserts only the deterministic parts:
  *
  *   - zero page exceptions / console errors / failed resource loads
  *   - the canvas mounts
@@ -204,7 +204,8 @@ await send('Log.enable');
 await send('Page.enable');
 
 // Headless marks the page hidden and stalls the compositor once the game
-// renders; force visibility and a setTimeout-driven rAF so the loop runs.
+// renders; force visibility and drive rAF explicitly from CDP so the loop
+// runs independently of headless timer scheduling.
 // Use a constant random value: audio/render initialization can consume a
 // variable number of random values before beginRun chooses the replay seed.
 // The simulation itself has a separate, explicitly seeded RNG.
@@ -212,7 +213,29 @@ await send('Page.addScriptToEvaluateOnNewDocument', {
   source: `Math.random = () => 0.123456789;
            Object.defineProperty(Document.prototype,'hidden',{get:()=>false,configurable:true});
            Object.defineProperty(Document.prototype,'visibilityState',{get:()=>'visible',configurable:true});
-           window.requestAnimationFrame = (cb) => setTimeout(() => cb(performance.now()), 16);`,
+           window.__smokeRafQueue = [];
+           window.__smokeNow = 0;
+           // Use the same deterministic clock for the game and the shim;
+           // otherwise a slow boot can make the first frame timestamp negative.
+           Object.defineProperty(performance, 'now', {
+             value: () => window.__smokeNow,
+             configurable: true,
+           });
+           window.requestAnimationFrame = (cb) => {
+             window.__smokeRafQueue.push(cb);
+             return window.__smokeRafQueue.length;
+           };
+           window.__smokePump = (count) => {
+             for (let i = 0; i < count; i++) {
+               const cb = window.__smokeRafQueue.shift();
+               if (!cb) break;
+               // 50 ms is three fixed steps, below the game's five-step
+               // catch-up cap. Sixteen frames exercise 48 simulation steps.
+               window.__smokeNow += 50;
+               cb(window.__smokeNow);
+             }
+             return window.__smokeRafQueue.length;
+           };`,
 });
 await send('Page.reload', { ignoreCache: true });
 
@@ -234,6 +257,21 @@ const evaluate = async (expression) => {
     throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
   }
   return JSON.parse(r.result.value);
+};
+const pump = async (count = 1) => {
+  await evaluate(
+    `JSON.stringify(typeof window.__smokePump === 'function' ? window.__smokePump(${count}) : -1)`,
+  );
+};
+const tryPump = async (count = 1) => {
+  try {
+    await pump(count);
+  } catch (error) {
+    // Only the initial document navigation may race this poll. Game
+    // exceptions must remain visible instead of being swallowed here.
+    const message = String(error);
+    if (!/context|navigat|inspected target/i.test(message)) throw error;
+  }
 };
 
 // --------------------------------------------------------------- assertions
@@ -271,8 +309,12 @@ const tryProbe = async () => {
 // slow (WebGL via swiftshader), so poll instead of sleeping a fixed time.
 let boot = null;
 for (let i = 0; i < 60; i++) {
+  await tryPump(1);
   boot = await tryProbe();
-  if (boot?.ready && boot?.canvas) break;
+  if (boot?.ready && boot?.canvas) {
+    await tryPump(2);
+    break;
+  }
   await sleep(500);
 }
 check(boot?.ready && boot?.canvas, 'game never booted (canvas did not mount)');
@@ -282,13 +324,15 @@ check(boot?.ready && boot?.canvas, 'game never booted (canvas did not mount)');
 let launched = false;
 for (let attempt = 0; attempt < 5 && !launched; attempt++) {
   await press('Enter', 'Enter', 13);
+  await pump(1);
   for (let i = 0; i < 10; i++) {
-    await sleep(400);
+    await pump(1);
     const st = await tryProbe();
     if (st && !st.titleUp) {
       launched = true;
       break;
     }
+    await sleep(50);
   }
 }
 check(launched, 'title screen never dismissed after Enter');
@@ -307,23 +351,31 @@ for (let i = 0; i < 64; i++) {
   const vk = { KeyW: 87, KeyD: 68, KeyS: 83, KeyA: 65 }[dir];
   const letter = { KeyW: 'w', KeyD: 'd', KeyS: 's', KeyA: 'a' }[dir];
   await key('keyDown', dir, letter, vk);
-  await sleep(800);
+  await pump(16);
   await key('keyUp', dir, letter, vk);
+  await pump(1);
   const st = await tryProbe();
   const score = Number(String(st?.score ?? '0').replace(/,/g, ''));
   if (score > 0) progressed = true;
   trace.push(`${st?.score ?? '?'}${st?.overUp ? ' OVER' : ''}${st?.pauseUp ? ' PAUSE' : ''}`);
   if (st?.overUp) {
     await press('Enter', 'Enter', 13); // retry after death
-    await sleep(600);
+    await pump(2);
+    const retry = await tryProbe();
+    check(!retry?.overUp, 'retry did not leave the game-over screen');
     continue;
   }
   if (st?.draftUp) {
     draftSeen = true;
     progressed = true;
-    await press('Digit1', '1', 49); // take the offered upgrade
-    await sleep(500);
-    const after = await tryProbe();
+    let after = st;
+    // A single frame can grant multiple levels; pick through chained hands
+    // until the field is actually playable again.
+    for (let pick = 0; pick < 8 && after?.draftUp; pick++) {
+      await press('Digit1', '1', 49);
+      await pump(1);
+      after = await tryProbe();
+    }
     check(!after?.draftUp, 'draft overlay did not close after picking');
     check(after?.hudUp, 'HUD did not return after the draft');
     draftPicked = true;

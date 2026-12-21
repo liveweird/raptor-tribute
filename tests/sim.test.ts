@@ -225,6 +225,8 @@ describe('simulation smoke', () => {
     world.director.waveIndex = mission.waves.length;
     tick(world, 3.5);
     const boss = world.boss!;
+    // Isolate the boss hit from randomly seeded cover.
+    world.props.length = 0;
     // Land a killing bullet on the boss through the real collision path.
     world.bullets.push({
       x: boss.x,
@@ -259,6 +261,14 @@ describe('simulation smoke', () => {
     expect(p.alive).toBe(false);
     expect(world.over).toBe('gameover');
     expect(hasEvent(world, 'gameOver')).toBe(true);
+  });
+
+  it('clears terminal hit-stop when the next mission starts', () => {
+    const world = freshWorld();
+    world.over = 'gameover';
+    world.hitStop = 1;
+    startMission(world);
+    expect(world.hitStop).toBe(0);
   });
 
   it('is deterministic for a fixed seed and inputs', () => {
@@ -309,6 +319,7 @@ describe('armor & health bars', () => {
     const e = spawnEnemy(world, def, 0, 0, 1);
     tick(world, def.armor + 0.2); // wait out the deploy armor
     expect(e.armor).toBe(0);
+    world.props.length = 0; // isolate the direct enemy hit from cover
     bulletAt(world, e.x, e.z, 50);
     tick(world, STEP);
     expect(e.hp).toBe(e.maxHp - 50);
@@ -836,6 +847,46 @@ describe('destructible cover', () => {
     ).toHaveLength(1);
   });
 
+  it('cover intercepts player fire before an overlapping enemy', () => {
+    const world = freshWorld();
+    disarm(world);
+    world.enemies.length = 0;
+    world.boss = null;
+    world.bullets.length = 0;
+    world.eBullets.length = 0;
+    const prop = world.props[0];
+    world.props.splice(1);
+    prop.x = 0;
+    prop.z = 0;
+    const enemy = spawnEnemy(world, content.enemies.get('wasp')!, 0, 0, 1);
+    bulletAt(world, 0, 0, 10);
+
+    collide(world);
+
+    expect(prop.hp).toBe(prop.maxHp - 10);
+    expect(enemy.hp).toBe(enemy.maxHp);
+    expect(world.bullets[0].dead).toBe(true);
+  });
+
+  it('airbursts an armed flak shell on its final lifetime tick', () => {
+    const world = freshWorld();
+    disarm(world);
+    world.enemies.length = 0;
+    world.boss = null;
+    world.bullets.length = 0;
+    world.eBullets.length = 0;
+    world.props.length = 0;
+    const enemy = spawnEnemy(world, content.enemies.get('wasp')!, 0, 0, 1);
+    bulletAt(world, 0, 0, 10, { weaponId: 'flak', life: STEP });
+    world.events.length = 0;
+
+    stepBullets(world, STEP);
+    collide(world);
+
+    expect(hasEvent(world, 'blast')).toBe(true);
+    expect(enemy.hp).toBeLessThan(enemy.maxHp);
+  });
+
   it('enemy cover intercepts fire before player hits', () => {
     for (const blocksBullets of [true, false]) {
       const world = freshWorld();
@@ -1155,6 +1206,7 @@ describe('cryo freeze', () => {
     p.stats.freezeChance = 1; // force the roll
     disarm(world);
     boss.fireTimer = 0.05; // would fire inside the freeze window if unfrozen
+    world.props.length = 0; // isolate the boss hit from randomly seeded cover
     bulletAt(world, boss.x, boss.z, 6, { hp: 0 });
     tick(world, STEP);
     expect(boss.freezeT).toBeGreaterThan(0);

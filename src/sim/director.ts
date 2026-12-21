@@ -223,6 +223,7 @@ export function stepProps(world: World, dt: number): void {
 
 /** Fresh field for the current mission: clear, seed cover, reposition players. */
 export function startMission(world: World): void {
+  const restartingTerminalMission = world.over !== 'none';
   const mission = currentMission(world);
   const biome = content.biomes.get(mission.biome);
   if (!biome) throw new Error(`[director] mission "${mission.id}" references unknown biome`);
@@ -236,6 +237,9 @@ export function startMission(world: World): void {
   world.director = { phase: 'waves', waveIndex: 0, clock: 0, bossCountdown: 2.5 };
   world.time = 0;
   world.over = 'none';
+  if (restartingTerminalMission) {
+    world.hitStop = 0; // never carry a terminal freeze into the next sortie
+  }
   world.run.comboCount = 0; // the chain dies with the sortie
   world.run.comboT = 0;
 

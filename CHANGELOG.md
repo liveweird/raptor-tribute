@@ -10,9 +10,14 @@ Releases are tagged in git and on GitHub.
 
 ### Fixed
 
-- Made the headless smoke run's random seed deterministic and disabled
-  background timer throttling, preventing audio/render initialization and
-  headless CI scheduling from changing or stalling the run.
+- Made the headless smoke run deterministic: it now uses a shared synthetic
+  clock and explicit CDP frame pumping, disables background throttling, and
+  handles retries and chained draft picks.
+- Replay v2 traces now order spawn/draft events at the same simulation time
+  and reject unconsumed events, missing inputs, and steps after termination.
+- Terminal hit-stop decays in wall-clock time and is cleared on retry; armed
+  flak airbursts on its final lifetime tick, and cover intercepts fire from
+  both sides before ships or structures.
 
 ## [0.28.0] - 2026-12-20
 

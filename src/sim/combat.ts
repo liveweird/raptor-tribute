@@ -62,6 +62,17 @@ const ORBIT_HIT_CD = 0.35;
 
 const behaviorOf = (b: Bullet): string => content.weapons.get(b.weaponId)?.behavior ?? 'standard';
 
+const bulletExpired = (world: World, bullet: Bullet): boolean => {
+  const b = world.bounds;
+  return (
+    bullet.life <= 0 ||
+    bullet.x < b.minX - 4 ||
+    bullet.x > b.maxX + 4 ||
+    bullet.z < b.minZ - 8 ||
+    bullet.z > b.maxZ + 4
+  );
+};
+
 // ---------------------------------------------------------------- bullets
 
 export function stepBullets(world: World, dt: number): void {
@@ -123,14 +134,11 @@ export function stepBullets(world: World, dt: number): void {
       }
       bullet.life -= dt;
       bullet.interceptCd = Math.max(0, bullet.interceptCd - dt);
-      if (
-        bullet.life <= 0 ||
-        bullet.x < b.minX - 4 ||
-        bullet.x > b.maxX + 4 ||
-        bullet.z < b.minZ - 8 ||
-        bullet.z > b.maxZ + 4
-      ) {
-        bullet.dead = true;
+      if (bulletExpired(world, bullet)) {
+        // An armed flak shell must reach collision resolution so it can
+        // airburst on its final lifetime/bounds tick. Unarmed shells still
+        // expire immediately.
+        if (behavior !== 'flak' || !flakArmed(world, bullet)) bullet.dead = true;
       }
     }
   }
@@ -571,7 +579,15 @@ export function collide(world: World): void {
         detonateFlak(world, bullet);
         continue;
       }
+      if (bulletExpired(world, bullet)) {
+        bullet.dead = true;
+        continue;
+      }
     }
+
+    // Cover intercepts player fire before ships and structures, just as it
+    // does for enemy fire below.
+    if (hitPropsWithBullet(world, bullet)) continue;
 
     for (const e of world.enemies) {
       if (e.dead || bullet.hit.includes(e.id)) continue;
@@ -689,8 +705,6 @@ export function collide(world: World): void {
       if (dealt === 0 || bullet.pierceLeft <= 0) bullet.dead = true;
       continue;
     }
-
-    hitPropsWithBullet(world, bullet);
   }
 
   // Enemy bullets → players → cover (cover works both ways).
@@ -706,6 +720,10 @@ export function collide(world: World): void {
       if (hitPropsWithBullet(world, bullet)) continue;
       if (flakArmed(world, bullet)) {
         detonateFlak(world, bullet);
+        continue;
+      }
+      if (bulletExpired(world, bullet)) {
+        bullet.dead = true;
         continue;
       }
     }

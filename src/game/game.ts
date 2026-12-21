@@ -198,6 +198,10 @@ export class Game {
   };
 
   private stepPlaying(realDt: number): void {
+    if (this.world.over !== 'none') {
+      this.stepTerminal(realDt);
+      return;
+    }
     if (this.input.pause()) {
       this.audio.setBeamHum(false);
       this.setPaused(true);
@@ -235,15 +239,27 @@ export class Game {
     }
 
     if (this.world.over !== 'none') {
+      // The terminal step landed during this frame. Later terminal frames
+      // decay hit-stop by their full real dt in stepTerminal below.
       this.transitionT += realDt;
-      const delay = this.world.over === 'mission_complete' ? 1.6 : 1.2;
-      if (this.transitionT >= delay) {
-        this.transitionT = 0;
-        this.saveReplay();
-        if (this.world.over === 'mission_complete') this.openShop();
-        else this.showGameOver();
-      }
+      this.finishTerminalTransition();
     }
+  }
+
+  /** Advance the post-mission transition using wall-clock time. */
+  private stepTerminal(realDt: number): void {
+    this.world.hitStop = Math.max(0, this.world.hitStop - realDt);
+    this.transitionT += realDt;
+    this.finishTerminalTransition();
+  }
+
+  private finishTerminalTransition(): void {
+    const delay = this.world.over === 'mission_complete' ? 1.6 : 1.2;
+    if (this.transitionT < delay) return;
+    this.transitionT = 0;
+    this.saveReplay();
+    if (this.world.over === 'mission_complete') this.openShop();
+    else this.showGameOver();
   }
 
   /** Persist the finished mission's trace for bug reports (best-effort). */
