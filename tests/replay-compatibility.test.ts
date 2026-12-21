@@ -5,6 +5,7 @@ import { STEP, stepSim } from '../src/sim/sim';
 import {
   addPlayer,
   createWorld,
+  HANGAR_RULES_VERSION,
   SIM_RULES_VERSION,
   type InputState,
   type World,
@@ -35,6 +36,29 @@ function recordBeamMission(rulesVersion: number): { world: World; data: ReplayDa
     stepSim(world, STEP, inputs);
   }
   return { world, data: recorder.data() };
+}
+
+function recordMissileMission(rulesVersion: number): ReplayData {
+  const world = createWorld(8129);
+  world.rulesVersion = rulesVersion;
+  const player = addPlayer(world, 'p1', 'raptor');
+  player.weapons = ['swarm', 'hunter', 'rocket'];
+  player.cooldowns.swarm = 0;
+  player.cooldowns.hunter = 0;
+  player.cooldowns.rocket = 0;
+  player.maxHull = 100000;
+  player.hull = 100000;
+  world.run.xpLevel = 1000000;
+  const recorder = ReplayRecorder.begin(world, 8129, 'pilot');
+  startMission(world);
+  recorder.recordSpawn('hellstorm', 0, -4);
+  recorder.recordSpawn('wasp', 3, -8);
+  for (let i = 0; i < 120; i++) {
+    const inputs = { p1: { ...NO_INPUT, fire: true } };
+    recorder.capture(inputs);
+    stepSim(world, STEP, inputs);
+  }
+  return recorder.data();
 }
 
 function makeLegacyTrace(data: ReplayData): ReplayData {
@@ -119,6 +143,16 @@ describe('replay rules compatibility', () => {
     expect(result.ok).toBe(true);
     expect(result.hash).toBe(data.hash);
     expect(result.world.enemies.some((enemy) => enemy.def.id === 'wasp')).toBe(true);
+  });
+
+  it('round-trips hangar-era and tuned missile rules', () => {
+    for (const rulesVersion of [HANGAR_RULES_VERSION, SIM_RULES_VERSION]) {
+      const data = recordMissileMission(rulesVersion);
+      const result = replayMission(data);
+
+      expect(result.ok).toBe(true);
+      expect(result.world.rulesVersion).toBe(rulesVersion);
+    }
   });
 
   it('rejects unknown future rules versions instead of silently mis replaying', () => {

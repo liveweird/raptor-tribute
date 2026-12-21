@@ -7,7 +7,7 @@ Done items get removed (history lives in CHANGELOG / git tags).
 
 ## Fun milestones
 
-- [new] Tune energy missiles, rockets, and homing behavior.
+_(empty — history lives in CHANGELOG / git tags)_
 
 ## Tech
 

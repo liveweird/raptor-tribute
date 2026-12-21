@@ -4,7 +4,7 @@
  */
 import { content } from '../content/registry';
 import type { Weapon } from '../content/schemas';
-import type { Bullet, World } from './world';
+import { MISSILE_RULES_VERSION, type Bullet, type World } from './world';
 
 export interface VolleyOpts {
   x: number;
@@ -26,8 +26,27 @@ export interface VolleyOpts {
   sizeMult?: number;
 }
 
-function makeBullet(opts: VolleyOpts, angle: number): Bullet {
-  const w = opts.weapon;
+/** Weapon values used by traces recorded before the missile tuning rules. */
+const LEGACY_WEAPON_STATS: Record<string, Partial<Weapon>> = {
+  swarm: { hp: 1, homing: 3.4 },
+  hunter: { hp: 1, homing: 4.5 },
+  rocket: { hp: 1, spread: 1.05, life: 1.8 },
+  companion: { hp: 1, homing: 4.2 },
+  stinger: { hp: 1, homing: 2.0 },
+};
+
+function weaponForRules(weapon: Weapon, rulesVersion: number): Weapon {
+  if (rulesVersion >= MISSILE_RULES_VERSION) return weapon;
+  const legacy = LEGACY_WEAPON_STATS[weapon.id];
+  return legacy ? { ...weapon, ...legacy } : weapon;
+}
+
+function makeBullet(
+  world: World,
+  opts: VolleyOpts,
+  angle: number,
+  w = weaponForRules(opts.weapon, world.rulesVersion),
+): Bullet {
   const size = w.size * (opts.sizeMult ?? 1);
   return {
     x: opts.x,
@@ -53,14 +72,14 @@ function makeBullet(opts: VolleyOpts, angle: number): Bullet {
 
 /** Fire one volley: `count` projectiles spread across `spread` radians. */
 export function spawnVolley(world: World, opts: VolleyOpts): void {
-  const w = opts.weapon;
+  const w = weaponForRules(opts.weapon, world.rulesVersion);
   if (w.kind === 'beam') return; // beams are sustained corridors, not volleys
   const pool = opts.owner === 'player' ? world.bullets : world.eBullets;
   const count = Math.max(1, Math.round(w.count * (opts.countMult ?? 1)));
   const spread = w.spread + (opts.spreadAdd ?? 0);
   for (let i = 0; i < count; i++) {
     const frac = count === 1 ? 0 : i / (count - 1) - 0.5;
-    const bullet = makeBullet(opts, opts.angle + frac * spread);
+    const bullet = makeBullet(world, opts, opts.angle + frac * spread, w);
     // Orbiting drones space themselves evenly around the ship.
     if (w.behavior === 'orbit') bullet.phase = (i / count) * Math.PI * 2;
     pool.push(bullet);
@@ -81,41 +100,51 @@ export function spawnRing(
   const pool = world.eBullets;
   for (let i = 0; i < count; i++) {
     const a = offset + (i / count) * Math.PI * 2;
-    pool.push(makeBullet({ x, z, angle: a, weapon, owner }, a));
+    pool.push(makeBullet(world, { x, z, angle: a, weapon, owner }, a));
   }
   world.events.push({ t: 'shot', x, z, weaponId: weapon.id, owner });
 }
 
-/** Nearest homing target for a bullet, or null. */
+const HOMING_ACQUIRE_RANGE = 16;
+const HOMING_ACQUIRE_CONE = Math.PI / 2;
+
+/** Nearest homing target for a bullet, or null. New rules require a target
+ * in the forward acquisition cone and within range; old traces retain the
+ * original unrestricted nearest-target search. */
 function homingTarget(world: World, b: Bullet): { x: number; z: number } | null {
-  if (b.owner === 'player') {
-    let best: { x: number; z: number } | null = null;
-    let bestD = Infinity;
-    for (const e of world.enemies) {
-      if (e.dead) continue;
-      const d = (e.x - b.x) ** 2 + (e.z - b.z) ** 2;
-      if (d < bestD) {
-        bestD = d;
-        best = e;
-      }
-    }
-    const boss = world.boss;
-    if (boss && !boss.dead) {
-      const d = (boss.x - b.x) ** 2 + (boss.z - b.z) ** 2;
-      if (d < bestD) best = boss;
-    }
-    return best;
-  }
+  const tuned = world.rulesVersion >= MISSILE_RULES_VERSION;
   let best: { x: number; z: number } | null = null;
   let bestD = Infinity;
+  const consider = (target: { x: number; z: number }): void => {
+    const d = (target.x - b.x) ** 2 + (target.z - b.z) ** 2;
+    if (tuned) {
+      if (d > HOMING_ACQUIRE_RANGE * HOMING_ACQUIRE_RANGE) return;
+      const dx = target.x - b.x;
+      const dz = target.z - b.z;
+      const want = Math.atan2(dz, dx);
+      const cur = Math.atan2(b.vz, b.vx);
+      let delta = (want - cur) % (Math.PI * 2);
+      if (delta > Math.PI) delta -= Math.PI * 2;
+      if (delta < -Math.PI) delta += Math.PI * 2;
+      if (Math.abs(delta) > HOMING_ACQUIRE_CONE) return;
+    }
+    if (d < bestD) {
+      bestD = d;
+      best = target;
+    }
+  };
+  if (b.owner === 'player') {
+    for (const e of world.enemies) {
+      if (!e.dead) consider(e);
+    }
+    const boss = world.boss;
+    if (boss && !boss.dead) consider(boss);
+    return best;
+  }
   for (const p of world.players) {
     // Cloaked ships are off the missile seekers.
     if (!p.alive || p.cloakT > 0) continue;
-    const d = (p.x - b.x) ** 2 + (p.z - b.z) ** 2;
-    if (d < bestD) {
-      bestD = d;
-      best = p;
-    }
+    consider(p);
   }
   return best;
 }
@@ -131,8 +160,13 @@ export function steerHoming(b: Bullet, world: World, dt: number): void {
   let d = (want - cur) % (Math.PI * 2);
   if (d > Math.PI) d -= Math.PI * 2;
   if (d < -Math.PI) d += Math.PI * 2;
-  // Difficulty sharpens or blunts the seeker.
-  const turnCap = b.homing * world.difficulty.homing * dt;
+  // Difficulty sharpens or blunts enemy seekers. Player missiles keep their
+  // authored turn rate so Recruit/Ace do not change their handling.
+  const difficultyMult =
+    world.rulesVersion >= MISSILE_RULES_VERSION && b.owner === 'player'
+      ? 1
+      : world.difficulty.homing;
+  const turnCap = b.homing * difficultyMult * dt;
   const turn = Math.max(-turnCap, Math.min(turnCap, d));
   const a = cur + turn;
   b.vx = Math.cos(a) * speed;

@@ -6,6 +6,23 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.34.0] - 2026-12-21
+
+### Changed
+
+- Tuned player and drone missiles as energy rounds with reduced homing,
+  while keeping rockets and enemy Stingers shoot-downable.
+- Tightened rocket spread and shortened its range; homing now uses forward
+  acquisition and difficulty scaling only affects enemy missiles in the new
+  ruleset.
+- Energy rounds pass through one another without misleading deflection
+  effects.
+
+### Fixed
+
+- Preserved replay behavior for rules versions 0–2 with legacy weapon stats,
+  homing, and interception behavior; tuned behavior uses rules version 3.
+
 ## [0.33.1] - 2026-12-21
 
 ### Fixed

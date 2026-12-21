@@ -21,6 +21,7 @@ import {
   type RunState,
   type World,
   HANGAR_RULES_VERSION,
+  MISSILE_RULES_VERSION,
   SIM_RULES_VERSION,
 } from './world';
 
@@ -544,9 +545,16 @@ function validReplayBoundary(step: number, time: number | undefined, steps: numb
 /** Validate all untrusted sizes and metadata before doing replay work. */
 function validateReplayTrace(data: ReplayData): boolean {
   if (!data || (data.version !== 1 && data.version !== 2)) return false;
-  // 0 predates shields/beams; 1 is the released shield/beam ruleset; 2 adds
-  // hangar launches. Keep every released ruleset replayable.
-  const supportedRules = new Set([0, 1, SIM_RULES_VERSION]);
+  // 0 predates shields/beams; 1 is the shield/beam ruleset; 2 adds hangar
+  // launches; 3 tunes missiles, rockets, and homing. Keep every released
+  // ruleset replayable.
+  const supportedRules = new Set([
+    0,
+    1,
+    HANGAR_RULES_VERSION,
+    MISSILE_RULES_VERSION,
+    SIM_RULES_VERSION,
+  ]);
   if (data.rulesVersion !== undefined && !supportedRules.has(data.rulesVersion)) return false;
   if (!Number.isSafeInteger(data.steps) || data.steps < 0 || data.steps > MAX_REPLAY_STEPS) {
     return false;

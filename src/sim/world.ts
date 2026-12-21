@@ -116,8 +116,10 @@ export const MAX_ENEMIES = 32;
 export const MAX_PROPS = 16;
 /** Hangar launches were introduced after the shield/beam rules. */
 export const HANGAR_RULES_VERSION = 2;
+/** Tuned missiles, rockets, and acquisition were introduced after hangars. */
+export const MISSILE_RULES_VERSION = 3;
 /** Bump when simulation rules change; old replay traces use an older version. */
-export const SIM_RULES_VERSION = HANGAR_RULES_VERSION;
+export const SIM_RULES_VERSION = MISSILE_RULES_VERSION;
 
 export interface Bullet {
   x: number;

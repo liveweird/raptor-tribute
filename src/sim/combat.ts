@@ -27,6 +27,7 @@ import {
   FUEL_BLAST_RADIUS,
   FREEZE_DURATION,
   HANGAR_RULES_VERSION,
+  MISSILE_RULES_VERSION,
   HP_BAR_DURATION,
   INTERCEPT_CD,
   MAGNET_BASE,
@@ -828,6 +829,9 @@ function interceptShots(world: World): void {
     for (const b of world.eBullets) {
       if (b.dead || b.interceptCd > 0) continue;
       if (!circlesOverlap(a, a.radius, b, b.radius)) continue;
+      // Two energy rounds pass through one another without a fake deflection.
+      // Older rules retained their old interception-cooldown/event behavior.
+      if (world.rulesVersion >= MISSILE_RULES_VERSION && a.hp === 0 && b.hp === 0) continue;
       if (b.hp > 0) {
         b.hp--;
         if (b.hp <= 0) {
