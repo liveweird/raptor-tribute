@@ -6,6 +6,7 @@ import {
   addPlayer,
   createWorld,
   HANGAR_RULES_VERSION,
+  MISSILE_RULES_VERSION,
   SIM_RULES_VERSION,
   type InputState,
   type World,
@@ -145,8 +146,8 @@ describe('replay rules compatibility', () => {
     expect(result.world.enemies.some((enemy) => enemy.def.id === 'wasp')).toBe(true);
   });
 
-  it('round-trips hangar-era and tuned missile rules', () => {
-    for (const rulesVersion of [HANGAR_RULES_VERSION, SIM_RULES_VERSION]) {
+  it('round-trips hangar-era, tuned missile, and weapon-fix rules', () => {
+    for (const rulesVersion of [HANGAR_RULES_VERSION, MISSILE_RULES_VERSION, SIM_RULES_VERSION]) {
       const data = recordMissileMission(rulesVersion);
       const result = replayMission(data);
 

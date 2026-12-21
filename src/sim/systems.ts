@@ -26,6 +26,7 @@ import {
   POISON_TICK,
   ROCK_DAMAGE,
   SPEED_MULT,
+  WEAPON_FIX_RULES_VERSION,
 } from './world';
 
 /** Poison tick colour (Venom Rounds draft). */
@@ -249,7 +250,10 @@ function stepBeam(
   p.beamTick += dt;
   if (p.beamTick < BEAM_TICK) return true;
   p.beamTick -= BEAM_TICK;
-  const chunk = weapon.damage * BEAM_TICK;
+  // Projectile damage upgrades also scale sustained beams in the corrected
+  // ruleset; older traces keep their original unscaled damage chunks.
+  const damageMult = world.rulesVersion >= WEAPON_FIX_RULES_VERSION ? p.stats.damageMult : 1;
+  const chunk = weapon.damage * BEAM_TICK * damageMult;
   const shieldPierce = legacy ? 0 : weapon.shieldPierce + p.stats.shieldPierce;
   const half = legacy ? weapon.size : halfWidth;
   for (const e of world.enemies) {

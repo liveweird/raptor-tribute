@@ -23,6 +23,7 @@ import {
   HANGAR_RULES_VERSION,
   MISSILE_RULES_VERSION,
   SIM_RULES_VERSION,
+  WEAPON_FIX_RULES_VERSION,
 } from './world';
 
 /** InputState → one bit per action (bit 0 = up … bit 6 = power). */
@@ -546,13 +547,15 @@ function validReplayBoundary(step: number, time: number | undefined, steps: numb
 function validateReplayTrace(data: ReplayData): boolean {
   if (!data || (data.version !== 1 && data.version !== 2)) return false;
   // 0 predates shields/beams; 1 is the shield/beam ruleset; 2 adds hangar
-  // launches; 3 tunes missiles, rockets, and homing. Keep every released
-  // ruleset replayable.
+  // launches; 3 tunes missiles, rockets, and homing; 4 corrects segmented
+  // Vulcan effects and beam damage scaling. Keep every released ruleset
+  // replayable.
   const supportedRules = new Set([
     0,
     1,
     HANGAR_RULES_VERSION,
     MISSILE_RULES_VERSION,
+    WEAPON_FIX_RULES_VERSION,
     SIM_RULES_VERSION,
   ]);
   if (data.rulesVersion !== undefined && !supportedRules.has(data.rulesVersion)) return false;

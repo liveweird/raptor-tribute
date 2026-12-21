@@ -118,8 +118,10 @@ export const MAX_PROPS = 16;
 export const HANGAR_RULES_VERSION = 2;
 /** Tuned missiles, rockets, and acquisition were introduced after hangars. */
 export const MISSILE_RULES_VERSION = 3;
+/** Segmented Vulcan effects and beam damage scaling were corrected after missiles. */
+export const WEAPON_FIX_RULES_VERSION = 4;
 /** Bump when simulation rules change; old replay traces use an older version. */
-export const SIM_RULES_VERSION = MISSILE_RULES_VERSION;
+export const SIM_RULES_VERSION = WEAPON_FIX_RULES_VERSION;
 
 export interface Bullet {
   x: number;

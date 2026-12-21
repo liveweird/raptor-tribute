@@ -37,6 +37,7 @@ import {
   SHIELD_REGEN_DELAY,
   SPEED_DURATION,
   WEAPON_DROP_CHANCE,
+  WEAPON_FIX_RULES_VERSION,
   XP_PICKUP,
   equipBonusWeapon,
   shieldCap,
@@ -654,7 +655,15 @@ export function collide(world: World): void {
         }
         if (bullet.owner === 'player') {
           const shooter = world.players.find((pl) => pl.alive);
-          if (shooter) tryFreeze(world, shooter, e);
+          if (shooter) {
+            applyPlayerHitEffects(
+              world,
+              shooter,
+              e,
+              bullet,
+              world.rulesVersion >= WEAPON_FIX_RULES_VERSION,
+            );
+          }
         }
         if (bullet.pierceLeft > 0) {
           bullet.pierceLeft--;
@@ -682,25 +691,8 @@ export function collide(world: World): void {
       } // armor deflects the round
       if (bullet.owner === 'player') {
         const shooter = world.players.find((pl) => pl.alive);
-        if (shooter) {
-          // Cryo Rounds: any hit may freeze the target's movement.
-          tryFreeze(world, shooter, e);
-          // Vulcan specializations (drafts): poison on hit, blasts on kill.
-          if (bullet.weaponId === 'vulcan') {
-            if (
-              shooter.stats.poisonDps > 0 &&
-              !e.dead &&
-              world.rng.chance(shooter.stats.poisonChance)
-            ) {
-              e.poisonDps = shooter.stats.poisonDps;
-              e.poisonT = POISON_DURATION;
-              e.poisonTick = 0;
-            }
-            if (e.dead && shooter.stats.explosive > 0) {
-              vulcanBlast(world, e.x, e.z, shooter.stats.explosive, bullet.shieldPierce);
-            }
-          }
-        }
+        // Unsegmented hits already had Vulcan effects in every ruleset.
+        if (shooter) applyPlayerHitEffects(world, shooter, e, bullet, true);
       }
       if (bullet.pierceLeft > 0) {
         bullet.pierceLeft--;
@@ -875,6 +867,29 @@ function interceptShots(world: World): void {
       }
       if (a.dead) break;
     }
+  }
+}
+
+/** Apply the player-hit effects shared by body and segment collisions. */
+function applyPlayerHitEffects(
+  world: World,
+  shooter: PlayerEntity,
+  e: EnemyEntity,
+  bullet: Bullet,
+  includeVulcan: boolean,
+): void {
+  // Cryo Rounds: any hit may freeze the target's movement.
+  tryFreeze(world, shooter, e);
+  if (!includeVulcan || bullet.weaponId !== 'vulcan') return;
+  // Vulcan specializations (drafts): poison on hit, blasts on kill. Segmented
+  // hits used to skip these effects; rules 0–3 retain that legacy behavior.
+  if (shooter.stats.poisonDps > 0 && !e.dead && world.rng.chance(shooter.stats.poisonChance)) {
+    e.poisonDps = shooter.stats.poisonDps;
+    e.poisonT = POISON_DURATION;
+    e.poisonTick = 0;
+  }
+  if (e.dead && shooter.stats.explosive > 0) {
+    vulcanBlast(world, e.x, e.z, shooter.stats.explosive, bullet.shieldPierce);
   }
 }
 

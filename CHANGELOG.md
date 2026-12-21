@@ -6,6 +6,17 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.35.0] - 2026-12-21
+
+### Fixed
+
+- Applied Vulcan poison and explosive kill effects to segmented enemies in
+  the corrected simulation rules.
+- Applied player damage multipliers to equipped beams and the Prism Lance
+  power-up beam.
+- Preserved replay behavior for rules versions 0–3; corrected behavior uses
+  simulation rules version 4.
+
 ## [0.34.0] - 2026-12-21
 
 ### Changed
