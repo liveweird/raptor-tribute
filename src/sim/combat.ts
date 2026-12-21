@@ -291,7 +291,7 @@ export function damageProp(world: World, p: PropEntity, damage: number): number 
     if (!world.rng.chance(d.chance)) continue;
     const value =
       d.kind === 'repair' ? REPAIR_VALUE : d.kind === 'credit' ? world.rng.int(3, 9) : 0; // power-up pickups carry no value
-    spawnPickup(world, d.kind, p.x, p.z, value);
+    spawnPickup(world, d.kind, p.x, p.z, value, d.powerUp);
   }
   return damage;
 }

@@ -219,6 +219,10 @@ export const PowerUpSchema = z.object({
   duration: z.number().min(0),
   /** Renderer key for the pickup mesh tint. */
   color: Color,
+  /** Distinct pickup silhouette in the render-side mesh factory. */
+  mesh: z.string().min(1),
+  /** Compact, unique HUD charge label. */
+  abbr: z.string().min(1).max(3),
 });
 export type PowerUp = z.infer<typeof PowerUpSchema>;
 

@@ -6,6 +6,18 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-21
+
+### Fixed
+
+- Corrected the primary HUD wallet selector so co-op seat two no longer
+  overwrites the visible player-one credits.
+
+### Added
+
+- Gave each power-up a unique HUD abbreviation and pickup silhouette while
+  retaining the generic canister as a fallback.
+
 ## [0.28.1] - 2026-12-21
 
 ### Fixed

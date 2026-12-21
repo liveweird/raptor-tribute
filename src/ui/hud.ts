@@ -87,7 +87,7 @@ export class Hud {
     this.shieldFill = this.root.querySelector('.shield-bar .fill')!;
     this.score = this.root.querySelector('.hud-score')!;
     this.combo = this.root.querySelector('.hud-combo')!;
-    this.credits = this.root.querySelector('.hud-credits')!;
+    this.credits = this.root.querySelector('.hud-tr .hud-credits')!;
     this.weapons = this.root.querySelector('.hud-weapons')!;
     this.buffField = this.root.querySelector('.buff.field')!;
     this.buffCloak = this.root.querySelector('.buff.cloak')!;
@@ -106,7 +106,7 @@ export class Hud {
     this.seat2 = this.root.querySelector('.hud-seat2')!;
     this.seat2HullFill = this.seat2.querySelector('.hull-bar .fill')!;
     this.seat2HullBar = this.seat2.querySelector('.hull-bar')!;
-    this.seat2Credits = this.seat2.querySelector('.hud-credits')!;
+    this.seat2Credits = this.seat2.querySelector('.hud-seat2 .hud-credits')!;
   }
 
   showMessage(text: string, seconds: number): void {
@@ -142,7 +142,7 @@ export class Hud {
       const pips = content.allPowerUps
         .map((pu) => {
           const n = p.powerups[pu.id] ?? 0;
-          return `<span class="pu${n > 0 ? '' : ' empty'}" title="${pu.name}">${pu.name[0]}${n}</span>`;
+          return `<span class="pu${n > 0 ? '' : ' empty'}" title="${pu.name}">${pu.abbr}${n}</span>`;
         })
         .join('');
       if (this.powerUps.innerHTML !== pips) this.powerUps.innerHTML = pips;

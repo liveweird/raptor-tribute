@@ -399,6 +399,68 @@ export function buildActorVisual(kind: string, color: string): ActorVisual {
       g.add(mesh(new THREE.OctahedronGeometry(0.24, 0), glow('#a29bfe', 2.6)));
       break;
     }
+    case 'powerup_field': {
+      // Aegis: a translucent bubble around a bright force-field core.
+      const shell = mesh(
+        new THREE.SphereGeometry(0.3, 12, 8),
+        std(color, { transparent: true, opacity: 0.28, metalness: 0.1, roughness: 0.25 }),
+      );
+      const ring = mesh(new THREE.TorusGeometry(0.34, 0.035, 6, 20), glow(color, 2.4));
+      ring.rotation.x = Math.PI / 2;
+      const core = mesh(new THREE.OctahedronGeometry(0.12, 0), glow('#d9fbff', 2.8));
+      g.add(shell, ring, core);
+      break;
+    }
+    case 'powerup_bomb': {
+      // Concussion: a heavy spherical shell with a hot fuse.
+      const body = mesh(
+        new THREE.SphereGeometry(0.25, 12, 8),
+        std('#343a45', { metalness: 0.65, roughness: 0.3 }),
+      );
+      const band = mesh(new THREE.TorusGeometry(0.26, 0.045, 6, 18), glow(color, 2.5));
+      band.rotation.x = Math.PI / 2;
+      const fuse = mesh(
+        new THREE.CylinderGeometry(0.035, 0.035, 0.22, 6),
+        glow('#ffd166', 2.2),
+        0,
+        0.3,
+        0,
+      );
+      fuse.rotation.z = 0.35;
+      g.add(body, band, fuse);
+      break;
+    }
+    case 'powerup_cloak': {
+      // Cloaking: an open crescent rather than a solid canister.
+      const crescent = mesh(
+        new THREE.TorusGeometry(0.28, 0.07, 6, 20, Math.PI * 1.45),
+        glow(color, 2.2),
+      );
+      crescent.rotation.z = -0.4;
+      const core = mesh(
+        new THREE.SphereGeometry(0.1, 8, 6),
+        std('#252238', { metalness: 0.2, roughness: 0.7 }),
+        0.08,
+        0,
+        0,
+      );
+      g.add(crescent, core);
+      break;
+    }
+    case 'powerup_ray': {
+      // Prism Lance: a elongated crystal with a bright barrel-like core.
+      const prism = mesh(new THREE.OctahedronGeometry(0.25, 0), glow(color, 2.4));
+      prism.scale.set(0.65, 1.25, 0.65);
+      const core = mesh(
+        new THREE.CylinderGeometry(0.045, 0.045, 0.55, 6),
+        glow('#ffd6e2', 2.2),
+        0,
+        0.32,
+        0,
+      );
+      g.add(prism, core);
+      break;
+    }
     case 'powerup': {
       // Charge canister: dark shell with a hot band tinted per power-up.
       g.add(

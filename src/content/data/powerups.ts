@@ -14,6 +14,8 @@ export const POWERUPS: PowerUp[] = [
     desc: 'Force field: total damage absorption for 5s.',
     duration: 5,
     color: '#48dbfb',
+    mesh: 'powerup_field',
+    abbr: 'AF',
   },
   {
     id: 'bomb',
@@ -21,6 +23,8 @@ export const POWERUPS: PowerUp[] = [
     desc: 'Detonates: heavy damage, enemy fire swept.',
     duration: 0,
     color: '#ff4d4d',
+    mesh: 'powerup_bomb',
+    abbr: 'CB',
   },
   {
     id: 'cloak',
@@ -28,6 +32,8 @@ export const POWERUPS: PowerUp[] = [
     desc: 'Enemies hold their aimed fire and missiles lose lock for 4s.',
     duration: 4,
     color: '#a29bfe',
+    mesh: 'powerup_cloak',
+    abbr: 'CS',
   },
   {
     id: 'ray',
@@ -35,6 +41,8 @@ export const POWERUPS: PowerUp[] = [
     desc: 'A sustained laser corridor for 6s.',
     duration: 6,
     color: '#ff3b6b',
+    mesh: 'powerup_ray',
+    abbr: 'PL',
   },
 ].map((p) => PowerUpSchema.parse(p));
 

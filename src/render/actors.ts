@@ -289,7 +289,10 @@ export class ActorView {
 
     track(
       world.pickups,
-      (k) => k.kind,
+      (k) =>
+        k.kind === 'powerup' && k.powerUpId
+          ? (content.powerUps.get(k.powerUpId)?.mesh ?? k.kind)
+          : k.kind,
       (k) =>
         k.kind === 'powerup' && k.powerUpId
           ? (content.powerUps.get(k.powerUpId)?.color ?? '#ffffff')

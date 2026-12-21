@@ -25,6 +25,41 @@ describe('render contracts', () => {
     view.reset();
   });
 
+  it('uses distinct models and labels for every power-up drop', () => {
+    const scene = new THREE.Scene();
+    const view = new ActorView(scene);
+    const world = createWorld(1);
+    for (const [index, powerUp] of content.allPowerUps.entries()) {
+      world.pickups.push({
+        id: index + 1,
+        kind: 'powerup',
+        x: index,
+        z: 0,
+        vx: 0,
+        vz: 0,
+        value: 0,
+        powerUpId: powerUp.id,
+        t: 0,
+        dead: false,
+      });
+    }
+
+    view.sync(world, 0);
+
+    const groups = scene.children.filter(
+      (child): child is THREE.Group => child instanceof THREE.Group,
+    );
+    expect(groups).toHaveLength(content.allPowerUps.length);
+    const silhouettes = groups.map((group) =>
+      group.children.map((child) => (child as THREE.Mesh).geometry.type).join(','),
+    );
+    expect(new Set(silhouettes).size).toBe(content.allPowerUps.length);
+    expect(new Set(content.allPowerUps.map((powerUp) => powerUp.abbr)).size).toBe(
+      content.allPowerUps.length,
+    );
+    view.reset();
+  });
+
   it('uses weapon behavior for enemy projectiles too', () => {
     const world = createWorld(1);
     const wave = content.weapons.get('wave')!;
