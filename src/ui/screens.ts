@@ -19,7 +19,7 @@ export class Screens {
   private notice: HTMLElement;
   private noticeTimer: number | undefined;
 
-  constructor(parent: HTMLElement) {
+  constructor(parent: HTMLElement, onOnline?: () => void) {
     this.title = document.createElement('div');
     this.title.className = 'screen title';
     this.title.innerHTML = `
@@ -30,6 +30,7 @@ export class Screens {
       <div class="hangar-row loadouts"></div>
       <div class="hangar-row challenges"></div>
       <p class="coop-row">2P CO-OP — C</p>
+      <button class="online-open" type="button">ONLINE CO-OP — ROOM CODE</button>
       <p class="press">PRESS <b>ENTER</b> TO LAUNCH</p>
       <div class="controls">
         <span>MOVE — WASD / arrows / stick</span>
@@ -41,6 +42,7 @@ export class Screens {
         <span>LOADOUT — B</span>
         <span>CHALLENGE — X</span>
         <span>CO-OP — C (P2: arrows + ,/./;)</span>
+        <span>ONLINE — O / ROOM CODE</span>
         <span>PAUSE — P / START</span>
         <span>MUTE — M</span>
         <span>REPLAY CHECK — R</span>
@@ -52,6 +54,7 @@ export class Screens {
     this.loadoutRow = this.title.querySelector('.hangar-row.loadouts')!;
     this.challengeRow = this.title.querySelector('.hangar-row.challenges')!;
     this.notice = this.title.querySelector('.notice')!;
+    this.title.querySelector('.online-open')!.addEventListener('click', () => onOnline?.());
     parent.appendChild(this.title);
     this.setDifficulty('pilot');
 

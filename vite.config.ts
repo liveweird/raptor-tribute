@@ -9,10 +9,16 @@ export default defineConfig({
     host: true,
     port: 5173,
     strictPort: true,
+    proxy: {
+      '/ws': {
+        target: process.env.VITE_RELAY_PROXY ?? 'ws://localhost:8080',
+        ws: true,
+      },
+    },
     watch: polling ? { usePolling: true } : undefined,
   },
   test: {
-    include: ['tests/**/*.test.ts'],
+    include: ['tests/**/*.test.ts', 'tests/**/*.test.mjs'],
     environment: 'node',
     coverage: {
       provider: 'v8',

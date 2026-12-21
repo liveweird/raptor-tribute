@@ -19,7 +19,14 @@ import { Vfx } from '../render/vfx';
 import { currentMission, startMission } from '../sim/director';
 import { applyDraft, rollDraftOptions } from '../sim/drafts';
 import { tryPurchase } from '../sim/economy';
-import { ReplayRecorder, replayMission, type ReplayData } from '../sim/replay';
+import {
+  ReplayRecorder,
+  decodeInput,
+  encodeInput,
+  replayMission,
+  worldHash,
+  type ReplayData,
+} from '../sim/replay';
 import { STEP, stepSim } from '../sim/sim';
 import {
   addPlayer,
@@ -29,14 +36,27 @@ import {
   type World,
 } from '../sim/world';
 import { Hud } from '../ui/hud';
+import { OnlineLobby } from '../ui/online';
 import { Screens } from '../ui/screens';
 import { ShopView } from '../ui/shop';
 import { InputManager } from './input';
+import { LockstepInputs } from './lockstep';
+import {
+  OnlineSession,
+  defaultRelayUrl,
+  type OnlineAction,
+  type OnlineConfig,
+  type OnlineEvent,
+} from './online';
 
-export type GameState = 'title' | 'playing' | 'paused' | 'shop' | 'draft' | 'gameover';
+export type GameState = 'title' | 'online' | 'playing' | 'paused' | 'shop' | 'draft' | 'gameover';
 
 /** Never let a slow frame trigger a death-spiral of catch-up steps. */
 const MAX_STEPS_PER_FRAME = 5;
+/** Compare deterministic state periodically without sending a hash every tick. */
+const ONLINE_HASH_INTERVAL = 60;
+/** Bound buffered network hashes during a temporary peer stall. */
+const MAX_ONLINE_HASHES = 256;
 
 /** localStorage key for the most recent finished mission replay. */
 const REPLAY_KEY = 'raptor.replay.v1';
@@ -58,6 +78,13 @@ export class Game {
   private hud: Hud;
   private shop: ShopView;
   private screens: Screens;
+  private onlineLobby: OnlineLobby;
+  private online: OnlineSession | null = null;
+  private lockstep: LockstepInputs | null = null;
+  private onlineTick = 0;
+  private onlinePeerReady = false;
+  private onlineHashes = new Map<number, string>();
+  private onlineRemoteHashes = new Map<number, string>();
 
   private state: GameState = 'title';
   private acc = 0;
@@ -87,10 +114,15 @@ export class Game {
     this.healthbars = new HealthBars(this.rig.scene, this.rig.camera);
     this.hud = new Hud(container);
     this.shop = new ShopView(container, {
-      onBuy: (i) => this.buy(i),
-      onContinue: () => this.launchNext(),
+      onBuy: (i) => this.requestBuy(i),
+      onContinue: () => this.requestContinue(),
     });
-    this.screens = new Screens(container);
+    this.screens = new Screens(container, () => this.openOnline());
+    this.onlineLobby = new OnlineLobby(container, {
+      onHost: () => this.ensureOnline().host(),
+      onJoin: (code) => this.ensureOnline().join(code),
+      onBack: () => this.leaveOnline(),
+    });
     this.restoreDifficulty();
     this.restoreHangar();
     this.hud.setVisible(false);
@@ -102,7 +134,7 @@ export class Game {
     window.addEventListener('pointerdown', unlock, { once: true });
     window.addEventListener('keydown', unlock, { once: true });
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden && this.state === 'playing') this.setPaused(true);
+      if (document.hidden && this.state === 'playing') this.requestPause(true);
     });
   }
 
@@ -127,6 +159,10 @@ export class Game {
 
     switch (this.state) {
       case 'title': {
+        if (this.input.online()) {
+          this.openOnline();
+          break;
+        }
         const dir = this.input.arrow();
         if (dir !== 0) {
           const ids = content.allDifficulties.map((d) => d.id);
@@ -176,11 +212,21 @@ export class Game {
         if (this.input.verify()) this.verifyReplay();
         break;
       }
+      case 'online': {
+        if (this.input.pause()) {
+          this.leaveOnline();
+          break;
+        }
+        if (this.onlinePeerReady && this.online?.getRole() === 'host' && this.input.confirm()) {
+          this.startHostedOnlineRun();
+        }
+        break;
+      }
       case 'playing':
         this.stepPlaying(realDt);
         break;
       case 'paused':
-        if (this.input.confirm() || this.input.pause()) this.setPaused(false);
+        if (this.input.confirm() || this.input.pause()) this.requestPause(false);
         break;
       case 'shop':
         this.stepShop();
@@ -189,7 +235,7 @@ export class Game {
         this.stepDraft();
         break;
       case 'gameover':
-        if (this.input.confirm()) this.retry();
+        if (this.input.confirm()) this.requestRetry();
         break;
     }
 
@@ -204,20 +250,36 @@ export class Game {
     }
     if (this.input.pause()) {
       this.audio.setBeamHum(false);
-      this.setPaused(true);
+      this.requestPause(true);
       return;
     }
 
     this.acc += realDt;
     const inputs: Record<string, InputState> = { p1: this.input.state('p1') };
     if (this.coop) inputs.p2 = this.input.state('p2');
+    const online = this.onlineActive();
     let steps = 0;
     while (this.acc >= STEP && steps < MAX_STEPS_PER_FRAME) {
+      let stepInputs = inputs;
+      if (online) {
+        const role = this.online?.getRole();
+        const localSeat = role === 'guest' ? 'p2' : 'p1';
+        const pair = this.lockstep?.next(this.onlineTick, encodeInput(inputs[localSeat]));
+        // Do not advance until both seats have supplied this exact tick.
+        if (!pair) break;
+        stepInputs = { p1: decodeInput(pair[0]), p2: decodeInput(pair[1]) };
+      }
       // Capture before the step so frozen and terminal transitions are recorded too.
-      this.recorder?.capture(inputs);
-      stepSim(this.world, STEP, inputs);
+      this.recorder?.capture(stepInputs);
+      stepSim(this.world, STEP, stepInputs);
       this.acc -= STEP;
       steps++;
+      if (online) {
+        this.onlineTick++;
+        if (this.onlineTick % ONLINE_HASH_INTERVAL === 0) {
+          this.recordOnlineHash(this.onlineTick);
+        }
+      }
       if (this.world.over !== 'none') break;
     }
     if (steps >= MAX_STEPS_PER_FRAME) this.acc = 0;
@@ -256,6 +318,17 @@ export class Game {
   private finishTerminalTransition(): void {
     const delay = this.world.over === 'mission_complete' ? 1.6 : 1.2;
     if (this.transitionT < delay) return;
+    if (this.onlineActive()) {
+      // Terminal UI is a shared command, not a wall-clock race between peers.
+      if (this.recorder) this.saveReplay();
+      if (this.online?.getRole() === 'host') {
+        this.transitionT = 0;
+        this.requestOnlineAction(
+          this.world.over === 'mission_complete' ? { type: 'shop' } : { type: 'gameover' },
+        );
+      }
+      return;
+    }
     this.transitionT = 0;
     this.saveReplay();
     if (this.world.over === 'mission_complete') this.openShop();
@@ -371,19 +444,292 @@ export class Game {
 
   // ------------------------------------------------------- state moves
 
-  private beginRun(): void {
+  private beginRun(config?: OnlineConfig): void {
     this.audio.unlock();
-    this.replaySeed = (Math.random() * 0x7fffffff) | 0;
-    this.world = createWorld(this.replaySeed, this.difficultyId, this.challengeId);
+    this.replaySeed = config ? config.seed : (Math.random() * 0x7fffffff) | 0;
+    const difficultyId = config?.difficultyId ?? this.difficultyId;
+    const challengeId = config?.challengeId ?? this.challengeId;
+    const shipId = config?.shipId ?? this.hangarShip;
+    const loadoutId = config?.loadoutId ?? this.hangarLoadout;
+    this.world = createWorld(this.replaySeed, difficultyId, challengeId);
     // The hangar flies: chosen hull + loadout kit, both seats armed.
-    const kit = content.allLoadouts.find((l) => l.id === this.hangarLoadout);
+    const kit = content.allLoadouts.find((l) => l.id === loadoutId);
     const metaHull = kit?.hullBonus ?? 0;
-    addPlayer(this.world, 'p1', this.hangarShip, metaHull);
-    if (this.coop) addPlayer(this.world, 'p2', this.hangarShip, metaHull);
+    addPlayer(this.world, 'p1', shipId, metaHull);
+    if (this.coop || config) addPlayer(this.world, 'p2', shipId, metaHull);
     if (kit?.creditBonus) {
       for (const p of this.world.players) p.credits = kit.creditBonus;
     }
     this.enterMission();
+  }
+
+  // ---------------------------------------------------------- online co-op
+
+  private onlineActive(): boolean {
+    const role = this.online?.getRole();
+    return this.online !== null && (role === 'host' || role === 'guest') && this.lockstep !== null;
+  }
+
+  private ensureOnline(): OnlineSession {
+    if (!this.online) {
+      this.online = new OnlineSession(defaultRelayUrl(), (event) => this.handleOnlineEvent(event));
+    }
+    return this.online;
+  }
+
+  private openOnline(): void {
+    if (this.onlineActive()) return;
+    this.online?.close();
+    this.online = null;
+    this.lockstep = null;
+    this.coop = false;
+    this.input.setCoop(false);
+    this.screens.setCoop(false);
+    this.state = 'online';
+    this.screens.hideAll();
+    this.hud.setVisible(false);
+    this.onlineLobby.show();
+  }
+
+  private leaveOnline(message?: string): void {
+    this.online?.close();
+    this.online = null;
+    this.lockstep = null;
+    this.onlinePeerReady = false;
+    this.onlineTick = 0;
+    this.onlineHashes.clear();
+    this.onlineRemoteHashes.clear();
+    this.coop = false;
+    this.input.setCoop(false);
+    this.screens.setCoop(false);
+    this.audio.stopMusic();
+    this.audio.setBeamHum(false);
+    this.audio.setBossMode(false);
+    this.shop.close();
+    this.onlineLobby.hide();
+    this.state = 'title';
+    this.screens.hideAll();
+    this.screens.showTitle();
+    this.hud.setVisible(false);
+    if (message) this.screens.showNotice(message);
+  }
+
+  private handleOnlineEvent(event: OnlineEvent): void {
+    switch (event.type) {
+      case 'status':
+        if (event.status === 'connecting') {
+          this.onlineLobby.setStatus('CONNECTING TO RELAY…');
+        } else if (event.status === 'waiting') {
+          const role = event.role ?? this.online?.getRole();
+          this.onlinePeerReady = role === 'guest';
+          this.onlineLobby.setStatus(
+            role === 'host'
+              ? `ROOM ${event.code} — WAITING FOR A FRIEND`
+              : `ROOM ${event.code} — CONNECTED; WAITING FOR HOST`,
+          );
+        } else if (this.online) {
+          this.leaveOnline('CONNECTION CLOSED');
+        }
+        break;
+      case 'peer-joined':
+        this.onlinePeerReady = true;
+        this.onlineLobby.setStatus(
+          `ROOM ${this.online?.getCode() ?? ''} — PEER CONNECTED — ENTER TO LAUNCH`,
+        );
+        break;
+      case 'peer-left':
+        this.leaveOnline('PEER LEFT — RETURNING TO TITLE');
+        break;
+      case 'start':
+        if (this.online?.getRole() === 'guest' && this.state === 'online') {
+          this.startOnlineRun(event.config);
+        }
+        break;
+      case 'input':
+        this.lockstep?.receive(event.step, event.code);
+        break;
+      case 'action':
+        this.handleOnlineAction(event.action, true);
+        break;
+      case 'hash':
+        this.receiveOnlineHash(event.step, event.hash);
+        break;
+      case 'error':
+        if (this.state === 'online') this.onlineLobby.setStatus(`ERROR — ${event.message}`);
+        else this.hud.showMessage(`ONLINE — ${event.message}`, 2);
+        break;
+    }
+  }
+
+  private startHostedOnlineRun(): void {
+    const session = this.ensureOnline();
+    if (session.getRole() !== 'host' || !this.onlinePeerReady) return;
+    const config: OnlineConfig = {
+      seed: (Math.random() * 0x7fffffff) | 0,
+      difficultyId: this.difficultyId,
+      challengeId: this.challengeId,
+      shipId: this.hangarShip,
+      loadoutId: this.hangarLoadout,
+    };
+    session.sendStart(config);
+    this.startOnlineRun(config);
+  }
+
+  private startOnlineRun(config: OnlineConfig): void {
+    if (
+      !content.difficulties.has(config.difficultyId) ||
+      !content.challenges.has(config.challengeId) ||
+      !content.ships.has(config.shipId) ||
+      !content.allLoadouts.some((loadout) => loadout.id === config.loadoutId)
+    ) {
+      this.leaveOnline('INVALID HOST CONFIG');
+      return;
+    }
+    const role = this.online?.getRole();
+    if (!role) return;
+    this.coop = true;
+    this.difficultyId = config.difficultyId;
+    this.challengeId = config.challengeId;
+    this.hangarShip = config.shipId;
+    this.hangarLoadout = config.loadoutId;
+    this.input.setCoop(true);
+    this.onlineTick = 0;
+    this.onlineHashes.clear();
+    this.onlineRemoteHashes.clear();
+    this.lockstep = new LockstepInputs(role, (step, code) => {
+      this.online?.sendInput(step, code);
+    });
+    this.onlineLobby.hide();
+    this.beginRun(config);
+  }
+
+  /** Send a shared command; guests ask the host, which arbitrates and relays it. */
+  private requestOnlineAction(action: OnlineAction): boolean {
+    const session = this.online;
+    const role = session?.getRole();
+    if (!session || !role) return false;
+    if (role === 'guest') {
+      session.sendAction(action);
+      return true;
+    }
+    if (!this.applyOnlineAction(action)) return false;
+    session.sendAction(action);
+    return true;
+  }
+
+  private handleOnlineAction(action: OnlineAction, fromPeer: boolean): void {
+    const role = this.online?.getRole();
+    if (!role) return;
+    if (role === 'guest') {
+      if (fromPeer) this.applyOnlineAction(action);
+      return;
+    }
+    if (!this.applyOnlineAction(action)) return;
+    // The host is the arbitrator: rebroadcast a guest's accepted command.
+    if (fromPeer) this.online?.sendAction(action);
+  }
+
+  private applyOnlineAction(action: OnlineAction): boolean {
+    switch (action.type) {
+      case 'pause':
+        if (action.paused && this.state === 'playing') {
+          this.setPaused(true);
+          return true;
+        }
+        if (!action.paused && this.state === 'paused') {
+          this.setPaused(false);
+          return true;
+        }
+        return false;
+      case 'draft':
+        return this.state === 'draft' && this.applyDraftPick(action.id);
+      case 'buy':
+        return this.state === 'shop' && this.applyBuy(action.index);
+      case 'continue':
+        if (this.state !== 'shop') return false;
+        this.advanceMission();
+        return true;
+      case 'retry':
+        if (this.state !== 'gameover') return false;
+        this.restartMission();
+        return true;
+      case 'shop':
+        if (
+          this.world.over !== 'mission_complete' ||
+          (this.state !== 'playing' && this.state !== 'paused')
+        ) {
+          return false;
+        }
+        if (this.recorder) this.saveReplay();
+        this.openShop();
+        return true;
+      case 'gameover':
+        if (
+          this.world.over !== 'gameover' ||
+          (this.state !== 'playing' && this.state !== 'paused')
+        ) {
+          return false;
+        }
+        if (this.recorder) this.saveReplay();
+        this.showGameOver();
+        return true;
+    }
+  }
+
+  private requestPause(on: boolean): void {
+    if (this.onlineActive()) this.requestOnlineAction({ type: 'pause', paused: on });
+    else this.setPaused(on);
+  }
+
+  private requestBuy(index: number): void {
+    if (this.onlineActive()) this.requestOnlineAction({ type: 'buy', index });
+    else this.applyBuy(index);
+  }
+
+  private requestContinue(): void {
+    if (this.onlineActive()) this.requestOnlineAction({ type: 'continue' });
+    else this.advanceMission();
+  }
+
+  private requestDraft(id: string): void {
+    if (this.onlineActive()) this.requestOnlineAction({ type: 'draft', id });
+    else this.applyDraftPick(id);
+  }
+
+  private requestRetry(): void {
+    if (this.onlineActive()) this.requestOnlineAction({ type: 'retry' });
+    else this.restartMission();
+  }
+
+  private recordOnlineHash(step: number): void {
+    const hash = worldHash(this.world);
+    this.onlineHashes.set(step, hash);
+    while (this.onlineHashes.size > MAX_ONLINE_HASHES) {
+      const oldest = this.onlineHashes.keys().next().value;
+      if (oldest === undefined) break;
+      this.onlineHashes.delete(oldest);
+    }
+    const remote = this.onlineRemoteHashes.get(step);
+    if (remote) {
+      this.onlineRemoteHashes.delete(step);
+      if (remote !== hash) this.leaveOnline('DESYNC — RETURNING TO TITLE');
+    }
+    this.online?.sendHash(step, hash);
+  }
+
+  private receiveOnlineHash(step: number, hash: string): void {
+    const local = this.onlineHashes.get(step);
+    if (local) {
+      if (local !== hash) this.leaveOnline('DESYNC — RETURNING TO TITLE');
+      return;
+    }
+    if (step < this.onlineTick - MAX_ONLINE_HASHES) return;
+    this.onlineRemoteHashes.set(step, hash);
+    while (this.onlineRemoteHashes.size > MAX_ONLINE_HASHES) {
+      const oldest = this.onlineRemoteHashes.keys().next().value;
+      if (oldest === undefined) break;
+      this.onlineRemoteHashes.delete(oldest);
+    }
   }
 
   private enterMission(): void {
@@ -393,6 +739,7 @@ export class Game {
     this.actors.reset();
     this.acc = 0;
     this.transitionT = 0;
+    this.lockstep?.reset();
 
     const mission = currentMission(this.world);
     const biome = content.biomes.get(mission.biome);
@@ -436,14 +783,14 @@ export class Game {
   private stepShop(): void {
     this.shop.refresh(this.world);
     const digit = this.input.digit();
-    if (digit !== null) this.buy(digit - 1);
-    if (this.input.confirm()) this.launchNext();
+    if (digit !== null) this.requestBuy(digit - 1);
+    if (this.input.confirm()) this.requestContinue();
   }
 
-  /** Apply upgrade index i from the registry list. */
-  private buy(index: number): void {
+  /** Apply upgrade index i from the registry list. Returns whether it succeeded. */
+  private applyBuy(index: number): boolean {
     const ups = content.allUpgrades;
-    if (index < 0 || index >= ups.length) return;
+    if (index < 0 || index >= ups.length) return false;
     const def = ups[index];
     const level = this.world.run.upgradeLevels[def.id] ?? 0;
     // The shop seat pays: seat one operates the hangar.
@@ -451,7 +798,7 @@ export class Game {
     const result = tryPurchase(seat.credits, def, level);
     if (result.reason !== 'ok') {
       this.audio.denied();
-      return;
+      return false;
     }
     seat.credits = result.credits;
     this.world.run.upgradeLevels[def.id] = result.level;
@@ -467,9 +814,10 @@ export class Game {
       refreshPlayerStats(this.world);
     }
     this.shop.open(this.world); // re-render cards/pips
+    return true;
   }
 
-  private launchNext(): void {
+  private advanceMission(): void {
     this.world.run.missionIndex++;
     const missionCount = [...content.missions.values()].length;
     this.world.run.sector = Math.floor(this.world.run.missionIndex / missionCount) + 1;
@@ -506,6 +854,14 @@ export class Game {
       this.audio.denied();
       return;
     }
+    this.requestDraft(id);
+  }
+
+  private applyDraftPick(id: string): boolean {
+    if (!this.world.run.draftOptions.includes(id)) {
+      this.audio.denied();
+      return false;
+    }
     applyDraft(this.world, id);
     this.recorder?.noteDraft(id);
     this.audio.ui();
@@ -516,7 +872,7 @@ export class Game {
       if (options.length > 0) {
         this.world.run.draftOptions = options;
         this.screens.showDraft(options, this.world.run.draftLevels, this.world.run.xpLevel);
-        return;
+        return true;
       }
       this.world.run.draftPending = 0;
     }
@@ -525,9 +881,10 @@ export class Game {
     this.state = 'playing';
     this.last = performance.now(); // don't lump the draft into dt
     this.acc = 0;
+    return true;
   }
 
-  private retry(): void {
+  private restartMission(): void {
     // Upgrades, credits and score survive; the sortie restarts fresh.
     this.enterMission();
   }

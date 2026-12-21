@@ -1,0 +1,10 @@
+# Self-hosted room relay for online co-op. Only the relay module and runtime
+# dependencies are needed; the browser bundle stays in the game image.
+FROM node:26-slim
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev
+COPY server/relay.mjs ./
+ENV HOST=0.0.0.0 PORT=8080
+EXPOSE 8080
+CMD ["node", "relay.mjs"]

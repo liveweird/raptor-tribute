@@ -156,6 +156,14 @@ export class InputManager {
   }
 
   private onKeyDown = (e: KeyboardEvent): void => {
+    const target = e.target as { tagName?: string; isContentEditable?: boolean } | null;
+    if (
+      target?.tagName === 'INPUT' ||
+      target?.tagName === 'TEXTAREA' ||
+      target?.isContentEditable
+    ) {
+      return;
+    }
     if (SWALLOW.has(e.code)) e.preventDefault();
     if (e.repeat) return;
     this.down.add(e.code);
@@ -234,6 +242,11 @@ export class InputManager {
   /** Title-screen replay verification (R). */
   verify(): boolean {
     return this.consume(GLOBAL.verify);
+  }
+
+  /** Title-screen online room lobby (O). */
+  online(): boolean {
+    return this.consume(['KeyO']);
   }
 
   /** Digit keys 1..9 pressed this frame (shop hotkeys), or null. */

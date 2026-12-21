@@ -6,7 +6,8 @@ project: snappy game feel, modern lighting/VFX, clean hackable code.
 
 **Stack:** TypeScript (strict) · Vite · Three.js · Web Audio API · Vitest · Zod
 **Sim model:** fixed 60 Hz headless simulation, fully decoupled from rendering.
-Single-player first; inputs are structured by `player_id` so local co-op drops in later.
+Local and self-hosted online co-op use structured per-seat inputs and a fixed
+60 Hz deterministic simulation.
 
 ## Deploy (production image)
 
@@ -16,7 +17,22 @@ nginx — no dev server involved:
 ```sh
 docker compose up -d game        # → http://localhost:8787
 RT_GAME_PORT=9000 docker compose up -d game   # pick any free port
+RT_RELAY_PORT=18080 docker compose up -d relay game  # alternate relay port
 ```
+
+The game proxies `/ws` to the relay, so online co-op uses the same origin as
+the production app. Set `RT_RELAY_PORT` if the default host port is occupied.
+
+## Online co-op
+
+Open the game and choose **Online co-op** (or press **O**). One player hosts a
+room and shares the five-character code; the other joins from their browser.
+The host presses **Enter** when the guest connects. Host controls P1 with WASD;
+the guest controls P2 with the arrow keys and `, / . / ;`. Pause, drafts, shop
+purchases, retries, and mission transitions are synchronized by the host.
+
+For a local non-Docker relay, run `npm run relay` and use the Vite server's
+same-origin `/ws` proxy. Set `VITE_RELAY_URL` to override the browser relay URL.
 
 ## Quickstart
 

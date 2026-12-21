@@ -6,6 +6,16 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.36.0] - 2026-12-22
+
+### Added
+
+- Added self-hosted online two-player co-op with room-code joining, a host/guest
+  lobby, deterministic lockstep inputs, shared session commands, and disconnect
+  or desynchronization handling.
+- Added the Docker Compose relay service and same-origin WebSocket proxying for
+  production nginx and the Vite development server.
+
 ## [0.35.0] - 2026-12-21
 
 ### Fixed

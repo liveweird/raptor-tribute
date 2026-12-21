@@ -12,17 +12,31 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.prod
+    depends_on:
+      - relay
     ports:
       - '${RT_GAME_PORT:-8787}:80'
     restart: unless-stopped
 
+  # WebSocket room relay used by the production nginx proxy and Vite dev server.
+  relay:
+    build:
+      context: .
+      dockerfile: Dockerfile.relay
+    ports:
+      - '${RT_RELAY_PORT:-8080}:8080'
+    restart: unless-stopped
+
   dev:
     build: .
+    depends_on:
+      - relay
     volumes:
       - .:/workspace
       - node_modules:/workspace/node_modules
     environment:
       - CHOKIDAR_USEPOLLING=1
+      - VITE_RELAY_PROXY=ws://relay:8080
     ports:
       - '${RT_PORT:-5173}:5173'
     stdin_open: true # keep tty for interactive runs
