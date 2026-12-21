@@ -16,8 +16,6 @@ Done items get removed (history lives in CHANGELOG / git tags).
 
 ## Tech
 
-- [new] Add two-player co-op for local same-PC play and online play with room-code joining.
-
 ## Parked
 
 - [parked] (empty — owner parks items here)
