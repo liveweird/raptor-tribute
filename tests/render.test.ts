@@ -93,6 +93,13 @@ describe('render contracts', () => {
 
     expect(initial).toEqual(Array.from(stars(secondScene).geometry.attributes.position.array));
     expect(firstScene.children.length).toBeGreaterThan(1);
+    const sprites: THREE.Sprite[] = [];
+    firstScene.traverse((child) => {
+      if (child instanceof THREE.Sprite) sprites.push(child);
+    });
+    expect(sprites.length).toBeGreaterThan(1);
+    expect(sprites.every((sprite) => sprite.material.map instanceof THREE.DataTexture)).toBe(true);
+    expect(firstScene.children.some((child) => child instanceof THREE.Mesh)).toBe(false);
     first.update(0.5, biome.scrollSpeed);
     second.update(0.5, biome.scrollSpeed);
     expect(Array.from(stars(firstScene).geometry.attributes.position.array)).toEqual(

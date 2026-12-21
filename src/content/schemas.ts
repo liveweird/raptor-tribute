@@ -384,7 +384,7 @@ export const SpaceSchema = z.object({
   nebulaOpacity: z.number().min(0).max(1).default(0.12),
   /** Starfield speed as a fraction of the biome's ground scroll. */
   parallax: z.number().min(0).default(0.25),
-  /** Optional flat planet/ring backdrop, kept below the action plane. */
+  /** Optional procedural planet backdrop. */
   planet: Color.optional(),
 });
 export type Space = z.infer<typeof SpaceSchema>;

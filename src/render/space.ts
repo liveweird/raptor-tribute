@@ -1,6 +1,7 @@
 /**
- * Deep-space presentation layer. Stars and haze stay below the action plane,
- * so they read as a backdrop without changing simulation state or hitboxes.
+ * Deep-space presentation layer. Stars stay below the action plane, while
+ * camera-facing procedural planets and nebulas provide a distant, atmospheric
+ * backdrop without changing simulation state or hitboxes.
  */
 import * as THREE from 'three';
 import type { Biome, Space } from '../content/schemas';
@@ -8,11 +9,134 @@ import type { Biome, Space } from '../content/schemas';
 const STAR_SPAN = 100;
 const STAR_MIN_Z = -75;
 const STAR_MAX_Z = 25;
+const TEXTURE_SIZE = 256;
 
 interface BackdropObject {
   object: THREE.Object3D;
   /** Fraction of the starfield's parallax speed. */
   speed: number;
+}
+
+const clamp01 = (value: number): number => Math.max(0, Math.min(1, value));
+const smoothEdge = (radius: number): number => clamp01((1 - radius) / 0.055);
+
+function srgbComponents(hex: string): [number, number, number] {
+  const color = new THREE.Color(hex).convertLinearToSRGB();
+  return [color.r, color.g, color.b];
+}
+
+function textureFromPixels(pixels: Uint8Array): THREE.DataTexture {
+  const texture = new THREE.DataTexture(
+    pixels,
+    TEXTURE_SIZE,
+    TEXTURE_SIZE,
+    THREE.RGBAFormat,
+    THREE.UnsignedByteType,
+  );
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.minFilter = THREE.LinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/** A shaded sphere with subtle cloud bands and an elliptical ring system. */
+function planetTexture(baseHex: string): THREE.DataTexture {
+  const pixels = new Uint8Array(TEXTURE_SIZE * TEXTURE_SIZE * 4);
+  const [br, bg, bb] = srgbComponents(baseHex);
+  const [rr, rg, rb] = srgbComponents('#d9c7a3');
+  for (let py = 0; py < TEXTURE_SIZE; py++) {
+    for (let px = 0; px < TEXTURE_SIZE; px++) {
+      const x = ((px + 0.5) / TEXTURE_SIZE) * 2 - 1;
+      const y = ((py + 0.5) / TEXTURE_SIZE) * 2 - 1;
+      const radius = Math.hypot(x, y);
+      const ringRadius = Math.hypot(x, y / 0.34);
+      const index = (py * TEXTURE_SIZE + px) * 4;
+      let r = 0;
+      let g = 0;
+      let b = 0;
+      let alpha = 0;
+
+      // The ring is drawn only outside the sphere; the planet occludes its
+      // far side, which gives the sprite a readable three-dimensional form.
+      if (ringRadius >= 1.18 && ringRadius <= 1.43 && radius > 1.01) {
+        const band = 0.55 + 0.45 * Math.sin(ringRadius * 38);
+        const ringAlpha = (1 - Math.abs(ringRadius - 1.3) / 0.13) * (0.32 + band * 0.28);
+        r = rr;
+        g = rg;
+        b = rb;
+        alpha = clamp01(ringAlpha);
+      }
+
+      if (radius <= 1.04) {
+        const sphere = Math.sqrt(Math.max(0, 1 - radius * radius));
+        const light = clamp01(0.28 + sphere * 0.42 - x * 0.22 - y * 0.18);
+        const bands = 0.5 + 0.5 * Math.sin(y * 19 + Math.sin(x * 5) * 1.7);
+        const cloud = 0.5 + 0.5 * Math.sin(x * 13 + y * 8 + bands * 2.4);
+        const shade = 0.72 + bands * 0.2 + cloud * 0.08;
+        r = br * light * shade + 0.08 * cloud;
+        g = bg * light * shade + 0.06 * cloud;
+        b = bb * light * shade + 0.04 * cloud;
+        alpha = smoothEdge(radius);
+      } else if (radius < 1.14) {
+        // A faint atmosphere softens the limb instead of a hard polygon edge.
+        r = br;
+        g = bg;
+        b = bb;
+        alpha = (1 - (radius - 1.04) / 0.1) * 0.18;
+      }
+
+      pixels[index] = Math.round(clamp01(r) * 255);
+      pixels[index + 1] = Math.round(clamp01(g) * 255);
+      pixels[index + 2] = Math.round(clamp01(b) * 255);
+      pixels[index + 3] = Math.round(clamp01(alpha) * 255);
+    }
+  }
+  return textureFromPixels(pixels);
+}
+
+/** Layered Gaussian clouds with wispy modulation for a volumetric nebula. */
+function nebulaTexture(
+  firstHex: string,
+  secondHex: string,
+  random: () => number,
+): THREE.DataTexture {
+  const pixels = new Uint8Array(TEXTURE_SIZE * TEXTURE_SIZE * 4);
+  const first = srgbComponents(firstHex);
+  const second = srgbComponents(secondHex);
+  const blobs = Array.from({ length: 9 }, () => ({
+    x: random() * 1.5 - 0.75,
+    y: random() * 1.5 - 0.75,
+    radius: 0.18 + random() * 0.42,
+    strength: 0.35 + random() * 0.65,
+  }));
+  const phase = random() * Math.PI * 2;
+  for (let py = 0; py < TEXTURE_SIZE; py++) {
+    for (let px = 0; px < TEXTURE_SIZE; px++) {
+      const x = ((px + 0.5) / TEXTURE_SIZE) * 2 - 1;
+      const y = ((py + 0.5) / TEXTURE_SIZE) * 2 - 1;
+      let density = 0;
+      for (const blob of blobs) {
+        const dx = x - blob.x;
+        const dy = y - blob.y;
+        density += blob.strength * Math.exp(-(dx * dx + dy * dy) / (blob.radius * blob.radius));
+      }
+      const wisps =
+        0.68 +
+        0.18 * Math.sin(x * 11 + Math.sin(y * 7 + phase) * 2) +
+        0.14 * Math.sin(y * 15 + x * 4 + phase);
+      density *= wisps;
+      const edge = clamp01(1 - Math.hypot(x, y) * 0.72);
+      const alpha = clamp01(density * edge * 0.52);
+      const mix = clamp01(0.25 + density * 0.35 + 0.2 * Math.sin(x * 5 + y * 6 + phase));
+      const index = (py * TEXTURE_SIZE + px) * 4;
+      pixels[index] = Math.round((first[0] * (1 - mix) + second[0] * mix) * 255);
+      pixels[index + 1] = Math.round((first[1] * (1 - mix) + second[1] * mix) * 255);
+      pixels[index + 2] = Math.round((first[2] * (1 - mix) + second[2] * mix) * 255);
+      pixels[index + 3] = Math.round(alpha * 255);
+    }
+  }
+  return textureFromPixels(pixels);
 }
 
 /** A disposable, deterministic starfield/nebula/planet backdrop. */
@@ -22,6 +146,7 @@ export class SpaceBackground {
   private readonly starPositions: Float32Array;
   private readonly nebulae: BackdropObject[] = [];
   private readonly planet?: BackdropObject;
+  private readonly textures: THREE.Texture[] = [];
   private seed: number;
   private readonly random: () => number;
 
@@ -48,9 +173,9 @@ export class SpaceBackground {
       geometry,
       new THREE.PointsMaterial({
         color: starColor,
-        size: 0.11,
+        size: 0.13,
         transparent: true,
-        opacity: 0.78,
+        opacity: 0.82,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
         toneMapped: false,
@@ -60,55 +185,58 @@ export class SpaceBackground {
     scene.add(this.stars);
 
     if (space.nebula) {
+      const texture = nebulaTexture(space.nebula, '#8fd8ff', this.random);
+      this.textures.push(texture);
       for (let i = 0; i < 3; i++) {
-        const material = new THREE.MeshBasicMaterial({
-          color: space.nebula,
+        const material = new THREE.SpriteMaterial({
+          map: texture,
           transparent: true,
-          opacity: space.nebulaOpacity * (1 - i * 0.2),
+          opacity: space.nebulaOpacity * (0.8 - i * 0.12),
           blending: THREE.AdditiveBlending,
           depthWrite: false,
-          side: THREE.DoubleSide,
           toneMapped: false,
+          fog: false,
         });
-        const mesh = new THREE.Mesh(new THREE.CircleGeometry(16 + i * 7, 32), material);
-        mesh.rotation.x = -Math.PI / 2;
-        mesh.position.set((this.random() - 0.5) * 50, 0.018 + i * 0.002, -55 + i * 28);
-        scene.add(mesh);
-        this.nebulae.push({ object: mesh, speed: 0.18 + i * 0.08 });
+        const sprite = new THREE.Sprite(material);
+        const scale = 34 + i * 9;
+        sprite.scale.set(scale, scale * 0.72, 1);
+        sprite.position.set((this.random() - 0.5) * 54, 5.5 + this.random() * 7, -72 + i * 22);
+        scene.add(sprite);
+        this.nebulae.push({ object: sprite, speed: 0.12 + i * 0.05 });
       }
     }
 
     if (space.planet) {
+      const texture = planetTexture(space.planet);
+      this.textures.push(texture);
       const group = new THREE.Group();
-      const disk = new THREE.Mesh(
-        new THREE.CircleGeometry(4.8, 48),
-        new THREE.MeshBasicMaterial({
-          color: space.planet,
+      const planet = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: texture,
           transparent: true,
-          opacity: 0.32,
+          opacity: 0.9,
           depthWrite: false,
-          side: THREE.DoubleSide,
           toneMapped: false,
+          fog: false,
         }),
       );
-      disk.rotation.x = -Math.PI / 2;
-      const ring = new THREE.Mesh(
-        new THREE.RingGeometry(5.4, 5.75, 48),
-        new THREE.MeshBasicMaterial({
-          color: space.planet,
+      planet.scale.set(19, 19, 1);
+      const moon = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: texture,
           transparent: true,
-          opacity: 0.2,
+          opacity: 0.42,
           depthWrite: false,
-          side: THREE.DoubleSide,
           toneMapped: false,
+          fog: false,
         }),
       );
-      ring.rotation.x = -Math.PI / 2;
-      ring.position.y = 0.002;
-      group.add(disk, ring);
-      group.position.set(-17, 0.027, -38);
+      moon.scale.set(4.5, 4.5, 1);
+      moon.position.set(14, 4, -3);
+      group.add(planet, moon);
+      group.position.set(-17, 9, -62);
       scene.add(group);
-      this.planet = { object: group, speed: 0.08 };
+      this.planet = { object: group, speed: 0.06 };
     }
   }
 
@@ -144,7 +272,13 @@ export class SpaceBackground {
     const disposeObject = (object: THREE.Object3D): void => {
       scene.remove(object);
       object.traverse((child) => {
-        if (!(child instanceof THREE.Mesh) && !(child instanceof THREE.Points)) return;
+        if (
+          !(child instanceof THREE.Mesh) &&
+          !(child instanceof THREE.Points) &&
+          !(child instanceof THREE.Sprite)
+        ) {
+          return;
+        }
         child.geometry.dispose();
         const materials = Array.isArray(child.material) ? child.material : [child.material];
         for (const material of materials) material.dispose();
@@ -154,5 +288,7 @@ export class SpaceBackground {
     for (const backdrop of this.nebulae) disposeObject(backdrop.object);
     this.nebulae.length = 0;
     if (this.planet) disposeObject(this.planet.object);
+    for (const texture of this.textures) texture.dispose();
+    this.textures.length = 0;
   }
 }

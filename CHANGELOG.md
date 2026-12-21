@@ -6,6 +6,14 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.37.0] - 2026-12-22
+
+### Changed
+
+- Replaced flat planet and nebula disks with deterministic, camera-facing
+  procedural textures, shaded planetary bodies, rings, and atmospheric haze.
+  The presentation remains separate from simulation state and replay behavior.
+
 ## [0.36.0] - 2026-12-22
 
 ### Added
