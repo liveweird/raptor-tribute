@@ -20,6 +20,7 @@
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
+import { createServer as createNetServer } from 'node:net';
 import { readFile } from 'node:fs/promises';
 import { statSync } from 'node:fs';
 import { writeFileSync } from 'node:fs';
@@ -31,8 +32,21 @@ const HERE = resolve(fileURLToPath(new URL('.', import.meta.url)));
 const REPO = resolve(HERE, '../..');
 const DIST = join(REPO, 'dist');
 const PORT = Number(process.env.SMOKE_PORT ?? 8899);
-const CDP_PORT = Number(process.env.SMOKE_CDP_PORT ?? 9222);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** Ask the OS for an unused CDP port instead of colliding with another Chrome. */
+const freePort = () =>
+  new Promise((resolve, reject) => {
+    const probe = createNetServer();
+    probe.unref();
+    probe.once('error', reject);
+    probe.listen(0, '127.0.0.1', () => {
+      const address = probe.address();
+      const port = typeof address === 'object' && address ? address.port : 0;
+      probe.close(() => resolve(port));
+    });
+  });
+const CDP_PORT = process.env.SMOKE_CDP_PORT ? Number(process.env.SMOKE_CDP_PORT) : await freePort();
 
 const fail = (code, msg) => {
   console.error(`SMOKE FAIL (${code}): ${msg}`);
@@ -131,6 +145,9 @@ const chrome = spawn(
     '--window-size=1280,800',
     '--hide-scrollbars',
     '--autoplay-policy=no-user-gesture-required',
+    '--no-first-run',
+    '--no-default-browser-check',
+    '--remote-debugging-address=127.0.0.1',
     `http://127.0.0.1:${PORT}/`,
   ],
   { stdio: 'ignore' },
@@ -151,7 +168,7 @@ process.on('exit', cleanup);
 // ------------------------------------------------------------------- CDP
 
 let page = null;
-for (let i = 0; i < 40 && !page; i++) {
+for (let i = 0; i < 120 && !page; i++) {
   try {
     const res = await fetch(`http://127.0.0.1:${CDP_PORT}/json/list`);
     page =

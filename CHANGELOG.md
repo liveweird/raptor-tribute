@@ -6,6 +6,13 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.31.1] - 2026-12-21
+
+### Fixed
+
+- Allocated a free Chrome debugging port for smoke runs and allowed more
+  startup time, avoiding intermittent hosted-runner target discovery failures.
+
 ## [0.31.0] - 2026-12-21
 
 ### Added
