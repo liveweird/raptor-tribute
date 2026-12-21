@@ -354,8 +354,19 @@ function canonicalize(value: unknown, key = '', rulesVersion = SIM_RULES_VERSION
  * Presentation fields and the drained event queue are excluded. Each rules
  * version uses its original canonical field set for trace verification.
  */
-export function worldHash(world: World, rulesVersion = world.rulesVersion): string {
-  return fnv1a(canonicalize(world, '', rulesVersion));
+export function worldHash(
+  world: World,
+  rulesVersion: number | boolean = world.rulesVersion,
+): string {
+  // Keep the pre-versioned boolean API: true meant legacy v0, while false
+  // meant the world's non-legacy canonical field set.
+  const version =
+    typeof rulesVersion === 'boolean'
+      ? rulesVersion
+        ? 0
+        : world.rulesVersion || SIM_RULES_VERSION
+      : rulesVersion;
+  return fnv1a(canonicalize(world, '', version));
 }
 
 type RecordedSeat = Omit<ReplaySeat, 'runs'>;

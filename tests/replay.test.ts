@@ -483,6 +483,15 @@ describe('replay verification', () => {
     expect(worldHash(world)).not.toBe(before);
   });
 
+  it('keeps the boolean worldHash compatibility arguments', () => {
+    const world = createWorld(7);
+    world.rulesVersion = 0;
+    expect(worldHash(world, true)).toBe(worldHash(world, 0));
+
+    world.rulesVersion = 2;
+    expect(worldHash(world, false)).toBe(worldHash(world, 2));
+  });
+
   it('verifies legacy traces without snapshot or hash-version fields', () => {
     const { data } = playSession(0);
     const legacy = JSON.parse(JSON.stringify(data)) as ReplayData;

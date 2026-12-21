@@ -106,7 +106,14 @@ export function releasePendingLaunches(world: World): void {
   if (world.rulesVersion < HANGAR_RULES_VERSION || world.over !== 'none') return;
   const b = world.bounds;
   const cap = Math.round(MAX_ENEMIES * world.difficulty.spawns);
-  let alive = world.enemies.reduce((count, enemy) => count + (enemy.dead ? 0 : 1), 0);
+  // Match cullWorld's projected array size before calculating capacity. In
+  // particular, a dead hangar still occupies an array slot until this pass;
+  // counting only living enemies could overflow direct callers before cull.
+  let alive = 0;
+  for (const enemy of world.enemies) {
+    if (!enemy.dead) world.enemies[alive++] = enemy;
+  }
+  world.enemies.length = alive;
   for (const launch of launches) {
     const def = content.enemies.get(launch.enemy);
     // Never chain a hangar into another hangar; launched contacts are fighters.

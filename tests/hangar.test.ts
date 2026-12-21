@@ -96,6 +96,22 @@ describe('hangar bays', () => {
     expect(world.pendingLaunches).toHaveLength(0);
   });
 
+  it('culls dead entries before launch capacity accounting', () => {
+    const world = freshWorld();
+    const hangar = spawnHangar(world);
+    for (const segment of hangar.segments) damageSegment(world, hangar, segment, segment.hp);
+    expect(hangar.dead).toBe(true);
+    for (let i = 0; i < 31; i++) {
+      spawnEnemy(world, content.enemies.get('wasp')!, i % 2 === 0 ? -2 : 2, -10);
+    }
+    expect(world.enemies).toHaveLength(32);
+
+    releasePendingLaunches(world);
+
+    expect(world.enemies).toHaveLength(32);
+    expect(world.enemies.filter((enemy) => enemy.def.id === 'wasp')).toHaveLength(32);
+  });
+
   it('drains queued launches in the simulation after collision', () => {
     const world = freshWorld();
     const hangar = spawnHangar(world);

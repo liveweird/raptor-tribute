@@ -6,6 +6,15 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.33.1] - 2026-12-21
+
+### Fixed
+
+- Preserved the exported `worldHash` boolean compatibility arguments alongside
+  numeric replay rules versions.
+- Culled dead enemies before hangar launch capacity accounting so direct
+  launch passes cannot temporarily exceed the on-screen enemy cap.
+
 ## [0.33.0] - 2026-12-21
 
 ### Added
