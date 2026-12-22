@@ -6,6 +6,20 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.44.1] - 2026-12-22
+
+### Changed
+
+- Ram damage is data-driven: `PropSchema` carries `ramDamage` (rock:
+  25, other props default to 0), replacing the hardcoded `id === 'rock'`
+  check and `ROCK_DAMAGE` constant. No behavior change; no rules bump.
+- Content guardrails: every mesh key in the registries (plus pickup
+  kinds) is tested to render a real model, not the fallback prism;
+  enemy/segment/boss guns may not be `kind: 'beam'`; `credits` ranges
+  must run min to max; shield/pierce/poison drafts require `per2`.
+  `movePatterned` and `computeStats` now fail the build on an unhandled
+  pattern/stat instead of silently doing nothing.
+
 ## [0.44.0] - 2026-12-22
 
 ### Fixed

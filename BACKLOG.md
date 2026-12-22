@@ -11,7 +11,6 @@ Done items get removed (history lives in CHANGELOG / git tags).
 
 ## Tech
 
-- [new] Make ram damage data-driven: `stepPropCollisions` hardcodes `prop.def.id === 'rock'` instead of a schema flag (e.g. `ramDamage`) on `PropSchema`.
 - [new] `maybeDropWeapon` picks the drop pool from the first living seat; decide whether the killer/collector seat should matter in co-op, then fix or document.
 - [new] Bound lockstep state under a stalled peer: `LockstepInputs.remote`/`sent` grow without eviction and `Game.stepPlaying` lets `acc` accumulate while waiting for a peer — cap buffers and define a stall/desync timeout.
 - [new] Harden `InputManager`: unknown seat ids silently fall back to P1 bindings; `digit()` doesn't consume and ignores numpad digits; `onBlur` clears `down` but not `pressed`/`padPrev`.
@@ -22,7 +21,6 @@ Done items get removed (history lives in CHANGELOG / git tags).
 - [new] Deduplicate enemy/boss burst firing and boss sine/spline movement — reuse `movement.ts`/`movePatterned` for bosses instead of re-implementing them in `systems.ts`.
 - [new] Consolidate the three replay draft handlers and the `fallbackOrder` retry in `replayMissionWithFallbackOrder` (1064 lines); decide a legacy-replay sunset (47 `rulesVersion` branches today) — needs an owner decision on dropping old rulesets.
 - [new] Remove dead exports: `randRange` (`core/math.ts`), `getWeapon` (`sim/weapons.ts`), `patternOf` (`sim/world.ts`).
-- [new] Close stringly-typed gaps: every content `mesh` key must render non-fallback in `buildActorVisual` (test currently covers only ships + 3 keys); enemy/segment guns must not be `kind: 'beam'`; `credits` tuples must have `min <= max`; drafts needing `per2` (shield/pierce/poison) must require it; `movePatterned` and `computeStats` switches need exhaustive `default`/`never` handling.
 - [new] UI/audio test coverage: HUD/shop/screens are 0% today; extract pure helpers or add jsdom tests, then raise the global coverage floor.
 - [new] Split the 1958-line `tests/sim.test.ts` by feature and share the duplicated helpers (`NO_INPUT`, `bulletAt`, `tick`, `freshWorld`, `disarm`) across test files.
 - [new] Test `InputManager` keyboard paths (keydown/consume/`digit`/`arrow`/co-op swap) — only `padState` is covered today.
