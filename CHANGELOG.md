@@ -6,6 +6,16 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.45.2] - 2026-12-22
+
+### Changed
+
+- The four AoE blast loops (mine, flak, projectile bomb, Explosive
+  Rounds) now share one `detonateBlast` helper parameterized by side,
+  hit-event anchor, positive-only reporting, boss scope, and segment
+  handling. Pure refactor: no behavior or rules-version change, and
+  all replay rulesets 0–10 still verify.
+
 ## [0.45.1] - 2026-12-22
 
 ### Changed
