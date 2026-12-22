@@ -1027,6 +1027,28 @@ function detonateMine(world: World, mine: Bullet): void {
   }
 }
 
+/** Damage the body or the living segment nearest a projectile bomb's blast. */
+function damageProjectileBombEnemy(world: World, enemy: EnemyEntity, bomb: Bullet): number | null {
+  if (enemy.segments.length === 0) {
+    const r = PROJECTILE_BOMB_BLAST + enemy.def.radius;
+    if ((enemy.x - bomb.x) ** 2 + (enemy.z - bomb.z) ** 2 > r * r) return null;
+    return damageEnemy(world, enemy, bomb.damage, bomb.shieldPierce);
+  }
+
+  let target: SegmentState | null = null;
+  let nearest = Number.POSITIVE_INFINITY;
+  for (const segment of enemy.segments) {
+    if (segment.dead) continue;
+    const r = PROJECTILE_BOMB_BLAST + segment.def.radius;
+    const distance = (segment.x - bomb.x) ** 2 + (segment.z - bomb.z) ** 2;
+    if (distance > r * r || distance >= nearest) continue;
+    nearest = distance;
+    target = segment;
+  }
+  if (!target) return null;
+  return damageSegment(world, enemy, target, bomb.damage, bomb.shieldPierce);
+}
+
 /** Detonate a timed bomb exactly once, with the same full blast for every trigger. */
 function detonateProjectileBomb(world: World, bomb: Bullet): void {
   if (bomb.dead) return;
@@ -1049,9 +1071,8 @@ function detonateProjectileBomb(world: World, bomb: Bullet): void {
   }
   for (const e of world.enemies) {
     if (e.dead) continue;
-    const r = PROJECTILE_BOMB_BLAST + e.def.radius;
-    if ((e.x - bomb.x) ** 2 + (e.z - bomb.z) ** 2 > r * r) continue;
-    const dealt = damageEnemyPart(world, e, bomb.damage, bomb.shieldPierce);
+    const dealt = damageProjectileBombEnemy(world, e, bomb);
+    if (dealt === null) continue;
     world.events.push({ t: 'hit', x: e.x, z: e.z, color: bomb.color, target: 'enemy', dealt });
   }
   const boss = world.boss;

@@ -213,6 +213,33 @@ describe('timed projectile bombs', () => {
     expect(blasts(world)).toHaveLength(1);
   });
 
+  it('damages the segment nearest a blast instead of missing or hitting the head', () => {
+    for (const bombZ of [-4.25, -4]) {
+      const world = makeWorld();
+      const enemy = spawnEnemy(world, content.enemies.get('centipede')!, 0, 0);
+      enemy.shield = 0;
+      enemy.maxShield = 0;
+      enemy.shieldRegen = 0;
+      enemy.armor = 0;
+      for (const segment of enemy.segments) {
+        segment.x = 0;
+        segment.z = -segment.dist;
+      }
+      const before = enemy.segments.map((segment) => segment.hp);
+      const bomb = fireBomb(world);
+      park(bomb);
+      bomb.z = bombZ;
+
+      collide(world);
+
+      const last = enemy.segments[enemy.segments.length - 1]!;
+      expect(bomb.dead).toBe(true);
+      expect(last.hp).toBeLessThan(before[before.length - 1]!);
+      expect(enemy.segments[0].hp).toBe(before[0]);
+      expect(blasts(world)).toHaveLength(1);
+    }
+  });
+
   it('leaves bomb behavior disabled in older replay rules', () => {
     const world = makeWorld(DAMAGE_REDUCTION_RULES_VERSION);
     const target = makeTarget(world);
