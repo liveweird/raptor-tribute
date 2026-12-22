@@ -12,7 +12,6 @@ Done items get removed (history lives in CHANGELOG / git tags).
 ## Tech
 
 - [new] `maybeDropWeapon` picks the drop pool from the first living seat; decide whether the killer/collector seat should matter in co-op, then fix or document.
-- [new] Harden `InputManager`: unknown seat ids silently fall back to P1 bindings; `digit()` doesn't consume and ignores numpad digits; `onBlur` clears `down` but not `pressed`/`padPrev`.
 - [new] Split `Game` (984 lines) into loop / persistence / online-controller / shop-draft application; add state-machine tests for the extracted pieces.
 - [new] `noUncheckedIndexedAccess` pass (604 errors today, mostly in `game.ts` / `audio.ts`) — do it with the `Game` split, not before; evaluate `exactOptionalPropertyTypes` in the same pass.
 - [new] Split `combat.ts` (1185 lines) by responsibility (bullets / damage / loot / detonations) and `collide()` by bullet behavior instead of one long function.
@@ -22,7 +21,6 @@ Done items get removed (history lives in CHANGELOG / git tags).
 - [new] Remove dead exports: `randRange` (`core/math.ts`), `getWeapon` (`sim/weapons.ts`), `patternOf` (`sim/world.ts`).
 - [new] UI/audio test coverage: HUD/shop/screens are 0% today; extract pure helpers or add jsdom tests, then raise the global coverage floor.
 - [new] Split the 1958-line `tests/sim.test.ts` by feature and share the duplicated helpers (`NO_INPUT`, `bulletAt`, `tick`, `freshWorld`, `disarm`) across test files.
-- [new] Test `InputManager` keyboard paths (keydown/consume/`digit`/`arrow`/co-op swap) — only `padState` is covered today.
 - [new] Test online arbitration end-to-end at the `Game` level (host-arbitrated pause/draft/buy/continue/retry) and lockstep hash-desync handling, beyond the fake-socket `OnlineSession` tests.
 - [new] Relay tests beyond the current 4: heartbeat/dead-peer cleanup, `MAX_ROOMS` limit, oversized/malformed flood handling.
 - [new] Perf budget in CI for `collide()` / `interceptShots()` (currently O(bullets × enemies)); spatial hash only if profiling shows it matters.

@@ -6,6 +6,17 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.44.3] - 2026-12-22
+
+### Fixed
+
+- `InputManager` hardening: unknown seat ids read neutral instead of
+  silently driving P1's bindings; `digit()` is consume-once and accepts
+  numpad digits (title difficulty and shop/draft hotkeys); `onBlur`
+  clears pending key/pad edges and snapshots pad buttons so nothing
+  sticks or re-fires on refocus. Keyboard paths now have test coverage
+  (keydown/keyup, consume-once, co-op binding swap, blur).
+
 ## [0.44.2] - 2026-12-22
 
 ### Fixed
