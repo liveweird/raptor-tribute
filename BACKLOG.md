@@ -18,7 +18,6 @@ Done items get removed (history lives in CHANGELOG / git tags).
 - [new] Deduplicate the four AoE blast loops (mine, flak, projectile bomb, `vulcanBlast`) into one helper parameterized by radius, owner side and segment handling.
 - [new] Deduplicate enemy/boss burst firing and boss sine/spline movement — reuse `movement.ts`/`movePatterned` for bosses instead of re-implementing them in `systems.ts`.
 - [new] Consolidate the three replay draft handlers and the `fallbackOrder` retry in `replayMissionWithFallbackOrder` (1064 lines); decide a legacy-replay sunset (47 `rulesVersion` branches today) — needs an owner decision on dropping old rulesets.
-- [new] Remove dead exports: `randRange` (`core/math.ts`), `getWeapon` (`sim/weapons.ts`), `patternOf` (`sim/world.ts`).
 - [new] UI/audio test coverage: HUD/shop/screens are 0% today; extract pure helpers or add jsdom tests, then raise the global coverage floor.
 - [new] Split the 1958-line `tests/sim.test.ts` by feature and share the duplicated helpers (`NO_INPUT`, `bulletAt`, `tick`, `freshWorld`, `disarm`) across test files.
 - [new] Test online arbitration end-to-end at the `Game` level (host-arbitrated pause/draft/buy/continue/retry) and lockstep hash-desync handling, beyond the fake-socket `OnlineSession` tests.
@@ -31,7 +30,6 @@ Done items get removed (history lives in CHANGELOG / git tags).
 - [new] Pin GitHub Actions by SHA (not major version), cache `npm ci` in the `check` job, and pin Docker base images by digest.
 - [new] Code-split the production bundle (827 kB, Vite >500 kB warning) or set a justified `chunkSizeWarningLimit`.
 - [new] Harden deployment: nginx security headers, relay per-socket rate limit and total-client cap, and review `proxy_read_timeout 60s` against the relay heartbeat.
-- [new] Release-process guard: CI check that `package.json` version matches the latest tag / CHANGELOG heading (it drifted to `0.1.0` while the tree was at v0.43.0).
 
 ## Docs
 

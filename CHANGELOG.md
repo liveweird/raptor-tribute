@@ -6,6 +6,16 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.44.4] - 2026-12-22
+
+### Changed
+
+- Removed dead exports (`randRange`, `getWeapon`, `patternOf`) and
+  orphaned imports. Added a release-process guard (`npm run
+version:check`, run in CI with full history) that fails when
+  `package.json`, the latest CHANGELOG heading, and the latest git
+  tag disagree.
+
 ## [0.44.3] - 2026-12-22
 
 ### Fixed
