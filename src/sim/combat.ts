@@ -578,10 +578,14 @@ function bombTouchesTarget(world: World, bullet: Bullet): boolean {
   }
   for (const e of world.enemies) {
     if (e.dead) continue;
-    if (circlesOverlap(bullet, bullet.radius, e, e.def.radius)) return true;
-    for (const s of e.segments) {
-      if (!s.dead && circlesOverlap(bullet, bullet.radius, s, s.def.radius)) return true;
+    if (e.segments.length > 0) {
+      // Segmented mobs are hit through their living pieces, not their center.
+      for (const s of e.segments) {
+        if (!s.dead && circlesOverlap(bullet, bullet.radius, s, s.def.radius)) return true;
+      }
+      continue;
     }
+    if (circlesOverlap(bullet, bullet.radius, e, e.def.radius)) return true;
   }
   const boss = world.boss;
   return !!boss && !boss.dead && circlesOverlap(bullet, bullet.radius, boss, boss.def.radius);

@@ -240,6 +240,39 @@ describe('timed projectile bombs', () => {
     }
   });
 
+  it('does not consume a bomb on a segmented body without segment contact', () => {
+    const world = makeWorld();
+    const enemy = spawnEnemy(world, content.enemies.get('centipede')!, 0, 0);
+    enemy.shield = 0;
+    enemy.maxShield = 0;
+    enemy.shieldRegen = 0;
+    enemy.armor = 0;
+    for (const segment of enemy.segments.slice(0, -1)) {
+      segment.dead = true;
+      segment.hp = 0;
+    }
+    const rear = enemy.segments[enemy.segments.length - 1]!;
+    rear.x = 0;
+    rear.z = -rear.dist;
+    enemy.hp = rear.hp;
+    const bomb = fireBomb(world);
+    park(bomb);
+    const rearHp = rear.hp;
+
+    collide(world);
+
+    expect(bomb.dead).toBe(false);
+    expect(rear.hp).toBe(rearHp);
+    expect(blasts(world)).toHaveLength(0);
+
+    bomb.z = rear.z;
+    collide(world);
+
+    expect(bomb.dead).toBe(true);
+    expect(rear.hp).toBeLessThan(rearHp);
+    expect(blasts(world)).toHaveLength(1);
+  });
+
   it('leaves bomb behavior disabled in older replay rules', () => {
     const world = makeWorld(DAMAGE_REDUCTION_RULES_VERSION);
     const target = makeTarget(world);
