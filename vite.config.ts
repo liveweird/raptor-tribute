@@ -24,11 +24,18 @@ export default defineConfig({
       provider: 'v8',
       include: ['src/**/*.ts'],
       reporter: ['text', 'html'],
+      // Floors, not targets: global is just below current coverage, and the
+      // pure layers (sim/content/core) carry stricter floors so new code
+      // there cannot quietly go untested. Presentation layers are covered
+      // by the smoke test instead of line coverage.
       thresholds: {
-        statements: 46,
-        branches: 49,
-        functions: 46,
-        lines: 47,
+        statements: 55,
+        branches: 54,
+        functions: 55,
+        lines: 56,
+        'src/sim/**/*.ts': { statements: 85, branches: 80, functions: 93, lines: 89 },
+        'src/content/**/*.ts': { statements: 90, branches: 75, functions: 94, lines: 95 },
+        'src/core/**/*.ts': { statements: 92, branches: 88, functions: 86, lines: 92 },
       },
     },
   },

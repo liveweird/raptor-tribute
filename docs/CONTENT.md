@@ -1,0 +1,105 @@
+# Content — adding biomes, ships, weapons, enemies and bosses
+
+All game content is **data**. Every entry lives in `src/content/data/`,
+is parsed by a Zod schema in `src/content/schemas.ts`, and is
+cross-referenced at load time by `src/content/registry.ts`. A bad entry
+throws immediately — in dev, in tests, and in CI — instead of exploding
+mid-flight. The contract tests in `tests/content.test.ts` pin the
+invariants below; run `npm test` after adding anything.
+
+Rules of thumb:
+
+- **ids** are lowercase `snake_case`, unique per registry.
+- **colors** are `#rrggbb`.
+- **Order matters** for title-screen selectors (`allDifficulties`,
+  `allShips`, `allLoadouts`, `allChallenges`, `allPowerUps`).
+- **`mesh` is a stringly-typed key** into `buildActorVisual()` in
+  `src/render/ships.ts`. There is no compile-time check: a typo renders
+  as a fallback prism, not an error. Known keys: `interceptor`,
+  `striker`, `gunship`, `drone`, `fighter`, `turret`, `mech`, `robot`,
+  `hangar`, `carrier`, `queen`, `obelisk`, `rock`, `crate`, `pillar`,
+  plus pickup keys (`credit`, `repair`, `shield`, `speed`, `xp`,
+  `powerup_*`, `weapon`). A new key needs a matching `case` there.
+
+## Weapons — `src/content/data/weapons.ts`
+
+One table for player _and_ enemy guns; enemies just reference a weapon id.
+Non-beam weapons need `fireRate` and `speed`; beams need `energy*`
+fields (0 = unlimited). Key fields:
+
+- `kind`: `bullet` | `laser` | `missile` | `beam`
+- `behavior`: `standard` | `mine` | `torpedo` | `wave` | `flak` |
+  `bomb` | `boomerang` | `bounce` | `orbit` — special flight/collision
+  rules handled in `sim/combat.ts` / `sim/weapons.ts`
+- `hp`: projectile hit points against opposing fire; `0` = energy round,
+  cannot be shot down
+- `pierce`: passes through every target (`pierceLeft: Infinity`);
+  distinct from `shieldPierce`, a flat damage amount that bypasses
+  enemy/boss shields
+- `alt`: alt-fire pattern (`rate` / `count` / `spread` / `size`) —
+  player weapons should carry one
+
+To sell a weapon in the shop, add an `Upgrade` of `kind: 'weapon'`
+in `upgrades.ts` referencing it. Buying unlocks it; it enters play as
+a field drop, never auto-equipped. Enemy weapons must **not** be
+`kind: 'beam'` — `spawnVolley` silently drops beam volleys.
+
+## Ships — `src/content/data/ships.ts`
+
+`hull`, `speed`, `radius` (the dodge-critical hitbox), `mesh`, and
+`defaultWeapons` (ids from the weapon registry). Ships appear in the
+hangar selector automatically, in array order.
+
+## Enemies — `src/content/data/enemies.ts`
+
+`pattern` is one parametric movement (see `MovePatternSchema`):
+`straight`, `sine`, `orbit`, `charge`, `spline`, `zigzag`, `figure8`.
+Guns use `weapon` + `fireRate` (+ optional `burst`, `aimed`).
+`segments` builds a multi-segment mob: each piece has a `role`
+(`gun` | `fuel` | `engine` | `radar` | `hangar`) whose destruction
+bites differently; the mob dies only when every piece is gone.
+`shield` / `shieldRegen` / `shieldRegenDelay` give an entity-level
+pool shared across segments. `armor` grants a spawn window where hits
+ricochet for no damage. `drops` use kinds `credit`, `repair`,
+`shield`, `xp`, `speed`, `powerup` (the last requires `powerUp`).
+
+## Bosses — `src/content/data/bosses.ts`
+
+`phases` run in descending HP fraction: the **first phase must start at
+`at: 1`**, later thresholds must strictly descend (the registry checks
+both). Phase patterns are restricted to `sine` and `spline`. Each phase
+has its own `weapon`, `fireRate`, `burst`, `aimed`, and optional
+radial `ring` count. Phases transition with a brief armor window and
+hit-stop.
+
+## Biomes — `src/content/data/biomes.ts`
+
+Owns the palette, `scrollSpeed`, scenery (`decorKind`: `rock` |
+`dune` | `crystal` | `wreck`), the destructible-cover mix (`props`:
+prop id + density per 100 units of depth), optional deep-space
+backdrop (`space`: stars, nebula, planet, parallax), and generative
+music (`bpm`, MIDI `root`).
+
+## Missions — `src/content/data/missions.ts`
+
+A `biome` + a `boss` + time-ascending `waves`, each spawning
+`{ enemy, count, formation }` (`line` | `vee` | `random`). Runs cycle
+through missions and scale up by sector.
+
+## Upgrades and drafts
+
+- **Shop upgrades** (`upgrades.ts`): `kind: 'stat'` with `stat` +
+  `per` (`hull`, `speed`, `fireRate`, `damage`), or `kind: 'weapon'`
+  with a `weapon` id (one-time unlock).
+- **Drafts** (`drafts.ts`): tiered in-run picks, `per` per tier and
+  optional `per2` (shield regen, shield piercing, poison DPS).
+  `computeStats` in `sim/economy.ts` is the only place these become
+  player stats — a new draft `stat` needs a case there.
+
+## Changing simulation rules, not just data
+
+Tuning numbers in a data file affects only current rules. Changing
+_behavior_ (collision, damage, movement, hashing) must bump
+`SIM_RULES_VERSION` in `src/sim/world.ts` and preserve the old
+behavior behind a `rulesVersion` check, so released replay traces
+(versions 0–9) still verify. See `tests/replay-compatibility.test.ts`.

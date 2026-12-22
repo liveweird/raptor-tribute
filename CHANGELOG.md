@@ -6,6 +6,33 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.44.0] - 2026-12-22
+
+### Fixed
+
+- Piercing rounds now damage the boss once per round instead of once per
+  tick while overlapping its hitbox; finite pierce charges are spent on
+  boss hits as they are on enemy hits.
+- Hit effects (poison, freeze, cryo) now use the firing seat's draft
+  stats in co-op instead of the first living seat's. Player bullets
+  record their shooter under simulation rules version 8; earlier
+  traces keep the first-living-seat behavior and remain replayable.
+- Mines and flak shells now arm and detonate on the living segment
+  nearest the blast (rules 9+), instead of testing only the mob's
+  head and hitting its first living segment. Explosive Rounds blasts
+  also damage the boss, like every other AoE; props stay excluded.
+  Rules 0–8 keep the head-only behavior and remain replayable.
+
+### Changed
+
+- Coverage floors raised (global 55–56%, stricter per-directory floors
+  for `sim/`, `content/` and `core/`); ESLint now errors on `any` in
+  `src/` and enforces the `sim/`/`content/`/`core/` purity boundary;
+  CI runs `npm audit`.
+- Docs: added `docs/CONTENT.md`; corrected README controls and quality
+  gates; ROADMAP now records shipped milestones; `package.json`
+  version synced to v0.44.0.
+
 ## [0.43.0] - 2026-12-22
 
 ### Changed

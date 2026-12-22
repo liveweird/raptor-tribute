@@ -57,15 +57,25 @@ docker compose run --rm dev npm run build
 VS Code / Codespaces: open the repo — the devcontainer in `.devcontainer/`
 picks up the same Dockerfile.
 
-## Controls (player 1)
+## Controls
 
-| Action      | Keys                |
-| ----------- | ------------------- |
-| Move        | `WASD` / arrow keys |
-| Fire (hold) | `Space` / `J`       |
-| Confirm     | `Enter`             |
-| Pause       | `P` / `Esc`         |
-| Mute        | `M`                 |
+Guns are autofire — the fire binding exists for future trigger guns.
+In local co-op, P1 keeps WASD only and P2 takes the arrows (see
+`src/game/input.ts` for the full binding sets, including gamepads).
+
+| Action   | Keys                       |
+| -------- | -------------------------- |
+| Move     | `WASD` / arrow keys (solo) |
+| Alt fire | `K` / left `Shift` (hold)  |
+| Power-up | `Space`                    |
+| Confirm  | `Enter`                    |
+| Pause    | `P` / `Esc`                |
+| Mute     | `M`                        |
+
+Title screen: difficulty `←` `→` / `1`–`3`, hull `V`, loadout `B`,
+challenge `X`, local co-op `C`, online co-op `O`, replay check `R`.
+Online guest: arrows + numpad `1`/`2`/`3` (or `,` / `.` / `;`) for
+fire / alt fire / power-up.
 
 ## Project layout
 
@@ -97,8 +107,13 @@ sim state + an event queue and never mutate the simulation.
 
 ## Quality gates
 
-- `npm run typecheck` — strict TypeScript, zero `any` in module boundaries
-- `npm test` — Vitest pyramid: unit (math/economy) → integration (sim smoke)
-  → contract (schema + cross-reference validation of every registry)
+- `npm run typecheck` — strict TypeScript, no `any` in `src/` (lint-enforced)
+- `npm run lint` / `npm run format:check` — ESLint + Prettier; ESLint also
+  enforces the `sim/`/`content/`/`core/` purity boundary (no three.js,
+  no presentation imports)
+- `npm run test:coverage` — Vitest: unit (math/economy) → integration
+  (sim smoke) → contract (schema + cross-reference validation of every
+  registry); coverage floors are stricter for `sim/`/`content/`/`core/`
 - `npm run build` — production bundle must compile
-- CI runs all three on every push (containerized, see `.github/workflows/`)
+- `npm audit` and a headless-Chrome smoke test (`npm run smoke`) gate
+  every push in CI (see `.github/workflows/`)
