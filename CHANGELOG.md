@@ -6,6 +6,16 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.46.2] - 2026-12-23
+
+### Changed
+
+- `tests/sim.test.ts` (2301 lines, 124 tests) split into nine
+  feature suites (`sim-smoke`, `sim-weapons`, `sim-powerups`,
+  `sim-drafts`, `sim-cover`, `sim-aoe`, `sim-projectiles`,
+  `sim-modes`, `sim-coop`) sharing one `tests/helpers.ts`. Pure
+  reorganization: same tests, same assertions, same coverage.
+
 ## [0.46.1] - 2026-12-23
 
 ### Added
