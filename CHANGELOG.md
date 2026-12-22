@@ -6,6 +6,21 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.45.1] - 2026-12-22
+
+### Changed
+
+- Co-op weapon drops now exclude only weapons every living seat
+  already carries, instead of filtering against the first living
+  seat. Solo play is unchanged. Simulation rules version 10; rules
+  0–9 keep the first-seat filter and remain replayable.
+- Relay robustness is now tested: dead-peer heartbeat termination
+  (with seat reuse), ponging-peer survival, the room limit and its
+  freeing on host leave, oversized-payload disconnects, malformed
+  floods, and out-of-state actions. Room/heartbeat/payload limits
+  are injectable in `createRelayServer` for tests; production
+  defaults are unchanged.
+
 ## [0.45.0] - 2026-12-22
 
 ### Added
