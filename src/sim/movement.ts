@@ -146,7 +146,7 @@ export function movePatterned(
     }
     case 'sine': {
       const dx = pattern.amp * pattern.freq * Math.cos(pattern.freq * mover.t + pattern.phase);
-      mover.x = mover.baseX + pattern.amp * Math.sin(pattern.freq * mover.t + pattern.phase);
+      mover.x = mover.baseX + sineX(pattern, mover.t);
       mover.z += speed * dt;
       mover.aimAngle = Math.atan2(speed, dx);
       break;
@@ -232,5 +232,52 @@ export function movePatterned(
 }
 
 const SPLINE_TMP: SplineSample = { x: 0, z: 0, angle: 0 };
+
+/** Lateral offset of a sine pattern at time `t` (shared by mobs and bosses). */
+function sineX(pattern: Extract<MovePattern, { kind: 'sine' }>, t: number): number {
+  return pattern.amp * Math.sin(pattern.freq * t + pattern.phase);
+}
+
+const easeOut = (t: number) => 1 - (1 - t) * (1 - t);
+
+/** The subset of boss state `moveBoss` needs (bosses have no charge state). */
+export interface BossMover {
+  x: number;
+  z: number;
+  baseX: number;
+  baseZ: number;
+  t: number;
+  aimAngle: number;
+}
+
+/**
+ * Boss movement: an entry glide (anchor eases 7 units down-field over 2s),
+ * then the phase pattern — spline paths sampled like mobs, sine as a
+ * lateral weave with a hover bob instead of forward drift, and anything
+ * else as a plain hover. The caller advances `mover.t` first.
+ */
+export function moveBoss(mover: BossMover, pattern: MovePattern): void {
+  const anchorZ = mover.baseZ + 7 * easeOut(Math.min(1, mover.t / 2));
+  switch (pattern.kind) {
+    case 'spline': {
+      sampleSpline(pattern, mover.t * pattern.speed, SPLINE_TMP);
+      mover.x = mover.baseX + SPLINE_TMP.x;
+      mover.z = anchorZ + SPLINE_TMP.z;
+      mover.aimAngle = SPLINE_TMP.angle;
+      break;
+    }
+    case 'sine': {
+      mover.x = mover.baseX + sineX(pattern, mover.t);
+      mover.z = anchorZ + 1.2 * Math.sin(mover.t * 0.6);
+      mover.aimAngle = Math.PI / 2;
+      break;
+    }
+    default: {
+      mover.x = mover.baseX;
+      mover.z = anchorZ;
+      mover.aimAngle = Math.PI / 2;
+    }
+  }
+}
 
 export { nearestPlayerAngle };

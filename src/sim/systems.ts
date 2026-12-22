@@ -5,7 +5,7 @@
 import { clamp, damp } from '../core/math';
 import { content } from '../content/registry';
 import { damageBoss, damageEnemyPart, damageProp, hurtPlayer } from './combat';
-import { movePatterned, nearestPlayerAngle, sampleSpline } from './movement';
+import { moveBoss, movePatterned, nearestPlayerAngle } from './movement';
 import { rechargeShield } from './shields';
 import { spawnRing, spawnVolley } from './weapons';
 import type { BossPhase, Weapon } from '../content/schemas';
@@ -331,22 +331,71 @@ function aimJitter(world: World): number {
 }
 
 /**
- * Loose one enemy volley. Returns false when the shot was held — an aimed
- * gun with no living target (everyone cloaked) keeps its volley loaded
- * instead of firing into empty space.
+ * Loose one aimed (or straight) enemy volley. Returns false when an aimed
+ * shot was held — no living target (everyone cloaked) keeps the volley
+ * loaded instead of firing into empty space.
  */
+function fireAimedVolley(
+  world: World,
+  x: number,
+  z: number,
+  aimAngle: number,
+  weapon: Weapon,
+  aimed: boolean,
+): boolean {
+  let angle = aimAngle;
+  if (aimed) {
+    const a = nearestPlayerAngle(world, x, z);
+    if (a === null) return false; // cloaked: hold fire
+    angle = a + aimJitter(world);
+  }
+  spawnVolley(world, { x, z, angle, weapon, owner: 'enemy' });
+  return true;
+}
+
+/** Loose one body-gun volley for an enemy (weapon lookup + aimed check). */
 function fireEnemyVolley(world: World, e: EnemyEntity): boolean {
   if (!e.def.weapon || !e.def.fireRate) return false;
   const weapon = content.weapons.get(e.def.weapon);
   if (!weapon) return false;
-  let angle = e.aimAngle;
-  if (e.def.aimed) {
-    const a = nearestPlayerAngle(world, e.x, e.z);
-    if (a === null) return false; // cloaked: hold fire
-    angle = a + aimJitter(world);
+  return fireAimedVolley(world, e.x, e.z, e.aimAngle, weapon, e.def.aimed);
+}
+
+/** Burst timers shared by enemy bodies and bosses. */
+interface BurstState {
+  fireTimer: number;
+  burstQueue: number;
+  burstTimer: number;
+}
+
+/**
+ * Burst cadence: a queued burst fires on `BURST_GAP`; a fresh cycle waits
+ * for `fireTimer` (and `ready`, e.g. on-screen) then queues `burst - 1`
+ * follow-ups. A held volley leaves every timer untouched.
+ */
+function stepBurst(
+  world: World,
+  shooter: BurstState,
+  dt: number,
+  burst: number,
+  fireRate: number,
+  fire: () => boolean,
+  ready = true,
+): void {
+  if (shooter.burstQueue > 0) {
+    shooter.burstTimer -= dt;
+    if (shooter.burstTimer <= 0 && fire()) {
+      shooter.burstQueue--;
+      shooter.burstTimer = BURST_GAP;
+    }
+  } else {
+    shooter.fireTimer -= dt;
+    if (shooter.fireTimer <= 0 && ready && fire()) {
+      shooter.burstQueue = burst - 1;
+      shooter.burstTimer = BURST_GAP;
+      shooter.fireTimer = 1 / (fireRate * world.difficulty.fireRate);
+    }
   }
-  spawnVolley(world, { x: e.x, z: e.z, angle, weapon, owner: 'enemy' });
-  return true;
 }
 
 export function stepEnemies(world: World, dt: number): void {
@@ -403,21 +452,15 @@ export function stepEnemies(world: World, dt: number): void {
     }
 
     if (e.def.weapon && e.def.fireRate) {
-      if (e.burstQueue > 0) {
-        e.burstTimer -= dt;
-        if (e.burstTimer <= 0 && fireEnemyVolley(world, e)) {
-          e.burstQueue--;
-          e.burstTimer = BURST_GAP;
-        }
-      } else {
-        e.fireTimer -= dt;
-        const onScreen = e.z > b.minZ - 1 && e.z < b.maxZ;
-        if (e.fireTimer <= 0 && onScreen && fireEnemyVolley(world, e)) {
-          e.burstQueue = e.def.burst - 1;
-          e.burstTimer = BURST_GAP;
-          e.fireTimer = 1 / (e.def.fireRate * world.difficulty.fireRate);
-        }
-      }
+      stepBurst(
+        world,
+        e,
+        dt,
+        e.def.burst,
+        e.def.fireRate,
+        () => fireEnemyVolley(world, e),
+        e.z > b.minZ - 1 && e.z < b.maxZ,
+      );
     }
     if (e.z > b.maxZ + 6) e.dead = true; // escaped past the player
   }
@@ -450,25 +493,14 @@ function stepSegments(world: World, e: EnemyEntity, dt: number): void {
       s.fireTimer -= dt;
       if (s.fireTimer <= 0) {
         const weapon = content.weapons.get(s.def.weapon);
-        const angle = nearestPlayerAngle(world, s.x, s.z);
         // Cloaked: the pod keeps its volley loaded instead of firing wide.
-        if (weapon && angle !== null) {
-          spawnVolley(world, {
-            x: s.x,
-            z: s.z,
-            angle: angle + aimJitter(world),
-            weapon,
-            owner: 'enemy',
-          });
+        if (weapon && fireAimedVolley(world, s.x, s.z, 0, weapon, true)) {
           s.fireTimer = 1 / (s.def.fireRate * world.difficulty.fireRate);
         }
       }
     }
   }
 }
-
-const easeOut = (t: number) => 1 - (1 - t) * (1 - t);
-const SPLINE_TMP = { x: 0, z: 0, angle: 0 };
 
 /** Kill-chain window: ticks down; an expired chain resets to zero. */
 export function stepCombo(world: World, dt: number): void {
@@ -507,64 +539,21 @@ export function stepBoss(world: World, dt: number): void {
   }
   const phase = boss.def.phases[boss.phaseIndex];
 
-  if (!frozen) {
-    // Entry: anchor glides down-field over 2s, then holds hover depth.
-    const anchorZ = boss.baseZ + 7 * easeOut(Math.min(1, boss.t / 2));
-
-    switch (phase.pattern.kind) {
-      case 'spline': {
-        sampleSpline(phase.pattern, boss.t * phase.pattern.speed, SPLINE_TMP);
-        boss.x = boss.baseX + SPLINE_TMP.x;
-        boss.z = anchorZ + SPLINE_TMP.z;
-        boss.aimAngle = SPLINE_TMP.angle;
-        break;
-      }
-      case 'sine': {
-        boss.x =
-          boss.baseX +
-          phase.pattern.amp * Math.sin(phase.pattern.freq * boss.t + phase.pattern.phase);
-        boss.z = anchorZ + 1.2 * Math.sin(boss.t * 0.6);
-        boss.aimAngle = Math.PI / 2;
-        break;
-      }
-      default: {
-        boss.x = boss.baseX;
-        boss.z = anchorZ;
-        boss.aimAngle = Math.PI / 2;
-      }
-    }
-  }
+  if (!frozen) moveBoss(boss, phase.pattern);
 
   // Guns: bursts + optional radial rings. A frozen boss holds its fire;
   // a Cryo-slowed boss keeps firing at the reduced cadence.
   if (frozen) return;
   const weapon = content.weapons.get(phase.weapon);
   if (!weapon) return;
-  if (boss.burstQueue > 0) {
-    boss.burstTimer -= bossDt;
-    if (boss.burstTimer <= 0 && fireBossVolley(world, boss, phase, weapon)) {
-      boss.burstQueue--;
-      boss.burstTimer = BURST_GAP;
-    }
-  } else {
-    boss.fireTimer -= bossDt;
-    if (boss.fireTimer <= 0 && fireBossVolley(world, boss, phase, weapon)) {
-      boss.burstQueue = phase.burst - 1;
-      boss.burstTimer = BURST_GAP;
-      boss.fireTimer = 1 / (phase.fireRate * world.difficulty.fireRate);
-    }
-  }
+  stepBurst(world, boss, bossDt, phase.burst, phase.fireRate, () =>
+    fireBossVolley(world, boss, phase, weapon),
+  );
 }
 
 /** Returns false when an aimed phase is held (everyone cloaked). */
 function fireBossVolley(world: World, boss: BossEntity, phase: BossPhase, weapon: Weapon): boolean {
-  let angle = boss.aimAngle;
-  if (phase.aimed) {
-    const a = nearestPlayerAngle(world, boss.x, boss.z);
-    if (a === null) return false; // cloaked: hold the volley
-    angle = a + aimJitter(world);
-  }
-  spawnVolley(world, { x: boss.x, z: boss.z, angle, weapon, owner: 'enemy' });
+  if (!fireAimedVolley(world, boss.x, boss.z, boss.aimAngle, weapon, phase.aimed)) return false;
   if (phase.ring > 0) {
     boss.ringOffset += 0.35;
     spawnRing(world, boss.x, boss.z, phase.ring, boss.ringOffset, weapon, 'enemy');
