@@ -6,6 +6,13 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.38.0] - 2026-12-22
+
+### Fixed
+
+- Wrapped online co-op game messages in the relay envelope required by the
+  self-hosted WebSocket relay while keeping room creation and joining unchanged.
+
 ## [0.37.0] - 2026-12-22
 
 ### Changed

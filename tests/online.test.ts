@@ -113,7 +113,10 @@ describe('OnlineSession', () => {
       shipId: 'raptor',
       loadoutId: 'standard',
     });
-    expect(host.socket.sent.at(-1)).toMatchObject({ type: 'start' });
+    expect(host.socket.sent.at(-1)).toMatchObject({
+      type: 'relay',
+      payload: { type: 'start' },
+    });
 
     const guest = sessionWithSocket();
     guest.session.join('ABC23');
@@ -137,8 +140,11 @@ describe('OnlineSession', () => {
 
     guest.session.sendAction({ type: 'pause', paused: true });
     expect(guest.socket.sent.at(-1)).toEqual({
-      type: 'action',
-      action: { type: 'pause', paused: true },
+      type: 'relay',
+      payload: {
+        type: 'action',
+        action: { type: 'pause', paused: true },
+      },
     });
     host.socket.receive({
       type: 'relay',

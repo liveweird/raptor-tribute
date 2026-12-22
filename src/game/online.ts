@@ -175,7 +175,7 @@ export class OnlineSession {
       this.socket = socket;
       socket.onopen = () => {
         if (this.socket !== socket) return;
-        this.sendPayload(mode === 'host' ? { type: 'create' } : { type: 'join', code });
+        this.sendPayload(mode === 'host' ? { type: 'create' } : { type: 'join', code }, false);
       };
       socket.onmessage = (event) => {
         if (this.socket === socket) this.handleServerMessage(String(event.data));
@@ -196,10 +196,11 @@ export class OnlineSession {
     }
   }
 
-  private sendPayload(payload: unknown): void {
+  private sendPayload(payload: unknown, relay = true): void {
     if (!this.socket || this.socket.readyState !== OPEN) return;
     try {
-      this.socket.send(JSON.stringify(payload));
+      const message = relay ? { type: 'relay', payload } : payload;
+      this.socket.send(JSON.stringify(message));
     } catch {
       this.emit({ type: 'error', message: 'MESSAGE_FAILED' });
     }
