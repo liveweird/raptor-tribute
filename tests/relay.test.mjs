@@ -1,4 +1,4 @@
-/* global fetch */
+/* global clearTimeout, fetch, setTimeout */
 import { afterEach, describe, expect, it } from 'vitest';
 import { WebSocket } from 'ws';
 import { createRelayServer } from '../server/relay.mjs';
@@ -13,8 +13,8 @@ afterEach(async () => {
   relay = undefined;
 });
 
-async function startRelay() {
-  relay = createRelayServer();
+async function startRelay(options = {}) {
+  relay = createRelayServer(options);
   await relay.listen(0);
   const address = relay.server.address();
   if (!address || typeof address === 'string') throw new Error('Missing relay address');
@@ -44,14 +44,54 @@ async function connect(url) {
     send(message) {
       socket.send(JSON.stringify(message));
     },
-    next() {
+    next(timeoutMs = 2000) {
       if (queued.length > 0) return Promise.resolve(queued.shift());
       return new Promise((resolve, reject) => {
-        waiters.push(resolve);
-        socket.once('error', reject);
+        const cleanup = () => {
+          clearTimeout(timer);
+          socket.off('error', onError);
+          const i = waiters.indexOf(deliver);
+          if (i >= 0) waiters.splice(i, 1);
+        };
+        const deliver = (message) => {
+          cleanup();
+          resolve(message);
+        };
+        const onError = (error) => {
+          cleanup();
+          reject(error);
+        };
+        const timer = setTimeout(() => {
+          cleanup();
+          reject(new Error('Timed out waiting for a relay message'));
+        }, timeoutMs);
+        waiters.push(deliver);
+        socket.once('error', onError);
       });
     },
   };
+}
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function waitFor(condition, timeoutMs = 2000) {
+  const deadline = Date.now() + timeoutMs;
+  while (!condition()) {
+    if (Date.now() > deadline) throw new Error('Timed out waiting for condition');
+    await sleep(10);
+  }
+}
+
+/** Create a host room and join one guest; returns both clients and the code. */
+async function makeRoom(ws) {
+  const host = await connect(ws);
+  host.send({ type: 'create' });
+  const created = await host.next();
+  const guest = await connect(ws);
+  guest.send({ type: 'join', code: created.code });
+  await guest.next();
+  await host.next();
+  return { host, guest, code: created.code };
 }
 
 describe('room relay', () => {
@@ -128,5 +168,111 @@ describe('room relay', () => {
     expect(await guest.next()).toEqual({ type: 'error', message: 'INVALID_PAYLOAD' });
     guest.send({ type: 'relay', payload: { type: 'input', step: 1, code: 0 } });
     expect(await host.next()).toMatchObject({ type: 'relay', from: 'guest' });
+  });
+
+  it('terminates a peer that stops answering pings and frees its seat', async () => {
+    const { ws } = await startRelay({ heartbeatMs: 25 });
+    const { host, guest, code } = await makeRoom(ws);
+    // Server-side sockets, in connection order: host, then guest. Mark the
+    // guest dead as if its pong never arrived.
+    const serverSockets = [...relay.wss.clients];
+    expect(serverSockets).toHaveLength(2);
+    serverSockets[1].isAlive = false;
+
+    expect(await host.next()).toEqual({ type: 'peer-left' });
+    await waitFor(() => guest.socket.readyState === WebSocket.CLOSED);
+
+    const replacement = await connect(ws);
+    replacement.send({ type: 'join', code });
+    expect(await replacement.next()).toMatchObject({ type: 'joined', role: 'guest' });
+    expect(await host.next()).toMatchObject({ type: 'peer-joined' });
+  });
+
+  it('keeps a ponging peer alive across heartbeat ticks', async () => {
+    const { ws } = await startRelay({ heartbeatMs: 25 });
+    const { host, guest } = await makeRoom(ws);
+    await sleep(150);
+    guest.send({ type: 'relay', payload: { type: 'input', step: 3, code: 1 } });
+    expect(await host.next()).toMatchObject({ type: 'relay', from: 'guest' });
+  });
+
+  it('rejects creates past the room limit and frees slots on host leave', async () => {
+    const { ws } = await startRelay({ maxRooms: 2 });
+    const first = await connect(ws);
+    first.send({ type: 'create' });
+    await first.next();
+    const second = await connect(ws);
+    second.send({ type: 'create' });
+    await second.next();
+
+    const third = await connect(ws);
+    third.send({ type: 'create' });
+    expect(await third.next()).toEqual({ type: 'error', message: 'ROOM_LIMIT' });
+
+    first.socket.close();
+    await waitFor(() => relay.rooms.size === 1);
+    third.send({ type: 'create' });
+    expect(await third.next()).toMatchObject({ type: 'created', role: 'host' });
+  });
+
+  it('oversized relay payloads close only the sender; the host room survives', async () => {
+    // maxPayload enforces the cap at frame level, before the handler runs.
+    const { ws } = await startRelay({ maxMessageBytes: 128 });
+    const { host, guest } = await makeRoom(ws);
+    const closed = new Promise((resolve) => guest.socket.once('close', (code) => resolve(code)));
+    guest.send({ type: 'relay', payload: { type: 'input', blob: 'x'.repeat(200) } });
+    expect(await closed).toBe(1009);
+    expect(await host.next()).toEqual({ type: 'peer-left' });
+    host.send({ type: 'create' });
+    expect(await host.next()).toEqual({ type: 'error', message: 'ALREADY_IN_ROOM' });
+  });
+
+  it('closes connections that exceed maxPayload and stays healthy', async () => {
+    const { ws, http } = await startRelay({ maxMessageBytes: 128 });
+    const client = await connect(ws);
+    const closed = new Promise((resolve) => client.socket.once('close', (code) => resolve(code)));
+    client.socket.send('x'.repeat(256));
+    expect(await closed).toBe(1009); // WebSocket "message too big"
+
+    const fresh = await connect(ws);
+    fresh.send({ type: 'create' });
+    expect(await fresh.next()).toMatchObject({ type: 'created' });
+    expect((await (await fetch(`${http}/health`)).json()).rooms).toBe(1);
+  });
+
+  it('survives a malformed-message flood and stays usable', async () => {
+    const { ws } = await startRelay();
+    const client = await connect(ws);
+    for (let i = 0; i < 20; i++) {
+      client.socket.send('{not json');
+      expect(await client.next()).toEqual({ type: 'error', message: 'INVALID_JSON' });
+    }
+    for (const raw of ['42', '"hi"', 'null', 'true']) {
+      client.socket.send(raw);
+      expect(await client.next()).toEqual({ type: 'error', message: 'INVALID_MESSAGE' });
+    }
+    client.send({ type: 'create' });
+    expect(await client.next()).toMatchObject({ type: 'created', role: 'host' });
+  });
+
+  it('rejects out-of-state actions instead of crashing', async () => {
+    const { ws } = await startRelay();
+    const client = await connect(ws);
+    client.send({ type: 'relay', payload: { type: 'input' } });
+    expect(await client.next()).toEqual({ type: 'error', message: 'NOT_IN_ROOM' });
+    client.send({ type: 'create' });
+    await client.next();
+    client.send({ type: 'create' });
+    expect(await client.next()).toEqual({ type: 'error', message: 'ALREADY_IN_ROOM' });
+    client.send({ type: 'relay', payload: { type: 'input' } });
+    expect(await client.next()).toEqual({ type: 'error', message: 'WAITING_FOR_PEER' });
+    client.send({ type: 'join', code: 'AAAAA' });
+    expect(await client.next()).toEqual({ type: 'error', message: 'ALREADY_IN_ROOM' });
+
+    const stranger = await connect(ws);
+    stranger.send({ type: 'join', code: 'AAAAA' });
+    expect(await stranger.next()).toEqual({ type: 'error', message: 'ROOM_UNAVAILABLE' });
+    stranger.send({ type: 'join', code: 'ABC' });
+    expect(await stranger.next()).toEqual({ type: 'error', message: 'ROOM_UNAVAILABLE' });
   });
 });

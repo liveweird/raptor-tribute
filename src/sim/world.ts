@@ -121,8 +121,10 @@ export const PROJECTILE_BOMB_RULES_VERSION = 7;
 export const SHOOTER_RULES_VERSION = 8;
 /** AoE arming/detonation is segment-aware, and explosive blasts reach the boss. */
 export const SEGMENTED_AOE_RULES_VERSION = 9;
+/** Weapon drops exclude weapons every living seat carries (co-op). */
+export const DROP_POOL_RULES_VERSION = 10;
 /** Bump when simulation rules change; old replay traces use an older version. */
-export const SIM_RULES_VERSION = SEGMENTED_AOE_RULES_VERSION;
+export const SIM_RULES_VERSION = DROP_POOL_RULES_VERSION;
 
 export interface Bullet {
   x: number;

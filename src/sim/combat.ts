@@ -23,6 +23,7 @@ import {
   COMBO_WINDOW,
   comboMult,
   DAMAGE_REDUCTION_RULES_VERSION,
+  DROP_POOL_RULES_VERSION,
   EXPLOSIVE_RADIUS,
   FUEL_BLAST_DAMAGE,
   FUEL_BLAST_RADIUS,
@@ -487,16 +488,20 @@ function dropLoot(
 }
 
 /**
- * Unlocked shop weapons enter the field as rare drops. The drop pool skips
- * whatever the player already carries, so a drop is never pure waste.
+ * Unlocked shop weapons enter the field as rare drops. The drop pool
+ * skips weapons every living seat already carries, so a drop is never
+ * pure waste for the whole party. Rules < 10 filtered against the
+ * first living seat only.
  */
 function maybeDropWeapon(world: World, x: number, z: number): void {
   if (world.run.unlockedWeapons.length === 0) return;
   if (!world.rng.chance(WEAPON_DROP_CHANCE * world.difficulty.drops)) return;
-  const p = world.players.find((pl) => pl.alive);
-  if (!p) return;
-  const equipped = new Set(p.weapons);
-  const pool = world.run.unlockedWeapons.filter((w) => !equipped.has(w));
+  const alive = world.players.filter((pl) => pl.alive);
+  if (alive.length === 0) return;
+  const pool =
+    world.rulesVersion >= DROP_POOL_RULES_VERSION
+      ? world.run.unlockedWeapons.filter((w) => !alive.every((pl) => pl.weapons.includes(w)))
+      : world.run.unlockedWeapons.filter((w) => !alive[0].weapons.includes(w));
   if (pool.length === 0) return;
   const weaponId = pool[world.rng.int(0, pool.length - 1)];
   const a = world.rng.range(0, Math.PI * 2);

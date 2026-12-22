@@ -26,6 +26,7 @@ import {
   MAX_ENEMIES,
   MAX_PROPS,
   SEGMENT_ROLE_COLOR,
+  SEGMENTED_AOE_RULES_VERSION,
   SHOOTER_RULES_VERSION,
   SIM_RULES_VERSION,
   SHIELD_PICKUP,
@@ -1250,6 +1251,52 @@ describe('weapon unlocks and drops', () => {
     tick(world, 0.5);
     // One bonus slot: the new gun replaced the old one.
     expect(p.weapons).toEqual(['vulcan', 'lance']);
+  });
+
+  it('the co-op drop pool skips only weapons every seat carries (rules 10+)', () => {
+    const world = createWorld(1234);
+    addPlayer(world, 'p1', 'raptor');
+    addPlayer(world, 'p2', 'raptor');
+    startMission(world);
+    const [p1, p2] = world.players;
+    p1.weapons = ['vulcan', 'scatter'];
+    p2.weapons = ['vulcan', 'railgun'];
+    world.run.unlockedWeapons = ['scatter', 'railgun', 'flak'];
+    // Force every roll: drop fires, pool pick is the first entry.
+    world.rng.chance = () => true;
+    world.rng.int = (min: number) => min;
+    const e = spawnEnemy(world, content.enemies.get('wasp')!, 0, -8, 1);
+    e.hp = 1;
+    bulletAt(world, e.x, e.z, 50);
+
+    collide(world);
+
+    const drop = world.pickups.find((pk) => pk.kind === 'weapon');
+    // 'scatter' is in the pool: P1 carries it, but P2 does not.
+    expect(drop?.weaponId).toBe('scatter');
+  });
+
+  it('the drop pool filters against the first seat only under rules 9', () => {
+    const world = createWorld(1234);
+    addPlayer(world, 'p1', 'raptor');
+    addPlayer(world, 'p2', 'raptor');
+    startMission(world);
+    const [p1, p2] = world.players;
+    p1.weapons = ['vulcan', 'scatter'];
+    p2.weapons = ['vulcan', 'railgun'];
+    world.run.unlockedWeapons = ['scatter', 'railgun', 'flak'];
+    world.rulesVersion = SEGMENTED_AOE_RULES_VERSION;
+    world.rng.chance = () => true;
+    world.rng.int = (min: number) => min;
+    const e = spawnEnemy(world, content.enemies.get('wasp')!, 0, -8, 1);
+    e.hp = 1;
+    bulletAt(world, e.x, e.z, 50);
+
+    collide(world);
+
+    const drop = world.pickups.find((pk) => pk.kind === 'weapon');
+    // Legacy: P1's scatter is excluded even though P2 could use it.
+    expect(drop?.weaponId).toBe('railgun');
   });
 
   it('unlocked weapons start dropping from kills', () => {

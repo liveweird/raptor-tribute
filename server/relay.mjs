@@ -33,8 +33,14 @@ function makeCode(rooms) {
 /**
  * Create a two-person room relay. The server never sees simulation state:
  * clients exchange only room control messages and small input/action payloads.
+ * Limits are injectable so tests can exercise them without 500 rooms or a
+ * 30-second heartbeat; production uses the defaults.
  */
-export function createRelayServer() {
+export function createRelayServer({
+  maxRooms = MAX_ROOMS,
+  heartbeatMs = HEARTBEAT_MS,
+  maxMessageBytes = MAX_MESSAGE_BYTES,
+} = {}) {
   const rooms = new Map();
   const clients = new Set();
   const states = new WeakMap();
@@ -52,7 +58,7 @@ export function createRelayServer() {
   const wss = new WebSocketServer({
     server,
     path: '/ws',
-    maxPayload: MAX_MESSAGE_BYTES,
+    maxPayload: maxMessageBytes,
   });
 
   const heartbeat = setInterval(() => {
@@ -64,7 +70,7 @@ export function createRelayServer() {
       socket.isAlive = false;
       socket.ping();
     }
-  }, HEARTBEAT_MS);
+  }, heartbeatMs);
   heartbeat.unref();
 
   function leaveRoom(socket) {
@@ -109,7 +115,7 @@ export function createRelayServer() {
     });
     socket.on('message', (data) => {
       const text = data.toString();
-      if (Buffer.byteLength(text) > MAX_MESSAGE_BYTES) {
+      if (Buffer.byteLength(text) > maxMessageBytes) {
         sendError(socket, 'MESSAGE_TOO_LARGE');
         return;
       }
@@ -134,7 +140,7 @@ export function createRelayServer() {
           sendError(socket, 'ALREADY_IN_ROOM');
           return;
         }
-        if (rooms.size >= MAX_ROOMS) {
+        if (rooms.size >= maxRooms) {
           sendError(socket, 'ROOM_LIMIT');
           return;
         }
@@ -199,7 +205,7 @@ export function createRelayServer() {
           sendError(socket, 'INVALID_PAYLOAD');
           return;
         }
-        if (Buffer.byteLength(payloadText) > MAX_MESSAGE_BYTES) {
+        if (Buffer.byteLength(payloadText) > maxMessageBytes) {
           sendError(socket, 'MESSAGE_TOO_LARGE');
           return;
         }

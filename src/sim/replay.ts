@@ -557,7 +557,8 @@ function validateReplayTrace(data: ReplayData): boolean {
   // Vulcan effects and beam damage scaling; 5 slows rather than freezes bosses;
   // 6 adds Reactive Armor; 7 adds timed projectile bombs; 8 records the
   // shooter seat on player bullets; 9 makes AoE segment-aware and lets
-  // explosive blasts reach the boss. Keep every released ruleset replayable.
+  // explosive blasts reach the boss; 10 filters weapon drops against
+  // every living seat. Keep every released ruleset replayable.
   const supportedRules = new Set([
     0,
     1,
