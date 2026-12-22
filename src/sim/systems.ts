@@ -26,7 +26,6 @@ import {
   FROST_TICK,
   PHASE_INVULN,
   POISON_TICK,
-  ROCK_DAMAGE,
   SPEED_MULT,
   WEAPON_FIX_RULES_VERSION,
 } from './world';
@@ -208,8 +207,9 @@ export function stepPlayers(world: World, dt: number, inputs: Record<string, Inp
 }
 
 /**
- * Ramming cover: rocks bite the hull (and shatter); crates burst
- * harmlessly and spill their contents. One prop per seat per tick.
+ * Ramming cover: props with ramDamage bite the hull (and shatter);
+ * the rest burst harmlessly and spill their contents. One prop per
+ * seat per tick.
  */
 export function stepPropCollisions(world: World): void {
   for (const p of world.players) {
@@ -218,9 +218,9 @@ export function stepPropCollisions(world: World): void {
       if (prop.dead) continue;
       const r = p.ship.radius + prop.def.radius;
       if ((p.x - prop.x) ** 2 + (p.z - prop.z) ** 2 > r * r) continue;
-      if (prop.def.id === 'rock') {
-        hurtPlayer(world, p, ROCK_DAMAGE);
-        // A short grace window so one rock cannot chain into the next.
+      if (prop.def.ramDamage > 0) {
+        hurtPlayer(world, p, prop.def.ramDamage);
+        // A short grace window so one ram cannot chain into the next.
         p.invuln = Math.max(p.invuln, 0.6);
       }
       damageProp(world, prop, prop.hp); // the prop shatters either way

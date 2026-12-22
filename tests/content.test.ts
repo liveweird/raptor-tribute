@@ -3,6 +3,7 @@ import { content } from '../src/content/registry';
 import {
   BossSchema,
   ChallengeSchema,
+  DraftSchema,
   EnemySchema,
   LoadoutSchema,
   PropSchema,
@@ -26,6 +27,11 @@ describe('content registry', () => {
     expect(content.biomes.size).toBeGreaterThan(0);
     expect(content.upgrades.size).toBeGreaterThan(0);
     expect(content.missions.size).toBeGreaterThan(0);
+  });
+
+  it('only rocks bite on ram; other props default to harmless', () => {
+    expect(content.props.get('rock')!.ramDamage).toBe(25);
+    expect(content.props.get('crate')!.ramDamage).toBe(0);
   });
 
   it('ships only reference known weapons', () => {
@@ -84,6 +90,47 @@ describe('content registry', () => {
         }
       }
     }
+  });
+
+  it('no enemy, segment, or boss phase is armed with a beam weapon', () => {
+    // spawnVolley drops beam volleys, so a beam gun would never fire.
+    for (const e of content.enemies.values()) {
+      expect(content.weapons.get(e.weapon ?? '')?.kind ?? 'bullet', `${e.id}`).not.toBe('beam');
+      for (const s of e.segments) {
+        expect(content.weapons.get(s.weapon ?? '')?.kind ?? 'bullet', `${e.id} segment`).not.toBe(
+          'beam',
+        );
+      }
+    }
+    for (const b of content.bosses.values()) {
+      for (const ph of b.phases) {
+        expect(content.weapons.get(ph.weapon)?.kind, `${b.id} phase`).not.toBe('beam');
+      }
+    }
+  });
+
+  it('credits ranges run min to max on enemies and bosses', () => {
+    for (const e of content.enemies.values())
+      expect(e.credits[0], e.id).toBeLessThanOrEqual(e.credits[1]);
+    for (const b of content.bosses.values())
+      expect(b.credits[0], b.id).toBeLessThanOrEqual(b.credits[1]);
+    const enemy = content.enemies.get('wasp')!;
+    expect(() =>
+      EnemySchema.parse({ ...enemy, credits: [enemy.credits[1], enemy.credits[0]] }),
+    ).toThrow(/credits min/);
+    const boss = content.bosses.values().next().value!;
+    expect(() =>
+      BossSchema.parse({ ...boss, credits: [boss.credits[1], boss.credits[0]] }),
+    ).toThrow(/credits min/);
+  });
+
+  it('shield, pierce, and poison drafts require per2', () => {
+    const base = { id: 'test_draft', name: 'Test', desc: 'Test draft', per: 1 };
+    expect(() => DraftSchema.parse({ ...base, stat: 'shield' })).toThrow(/per2/);
+    expect(() => DraftSchema.parse({ ...base, stat: 'pierce' })).toThrow(/per2/);
+    expect(() => DraftSchema.parse({ ...base, stat: 'poison' })).toThrow(/per2/);
+    expect(DraftSchema.parse({ ...base, stat: 'shield', per2: 2.5 }).per2).toBe(2.5);
+    expect(DraftSchema.parse({ ...base, stat: 'hull' }).per2).toBeUndefined();
   });
 
   it('the roster arms itself with player-grade ordnance', () => {

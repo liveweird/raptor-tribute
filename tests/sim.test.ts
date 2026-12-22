@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { content } from '../src/content/registry';
+import { PropSchema } from '../src/content/schemas';
 import { collide, hurtPlayer, damageSegment, stepBullets } from '../src/sim/combat';
 import {
   currentMission,
@@ -24,7 +25,6 @@ import {
   HP_BAR_DURATION,
   MAX_ENEMIES,
   MAX_PROPS,
-  ROCK_DAMAGE,
   SEGMENT_ROLE_COLOR,
   SHOOTER_RULES_VERSION,
   SIM_RULES_VERSION,
@@ -1719,7 +1719,7 @@ describe('rock collisions', () => {
     });
     const hull = p.hull;
     tick(world, STEP);
-    expect(p.hull).toBe(hull - ROCK_DAMAGE);
+    expect(p.hull).toBe(hull - rock.ramDamage);
     expect(hasEvent(world, 'propBreak')).toBe(true); // the rock shattered
     expect(p.invuln).toBeGreaterThan(0); // grace window after the ram
   });
@@ -1769,8 +1769,41 @@ describe('rock collisions', () => {
       tick(world, STEP);
       return hull - p.hull;
     };
-    expect(lost('recruit')).toBeCloseTo(ROCK_DAMAGE * 0.7);
-    expect(lost('ace')).toBeCloseTo(ROCK_DAMAGE * 1.35);
+    const base = content.props.get('rock')!.ramDamage;
+    expect(lost('recruit')).toBeCloseTo(base * 0.7);
+    expect(lost('ace')).toBeCloseTo(base * 1.35);
+  });
+
+  it('ram damage comes from the prop def, not its id', () => {
+    const world = freshWorld();
+    disarm(world);
+    const p = world.players[0];
+    p.invuln = 0;
+    // An id the game has never shipped, carrying ram damage purely in data.
+    const spike = PropSchema.parse({
+      id: 'spike',
+      name: 'Spike',
+      hull: 50,
+      radius: 1,
+      mesh: 'pillar',
+      color: '#888888',
+      ramDamage: 11,
+    });
+    world.props.push({
+      id: world.nextId++,
+      def: spike,
+      x: p.x,
+      z: p.z,
+      hp: spike.hull,
+      maxHp: spike.hull,
+      flash: 0,
+      hpBar: 0,
+      dead: false,
+    });
+    const hull = p.hull;
+    tick(world, STEP);
+    expect(p.hull).toBe(hull - 11);
+    expect(hasEvent(world, 'propBreak')).toBe(true);
   });
 });
 

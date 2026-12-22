@@ -12,6 +12,7 @@ export const PROPS: Prop[] = [
     radius: 1.15,
     mesh: 'rock',
     color: '#4a4453',
+    ramDamage: 25,
     drops: [{ kind: 'credit', chance: 0.45 }],
   },
   {

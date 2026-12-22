@@ -115,6 +115,14 @@ function requireRef(
   if (!map.has(ref)) fail(kind, `references unknown "${ref}" (${what})`);
 }
 
+/** Enemy-side volleys go through spawnVolley, which drops beam weapons —
+ *  a beam gun on an enemy/segment/boss phase would silently never fire. */
+function noBeam(kind: string, what: string, ref: string | undefined): void {
+  if (ref !== undefined && weaponById.get(ref)?.kind === 'beam') {
+    fail(kind, `${ref} is a beam weapon and cannot arm ${what}`);
+  }
+}
+
 /** Cross-reference + invariant checks beyond per-entry schemas. */
 function validateCrossReferences(): void {
   uniqueIds(
@@ -176,9 +184,11 @@ function validateCrossReferences(): void {
   }
   for (const e of ENEMIES) {
     requireRef('enemy', `weapon of ${e.id}`, e.weapon, weaponById);
+    noBeam('enemy', `weapon of ${e.id}`, e.weapon);
     if (e.weapon && e.fireRate === undefined) fail('enemy', `${e.id} has a weapon but no fireRate`);
     for (const s of e.segments) {
       requireRef('enemy', `segment weapon of ${e.id}`, s.weapon, weaponById);
+      noBeam('enemy', `segment weapon of ${e.id}`, s.weapon);
       requireRef('enemy', `hangar launch of ${e.id}`, s.launchEnemy, enemyById);
       if (s.launchEnemy === e.id) fail('enemy', `${e.id} cannot launch itself`);
     }
@@ -190,6 +200,7 @@ function validateCrossReferences(): void {
     let prev = 2;
     for (const [i, ph] of b.phases.entries()) {
       requireRef('boss', `phase ${i} weapon of ${b.id}`, ph.weapon, weaponById);
+      noBeam('boss', `phase ${i} weapon of ${b.id}`, ph.weapon);
       if (i === 0 && ph.at !== 1) fail('boss', `${b.id}: first phase must start at at=1`);
       if (ph.at >= prev) fail('boss', `${b.id}: phase thresholds must descend (phase ${i})`);
       prev = ph.at;

@@ -111,8 +111,6 @@ export const ALT_DURATION = 3;
 export const ALT_COOLDOWN = 5;
 export const ALT_FIRE_RATE = 1.8;
 export const ALT_BEAM_WIDEN = 1.5;
-/** Ramming a rock: hull damage. Crates burst harmlessly instead. */
-export const ROCK_DAMAGE = 25;
 /** On-screen ceilings, scaled by the difficulty's spawn knob. */
 export const MAX_ENEMIES = 32;
 export const MAX_PROPS = 16;

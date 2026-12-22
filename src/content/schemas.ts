@@ -306,7 +306,9 @@ export const EnemySchema = z.object({
   radius: z.number().positive(),
   score: z.number().int().positive(),
   /** Credit pickup value range on kill, [min, max]. */
-  credits: z.tuple([z.number().min(0), z.number().min(0)]),
+  credits: z
+    .tuple([z.number().min(0), z.number().min(0)])
+    .refine(([lo, hi]) => lo <= hi, { message: 'credits min must not exceed max' }),
   pattern: MovePatternSchema,
   /** Optional gun: id from the weapon registry. */
   weapon: Id.optional(),
@@ -354,7 +356,9 @@ export const BossSchema = z.object({
   mesh: z.string().min(1),
   color: Color,
   score: z.number().int().positive(),
-  credits: z.tuple([z.number().min(0), z.number().min(0)]),
+  credits: z
+    .tuple([z.number().min(0), z.number().min(0)])
+    .refine(([lo, hi]) => lo <= hi, { message: 'credits min must not exceed max' }),
   phases: z.array(BossPhaseSchema).min(1),
 });
 export type Boss = z.infer<typeof BossSchema>;
@@ -369,6 +373,8 @@ export const PropSchema = z.object({
   radius: z.number().positive(),
   mesh: z.enum(['rock', 'crate', 'pillar']),
   color: Color,
+  /** Hull damage dealt when a player rams the prop; 0 bursts harmlessly. */
+  ramDamage: z.number().min(0).default(0),
   /** Cover: blocks ballistic bullets (including mines/drones) from both sides. */
   blocksBullets: z.boolean().default(true),
   drops: z.array(DropSchema).default([]),
@@ -463,18 +469,22 @@ export const DraftStat = z.enum([
   'damageReduction',
 ]);
 
-export const DraftSchema = z.object({
-  id: Id,
-  name: z.string().min(1),
-  desc: z.string().min(1),
-  stat: DraftStat,
-  /** Effect per tier: fireRate/range/damageReduction fractional,
-   *  hull/shield points, companions = drone count. */
-  per: z.number().positive(),
-  /** Secondary effect per tier (shield regen, shield piercing, or poison DPS). */
-  per2: z.number().min(0).optional(),
-  maxTier: z.number().int().min(1).max(5).default(3),
-});
+export const DraftSchema = z
+  .object({
+    id: Id,
+    name: z.string().min(1),
+    desc: z.string().min(1),
+    stat: DraftStat,
+    /** Effect per tier: fireRate/range/damageReduction fractional,
+     *  hull/shield points, companions = drone count. */
+    per: z.number().positive(),
+    /** Secondary effect per tier (shield regen, shield piercing, or poison DPS). */
+    per2: z.number().min(0).optional(),
+    maxTier: z.number().int().min(1).max(5).default(3),
+  })
+  .refine((d) => !['shield', 'pierce', 'poison'].includes(d.stat) || d.per2 !== undefined, {
+    message: 'shield/pierce/poison drafts need per2',
+  });
 export type Draft = z.infer<typeof DraftSchema>;
 
 // ---------------------------------------------------------------- missions

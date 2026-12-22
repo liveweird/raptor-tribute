@@ -85,6 +85,11 @@ export function computeStats(
       case 'damage':
         damageMult += u.per * lvl;
         break;
+      default: {
+        // Compile-time exhaustiveness: a new UpgradeStat must land here.
+        const exhaustive: never = u.stat;
+        throw new Error(`unknown upgrade stat: ${String(exhaustive)}`);
+      }
     }
   }
 
@@ -128,6 +133,11 @@ export function computeStats(
       case 'damageReduction':
         damageReduction += d.per * lvl;
         break;
+      default: {
+        // Compile-time exhaustiveness: a new DraftStat must land here.
+        const exhaustive: never = d.stat;
+        throw new Error(`unknown draft stat: ${String(exhaustive)}`);
+      }
     }
   }
 

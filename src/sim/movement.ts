@@ -222,6 +222,12 @@ export function movePatterned(
       mover.aimAngle = Math.atan2(dz, dx);
       break;
     }
+    default: {
+      // Compile-time exhaustiveness: adding a MovePattern kind without a
+      // case here fails the build instead of silently standing still.
+      const exhaustive: never = pattern;
+      throw new Error(`unknown move pattern: ${String(exhaustive)}`);
+    }
   }
 }
 

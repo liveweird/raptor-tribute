@@ -46,6 +46,35 @@ describe('render contracts', () => {
     }
   });
 
+  it('renders a real model (not the fallback prism) for every mesh key in content', () => {
+    // Every key reachable from data or pickup kinds must have a case in
+    // buildActorVisual; a typo would otherwise render as the fallback.
+    const keys = new Set<string>([
+      ...content.allShips.map((s) => s.mesh),
+      ...content.allEnemies.flatMap((e) => [e.mesh, ...e.segments.map((s) => s.mesh)]),
+      ...[...content.bosses.values()].map((b) => b.mesh),
+      ...[...content.props.values()].map((p) => p.mesh),
+      ...content.allPowerUps.map((p) => p.mesh),
+      // PickupEntity.kind values (see src/sim/world.ts).
+      'credit',
+      'repair',
+      'shield',
+      'speed',
+      'xp',
+      'powerup',
+      'weapon',
+    ]);
+    for (const key of keys) {
+      const visual = buildActorVisual(key, '#aebfd0');
+      expect(visual.group.children.length, key).toBeGreaterThan(0);
+      let fallback = false;
+      visual.group.traverse((o) => {
+        if (o instanceof THREE.Mesh && o.geometry.type === 'TetrahedronGeometry') fallback = true;
+      });
+      expect(fallback, key).toBe(false);
+    }
+  });
+
   it('uses distinct models and labels for every power-up drop', () => {
     const scene = new THREE.Scene();
     const view = new ActorView(scene);
