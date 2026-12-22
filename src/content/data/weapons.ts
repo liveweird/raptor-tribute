@@ -282,6 +282,22 @@ export const WEAPONS: Weapon[] = [
     size: 0.16,
     life: 3.2,
   },
+  {
+    // A separate projectile weapon, not the instant-use Concussion Bomb.
+    // Its life is a fixed fuse; Range Finder does not extend it.
+    id: 'bomb_missile',
+    name: 'Timed Bomb Missile',
+    kind: 'missile',
+    behavior: 'bomb',
+    damage: 60,
+    fireRate: 0.7,
+    speed: 9,
+    hp: 1,
+    life: 2.4,
+    color: '#ff9f43',
+    size: 0.24,
+    alt: { rate: 1.2, size: 1.15 },
+  },
   // --- enemy arms ---
   {
     id: 'pulse',

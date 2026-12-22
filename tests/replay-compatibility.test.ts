@@ -9,6 +9,7 @@ import {
   DAMAGE_REDUCTION_RULES_VERSION,
   HANGAR_RULES_VERSION,
   MISSILE_RULES_VERSION,
+  PROJECTILE_BOMB_RULES_VERSION,
   SIM_RULES_VERSION,
   WEAPON_FIX_RULES_VERSION,
   type InputState,
@@ -156,6 +157,7 @@ describe('replay rules compatibility', () => {
       WEAPON_FIX_RULES_VERSION,
       BOSS_SLOW_RULES_VERSION,
       DAMAGE_REDUCTION_RULES_VERSION,
+      PROJECTILE_BOMB_RULES_VERSION,
       SIM_RULES_VERSION,
     ]) {
       const data = recordMissileMission(rulesVersion);

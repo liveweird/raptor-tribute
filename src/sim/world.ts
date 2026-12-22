@@ -126,8 +126,10 @@ export const WEAPON_FIX_RULES_VERSION = 4;
 export const BOSS_SLOW_RULES_VERSION = 5;
 /** Reactive Armor reduces incoming player damage. */
 export const DAMAGE_REDUCTION_RULES_VERSION = 6;
+/** Projectile bombs detonate on their fuse, contact, or opposing fire. */
+export const PROJECTILE_BOMB_RULES_VERSION = 7;
 /** Bump when simulation rules change; old replay traces use an older version. */
-export const SIM_RULES_VERSION = DAMAGE_REDUCTION_RULES_VERSION;
+export const SIM_RULES_VERSION = PROJECTILE_BOMB_RULES_VERSION;
 
 export interface Bullet {
   x: number;

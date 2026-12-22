@@ -24,6 +24,7 @@ import {
   DAMAGE_REDUCTION_RULES_VERSION,
   HANGAR_RULES_VERSION,
   MISSILE_RULES_VERSION,
+  PROJECTILE_BOMB_RULES_VERSION,
   SIM_RULES_VERSION,
   WEAPON_FIX_RULES_VERSION,
 } from './world';
@@ -552,7 +553,8 @@ function validateReplayTrace(data: ReplayData): boolean {
   // 0 predates shields/beams; 1 is the shield/beam ruleset; 2 adds hangar
   // launches; 3 tunes missiles, rockets, and homing; 4 corrects segmented
   // Vulcan effects and beam damage scaling; 5 slows rather than freezes bosses;
-  // 6 adds Reactive Armor. Keep every released ruleset replayable.
+  // 6 adds Reactive Armor; 7 adds timed projectile bombs. Keep every released
+  // ruleset replayable.
   const supportedRules = new Set([
     0,
     1,
@@ -561,6 +563,7 @@ function validateReplayTrace(data: ReplayData): boolean {
     WEAPON_FIX_RULES_VERSION,
     BOSS_SLOW_RULES_VERSION,
     DAMAGE_REDUCTION_RULES_VERSION,
+    PROJECTILE_BOMB_RULES_VERSION,
     SIM_RULES_VERSION,
   ]);
   if (data.rulesVersion !== undefined && !supportedRules.has(data.rulesVersion)) return false;

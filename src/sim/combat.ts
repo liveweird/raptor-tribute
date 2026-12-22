@@ -34,6 +34,7 @@ import {
   MAGNET_BASE,
   POISON_DURATION,
   POWERUP_CAP,
+  PROJECTILE_BOMB_RULES_VERSION,
   SHIELD_PICKUP,
   SHIELD_REGEN_DELAY,
   SPEED_DURATION,
@@ -60,12 +61,16 @@ const MINE_BLAST = 3.6;
 /** Flak shells airburst over the first target they close with. */
 const FLAK_TRIGGER = 2.2;
 const FLAK_BLAST = 3.0;
+/** Timed bomb missiles use the same radius for fuse and shot detonation. */
+const PROJECTILE_BOMB_BLAST = 3.4;
 /** Orbiting drones: guard radius, angular rate, grind cooldown. */
 const ORBIT_RADIUS = 1.6;
 const ORBIT_RATE = 2.6;
 const ORBIT_HIT_CD = 0.35;
 
 const behaviorOf = (b: Bullet): string => content.weapons.get(b.weaponId)?.behavior ?? 'standard';
+const isProjectileBomb = (world: World, b: Bullet): boolean =>
+  behaviorOf(b) === 'bomb' && world.rulesVersion >= PROJECTILE_BOMB_RULES_VERSION;
 
 const bulletExpired = (world: World, bullet: Bullet): boolean => {
   const b = world.bounds;
@@ -140,10 +145,14 @@ export function stepBullets(world: World, dt: number): void {
       bullet.life -= dt;
       bullet.interceptCd = Math.max(0, bullet.interceptCd - dt);
       if (bulletExpired(world, bullet)) {
-        // An armed flak shell must reach collision resolution so it can
-        // airburst on its final lifetime/bounds tick. Unarmed shells still
-        // expire immediately.
-        if (behavior !== 'flak' || !flakArmed(world, bullet)) bullet.dead = true;
+        if (isProjectileBomb(world, bullet)) {
+          detonateProjectileBomb(world, bullet);
+        } else {
+          // An armed flak shell must reach collision resolution so it can
+          // airburst on its final lifetime/bounds tick. Unarmed shells still
+          // expire immediately.
+          if (behavior !== 'flak' || !flakArmed(world, bullet)) bullet.dead = true;
+        }
       }
     }
   }
@@ -540,6 +549,10 @@ function hitPropWithBullet(world: World, bullet: Bullet, prop: PropEntity): bool
     target: 'prop',
     dealt,
   });
+  if (isProjectileBomb(world, bullet)) {
+    detonateProjectileBomb(world, bullet);
+    return true;
+  }
   if (bullet.pierceLeft > 0) {
     bullet.pierceLeft--;
     bullet.hit.push(prop.id);
@@ -554,6 +567,24 @@ function hitPropsWithBullet(world: World, bullet: Bullet): boolean {
     if (hitPropWithBullet(world, bullet, prop)) return true;
   }
   return false;
+}
+
+/** Contact that should trigger a projectile bomb instead of a normal hit. */
+function bombTouchesTarget(world: World, bullet: Bullet): boolean {
+  if (bullet.owner === 'enemy') {
+    return world.players.some(
+      (p) => p.alive && p.invuln <= 0 && circlesOverlap(bullet, bullet.radius, p, p.ship.radius),
+    );
+  }
+  for (const e of world.enemies) {
+    if (e.dead) continue;
+    if (circlesOverlap(bullet, bullet.radius, e, e.def.radius)) return true;
+    for (const s of e.segments) {
+      if (!s.dead && circlesOverlap(bullet, bullet.radius, s, s.def.radius)) return true;
+    }
+  }
+  const boss = world.boss;
+  return !!boss && !boss.dead && circlesOverlap(bullet, bullet.radius, boss, boss.def.radius);
 }
 
 export function collide(world: World): void {
@@ -611,6 +642,16 @@ export function collide(world: World): void {
         }
         if (ground) bullet.hitCd = ORBIT_HIT_CD;
       }
+      continue;
+    }
+
+    if (isProjectileBomb(world, bullet)) {
+      if (bulletExpired(world, bullet)) {
+        detonateProjectileBomb(world, bullet);
+        continue;
+      }
+      if (hitPropsWithBullet(world, bullet)) continue;
+      if (bombTouchesTarget(world, bullet)) detonateProjectileBomb(world, bullet);
       continue;
     }
 
@@ -748,6 +789,15 @@ export function collide(world: World): void {
       else if (mineArmed(world, bullet)) detonateMine(world, bullet);
       continue;
     }
+    if (isProjectileBomb(world, bullet)) {
+      if (bulletExpired(world, bullet)) {
+        detonateProjectileBomb(world, bullet);
+        continue;
+      }
+      if (hitPropsWithBullet(world, bullet)) continue;
+      if (bombTouchesTarget(world, bullet)) detonateProjectileBomb(world, bullet);
+      continue;
+    }
     if (behaviorOf(bullet) === 'flak') {
       if (hitPropsWithBullet(world, bullet)) continue;
       if (flakArmed(world, bullet)) {
@@ -815,9 +865,10 @@ function vulcanBlast(world: World, x: number, z: number, damage: number, shieldP
 /**
  * Opposing fire intercepts destructible projectiles. Energy rounds (hp 0)
  * are immune and simply carry on; ordnance trades hp with whatever it
- * intersects — rockets and torpedoes pop in a single hit, mines soak a
- * few. Works both ways: the CPU shoots down the player's rockets, and the
- * player can knock enemy missiles out of the air.
+ * intersects — rockets and torpedoes pop in a single hit, timed bombs
+ * detonate their full blast, and mines soak a few. Works both ways: the CPU
+ * shoots down the player's rockets, and the player can knock enemy missiles
+ * out of the air.
  */
 function interceptShots(world: World): void {
   for (const a of world.bullets) {
@@ -831,30 +882,38 @@ function interceptShots(world: World): void {
       if (b.hp > 0) {
         b.hp--;
         if (b.hp <= 0) {
-          b.dead = true;
-          world.events.push({
-            t: 'kill',
-            x: b.x,
-            z: b.z,
-            kind: 'bullet',
-            color: b.color,
-            scale: 0.3,
-          });
+          if (isProjectileBomb(world, b)) {
+            detonateProjectileBomb(world, b);
+          } else {
+            b.dead = true;
+            world.events.push({
+              t: 'kill',
+              x: b.x,
+              z: b.z,
+              kind: 'bullet',
+              color: b.color,
+              scale: 0.3,
+            });
+          }
         }
       }
       // The attacker trades hits back unless it is an energy round.
       if (a.hp > 0) {
         a.hp--;
         if (a.hp <= 0) {
-          a.dead = true;
-          world.events.push({
-            t: 'kill',
-            x: a.x,
-            z: a.z,
-            kind: 'bullet',
-            color: a.color,
-            scale: 0.3,
-          });
+          if (isProjectileBomb(world, a)) {
+            detonateProjectileBomb(world, a);
+          } else {
+            a.dead = true;
+            world.events.push({
+              t: 'kill',
+              x: a.x,
+              z: a.z,
+              kind: 'bullet',
+              color: a.color,
+              scale: 0.3,
+            });
+          }
         }
       }
       // One exchange per round-pair window: no shred-over-many-ticks.
@@ -961,6 +1020,50 @@ function detonateMine(world: World, mine: Bullet): void {
         x: boss.x,
         z: boss.z,
         color: mine.color,
+        target: 'boss',
+        dealt,
+      });
+    }
+  }
+}
+
+/** Detonate a timed bomb exactly once, with the same full blast for every trigger. */
+function detonateProjectileBomb(world: World, bomb: Bullet): void {
+  if (bomb.dead) return;
+  bomb.dead = true;
+  world.events.push({
+    t: 'blast',
+    x: bomb.x,
+    z: bomb.z,
+    radius: PROJECTILE_BOMB_BLAST,
+    color: bomb.color,
+  });
+  if (bomb.owner === 'enemy') {
+    for (const p of world.players) {
+      if (!p.alive) continue;
+      const r = PROJECTILE_BOMB_BLAST + p.ship.radius;
+      if ((p.x - bomb.x) ** 2 + (p.z - bomb.z) ** 2 > r * r) continue;
+      hurtPlayer(world, p, bomb.damage);
+    }
+    return;
+  }
+  for (const e of world.enemies) {
+    if (e.dead) continue;
+    const r = PROJECTILE_BOMB_BLAST + e.def.radius;
+    if ((e.x - bomb.x) ** 2 + (e.z - bomb.z) ** 2 > r * r) continue;
+    const dealt = damageEnemyPart(world, e, bomb.damage, bomb.shieldPierce);
+    world.events.push({ t: 'hit', x: e.x, z: e.z, color: bomb.color, target: 'enemy', dealt });
+  }
+  const boss = world.boss;
+  if (boss && !boss.dead) {
+    const r = PROJECTILE_BOMB_BLAST + boss.def.radius;
+    if ((boss.x - bomb.x) ** 2 + (boss.z - bomb.z) ** 2 <= r * r) {
+      const dealt = damageBoss(world, boss, bomb.damage, bomb.shieldPierce);
+      world.events.push({
+        t: 'hit',
+        x: boss.x,
+        z: boss.z,
+        color: bomb.color,
         target: 'boss',
         dealt,
       });

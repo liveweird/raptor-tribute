@@ -4,7 +4,12 @@
  */
 import { content } from '../content/registry';
 import type { Weapon } from '../content/schemas';
-import { MISSILE_RULES_VERSION, type Bullet, type World } from './world';
+import {
+  MISSILE_RULES_VERSION,
+  PROJECTILE_BOMB_RULES_VERSION,
+  type Bullet,
+  type World,
+} from './world';
 
 export interface VolleyOpts {
   x: number;
@@ -48,6 +53,7 @@ function makeBullet(
   w = weaponForRules(opts.weapon, world.rulesVersion),
 ): Bullet {
   const size = w.size * (opts.sizeMult ?? 1);
+  const fixedFuse = w.behavior === 'bomb' && world.rulesVersion >= PROJECTILE_BOMB_RULES_VERSION;
   return {
     x: opts.x,
     z: opts.z,
@@ -55,7 +61,7 @@ function makeBullet(
     vz: Math.sin(angle) * (w.speed ?? 0),
     damage: w.damage * (opts.damageMult ?? 1),
     radius: size,
-    life: w.life * (opts.rangeMult ?? 1),
+    life: w.life * (fixedFuse ? 1 : (opts.rangeMult ?? 1)),
     owner: opts.owner,
     weaponId: w.id,
     pierceLeft: w.pierce ? Number.POSITIVE_INFINITY : (opts.pierceLeft ?? 0),

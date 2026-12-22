@@ -6,6 +6,16 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.42.0] - 2026-12-22
+
+### Added
+
+- Added Timed Bomb Missiles, a shop-unlockable slow, straight-flying projectile
+  with a destructible body and a fixed fuse. Timer expiry, target contact, and
+  opposing-fire interception share the same owner-aware full blast.
+- Added simulation rules version 7 for projectile bombs while preserving
+  released replay rules 0–6. The instant-use Concussion Bomb is unchanged.
+
 ## [0.41.0] - 2026-12-22
 
 ### Changed

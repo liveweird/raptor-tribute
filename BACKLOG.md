@@ -7,7 +7,6 @@ Done items get removed (history lives in CHANGELOG / git tags).
 
 ## Fun milestones
 
-- [new] Add bombs: slower, straight-flying destructible missiles that explode after a fuse or when shot, with the same blast either way.
 - [new] Rework the game interface into a polished cockpit: refine the HUD, title/lobby, shop, and draft screens with clearer hierarchy, typography, spacing, focus states, and responsive layouts.
 
 ## Tech

@@ -138,6 +138,8 @@ export class BulletPool {
       } else if (beh === 'torpedo') {
         const fade = Math.min(1, b.life * 2.2); // vanish at end of flight
         scale *= (0.82 + 0.22 * Math.sin(t * 15)) * (0.3 + 0.7 * fade);
+      } else if (beh === 'bomb') {
+        scale *= 1.08 + 0.12 * Math.sin(t * 12 + bx * 2); // armed fuse pulse
       }
       _v.set(bx, BULLET_Y, bz);
       _s.setScalar(scale);

@@ -191,6 +191,16 @@ export const UPGRADES: Upgrade[] = [
     growth: 1,
     maxLevel: 1,
   },
+  {
+    id: 'w_bomb',
+    name: 'Timed Bomb Missiles',
+    kind: 'weapon',
+    desc: 'Unlock slow, straight-flying bombs with timed or shot detonation.',
+    weapon: 'bomb_missile',
+    baseCost: 800,
+    growth: 1,
+    maxLevel: 1,
+  },
 ].map((u) => UpgradeSchema.parse(u));
 
 export const upgradeById = new Map(UPGRADES.map((u) => [u.id, u]));

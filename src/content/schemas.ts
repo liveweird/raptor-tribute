@@ -27,6 +27,7 @@ export const WeaponBehavior = z.enum([
   'torpedo',
   'wave',
   'flak',
+  'bomb',
   'boomerang',
   'bounce',
   'orbit',
@@ -70,14 +71,14 @@ export const WeaponSchema = z
     shieldPierce: z.number().min(0).default(0),
     /** Missile turn rate in rad/s; 0 = dumbfire. */
     homing: z.number().min(0).default(0),
-    /** Projectile lifetime in seconds. */
+    /** Projectile lifetime in seconds; bomb behavior uses this as its fuse. */
     life: z.number().positive().default(2.5),
     /**
      * Projectile hit points — how many opposing hits it survives before
      * being shot down. 0 = energy round: cannot be destroyed at all.
      */
     hp: z.number().int().min(0).default(1),
-    /** Special rules: mine = proximity fuse + blast, torpedo/wave = render rules. */
+    /** Special rules: mine = proximity blast, bomb = timed/shot blast, torpedo/wave = render rules. */
     behavior: WeaponBehavior.default('standard'),
     /** Alt-fire pattern (player weapons only; applied in sim/systems.ts). */
     alt: WeaponAltSchema.optional(),
