@@ -21,7 +21,7 @@ Done items get removed (history lives in CHANGELOG / git tags).
 ## Guardrails
 
 - [new] Evaluate type-aware ESLint (`typescript-eslint` strict-type-checked) and complexity/max-lines rules; today only `recommended` runs.
-- [new] Pin GitHub Actions by SHA (not major version), cache `npm ci` in the `check` job, and pin Docker base images by digest.
+
 - [new] Code-split the production bundle (827 kB, Vite >500 kB warning) or set a justified `chunkSizeWarningLimit`.
 - [new] Harden deployment: nginx security headers, relay per-socket rate limit and total-client cap, and review `proxy_read_timeout 60s` against the relay heartbeat.
 

@@ -6,6 +6,15 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.46.3] - 2026-12-23
+
+### Changed
+
+- Supply-chain pinning: GitHub Actions are pinned by commit SHA
+  (checkout/setup-node v4), the `check` job now caches `npm ci`
+  via setup-node, and all Docker base images (`node:26-slim`,
+  `nginx:alpine`) are pinned by digest.
+
 ## [0.46.2] - 2026-12-23
 
 ### Changed
