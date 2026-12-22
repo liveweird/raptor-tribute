@@ -175,7 +175,21 @@ export class InputManager {
   };
 
   private onBlur = (): void => {
+    // Drop every transient edge: a key or button left down during a blur
+    // must not fire (or stick) when the window regains focus.
     this.down.clear();
+    this.pressed.clear();
+    this.padEdges.clear();
+    // Snapshot pad buttons as "already seen" so a held button does not
+    // re-edge on the next poll after refocus.
+    this.padPrev.clear();
+    for (const gp of navigator.getGamepads?.() ?? []) {
+      if (gp)
+        this.padPrev.set(
+          gp.index,
+          gp.buttons.map((b) => b.pressed),
+        );
+    }
   };
 
   /** Poll every connected pad; record press edges. Call once per frame. */
@@ -204,7 +218,19 @@ export class InputManager {
 
   /** Continuous state for one player seat (keyboard OR gamepad). */
   state(playerId: string): InputState {
-    const b = this.bindings[playerId] ?? P1_BINDINGS;
+    const b = this.bindings[playerId];
+    if (!b) {
+      // Unknown seat: neutral, never silently drive seat one's bindings.
+      return {
+        up: false,
+        down: false,
+        left: false,
+        right: false,
+        fire: false,
+        alt: false,
+        power: false,
+      };
+    }
     const held = (codes: string[]): boolean => codes.some((c) => this.down.has(c));
     const state: InputState = {
       up: held(b.up),
@@ -249,10 +275,15 @@ export class InputManager {
     return this.consume(['KeyO']);
   }
 
-  /** Digit keys 1..9 pressed this frame (shop hotkeys), or null. */
+  /** Digit keys 1..9 (top row or numpad) pressed this frame, consume-once. */
   digit(): number | null {
     for (let d = 1; d <= 9; d++) {
-      if (this.pressed.has(`Digit${d}`)) return d;
+      for (const code of [`Digit${d}`, `Numpad${d}`]) {
+        if (this.pressed.has(code)) {
+          this.pressed.delete(code);
+          return d;
+        }
+      }
     }
     return null;
   }
