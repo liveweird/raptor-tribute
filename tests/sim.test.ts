@@ -15,6 +15,7 @@ import { stepBoss } from '../src/sim/systems';
 import {
   addPlayer,
   createWorld,
+  BOSS_SLOW_RULES_VERSION,
   equipBonusWeapon,
   refreshPlayerStats,
   ALT_COOLDOWN,
@@ -28,6 +29,7 @@ import {
   SEGMENT_ROLE_COLOR,
   SHIELD_PICKUP,
   SHIELD_REGEN_DELAY,
+  WEAPON_FIX_RULES_VERSION,
   XP_PICKUP,
   comboMult,
   type Bullet,
@@ -1203,8 +1205,9 @@ describe('cryo freeze', () => {
     expect(e.z).toBeGreaterThan(z0);
   });
 
-  it('cryo rounds hold the boss for a beat, then its guns open up', () => {
+  it('legacy rules hold the boss for a beat, then its guns open up', () => {
     const world = freshWorld();
+    world.rulesVersion = WEAPON_FIX_RULES_VERSION;
     const mission = currentMission(world);
     world.director.waveIndex = mission.waves.length;
     tick(world, 3.5);
@@ -1228,6 +1231,45 @@ describe('cryo freeze', () => {
     expect(world.events.some((ev) => ev.t === 'shot' && ev.owner === 'enemy')).toBe(false);
     tick(world, 0.5); // thawed: the guns open up again
     expect(world.events.some((ev) => ev.t === 'shot' && ev.owner === 'enemy')).toBe(true);
+  });
+
+  it('slows boss movement and guns instead of freezing them in current rules', () => {
+    const world = freshWorld();
+    expect(world.rulesVersion).toBe(BOSS_SLOW_RULES_VERSION);
+    const mission = currentMission(world);
+    world.director.waveIndex = mission.waves.length;
+    tick(world, 3.5);
+    const boss = world.boss!;
+    const p = world.players[0];
+    world.run.draftLevels.cryo = 1;
+    refreshPlayerStats(world);
+    p.stats.freezeChance = 1;
+    disarm(world);
+    boss.fireTimer = 0.05;
+    world.props.length = 0;
+    bulletAt(world, boss.x, boss.z, 6, { hp: 0 });
+    tick(world, STEP);
+    expect(boss.freezeT).toBeGreaterThan(0);
+
+    const x0 = boss.x;
+    const z0 = boss.z;
+    const t0 = boss.t;
+    const shotsBefore = world.events.filter((ev) => ev.t === 'shot' && ev.owner === 'enemy').length;
+    tick(world, 0.4);
+    expect(Math.hypot(boss.x - x0, boss.z - z0)).toBeGreaterThan(0);
+    expect(boss.t - t0).toBeGreaterThan(0);
+    expect(boss.t - t0).toBeLessThan(0.4);
+    expect(boss.freezeT).toBeGreaterThan(0);
+    const shotsDuringSlow = world.events.filter(
+      (ev) => ev.t === 'shot' && ev.owner === 'enemy',
+    ).length;
+    expect(shotsDuringSlow).toBeGreaterThan(shotsBefore);
+
+    tick(world, 0.5);
+    expect(boss.freezeT).toBe(0);
+    expect(
+      world.events.filter((ev) => ev.t === 'shot' && ev.owner === 'enemy').length,
+    ).toBeGreaterThan(shotsDuringSlow);
   });
 });
 

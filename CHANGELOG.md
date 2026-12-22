@@ -6,6 +6,15 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.39.0] - 2026-12-22
+
+### Changed
+
+- Cryo Rounds now slow boss movement and firing instead of stopping them;
+  normal mobs retain their movement freeze.
+- Preserved replay behavior for rules versions 0–4; boss Cryo slowing uses
+  simulation rules version 5.
+
 ## [0.38.0] - 2026-12-22
 
 ### Fixed

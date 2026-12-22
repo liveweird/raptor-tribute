@@ -15,6 +15,8 @@ import {
   ALT_DURATION,
   ALT_BEAM_WIDEN,
   ALT_FIRE_RATE,
+  BOSS_SLOW_MULT,
+  BOSS_SLOW_RULES_VERSION,
   BOMB_BOSS_DAMAGE,
   BOMB_CD,
   BOMB_DAMAGE,
@@ -476,13 +478,16 @@ export function stepCombo(world: World, dt: number): void {
 export function stepBoss(world: World, dt: number): void {
   const boss = world.boss;
   if (!boss || boss.dead) return;
-  boss.t += dt;
+  // Rules 0–4 preserve the old full-stop boss freeze. Rules 5+ keep the
+  // boss active but slow its pattern clock and firing cadence.
+  const cryoSlow = world.rulesVersion >= BOSS_SLOW_RULES_VERSION && boss.freezeT > 0;
+  const frozen = boss.freezeT > 0 && !cryoSlow;
+  if (boss.freezeT > 0) boss.freezeT = Math.max(0, boss.freezeT - dt);
+  const bossDt = cryoSlow ? dt * BOSS_SLOW_MULT : dt;
+  boss.t += bossDt;
   boss.flash = Math.max(0, boss.flash - dt);
   boss.armor = Math.max(0, boss.armor - dt);
   if (world.rulesVersion > 0) rechargeShield(boss, dt);
-  // Cryo freeze: heavy frames, short grip — movement and guns hold.
-  const frozen = boss.freezeT > 0;
-  if (frozen) boss.freezeT = Math.max(0, boss.freezeT - dt);
 
   // Resolve phase transitions before movement and firing so this tick uses
   // one consistent phase for both.
@@ -528,18 +533,19 @@ export function stepBoss(world: World, dt: number): void {
     }
   }
 
-  // Guns: bursts + optional radial rings. A frozen boss holds its fire.
+  // Guns: bursts + optional radial rings. A frozen boss holds its fire;
+  // a Cryo-slowed boss keeps firing at the reduced cadence.
   if (frozen) return;
   const weapon = content.weapons.get(phase.weapon);
   if (!weapon) return;
   if (boss.burstQueue > 0) {
-    boss.burstTimer -= dt;
+    boss.burstTimer -= bossDt;
     if (boss.burstTimer <= 0 && fireBossVolley(world, boss, phase, weapon)) {
       boss.burstQueue--;
       boss.burstTimer = BURST_GAP;
     }
   } else {
-    boss.fireTimer -= dt;
+    boss.fireTimer -= bossDt;
     if (boss.fireTimer <= 0 && fireBossVolley(world, boss, phase, weapon)) {
       boss.burstQueue = phase.burst - 1;
       boss.burstTimer = BURST_GAP;

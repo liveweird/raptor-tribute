@@ -7,7 +7,6 @@ Done items get removed (history lives in CHANGELOG / git tags).
 
 ## Fun milestones
 
-- [new] Make Cryo Rounds slow bosses instead of freezing them, while normal mobs remain fully freezable.
 - [new] Add a tiered roguelite upgrade that reduces incoming damage through better armor or structure.
 - [new] Give destructible rockets a solid missile body and a visible trail instead of a dot of light.
 - [new] Add bombs: slower, straight-flying destructible missiles that explode after a fuse or when shot, with the same blast either way.

@@ -5,9 +5,11 @@ import { STEP, stepSim } from '../src/sim/sim';
 import {
   addPlayer,
   createWorld,
+  BOSS_SLOW_RULES_VERSION,
   HANGAR_RULES_VERSION,
   MISSILE_RULES_VERSION,
   SIM_RULES_VERSION,
+  WEAPON_FIX_RULES_VERSION,
   type InputState,
   type World,
 } from '../src/sim/world';
@@ -146,8 +148,14 @@ describe('replay rules compatibility', () => {
     expect(result.world.enemies.some((enemy) => enemy.def.id === 'wasp')).toBe(true);
   });
 
-  it('round-trips hangar-era, tuned missile, and weapon-fix rules', () => {
-    for (const rulesVersion of [HANGAR_RULES_VERSION, MISSILE_RULES_VERSION, SIM_RULES_VERSION]) {
+  it('round-trips hangar-era, tuned missile, weapon-fix, and boss-slow rules', () => {
+    for (const rulesVersion of [
+      HANGAR_RULES_VERSION,
+      MISSILE_RULES_VERSION,
+      WEAPON_FIX_RULES_VERSION,
+      BOSS_SLOW_RULES_VERSION,
+      SIM_RULES_VERSION,
+    ]) {
       const data = recordMissileMission(rulesVersion);
       const result = replayMission(data);
 

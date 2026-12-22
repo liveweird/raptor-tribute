@@ -79,8 +79,10 @@ export const POISON_TICK = 0.5;
 export const EXPLOSIVE_RADIUS = 2.6;
 /** Cryo Rounds: seconds a frozen target's movement is held. */
 export const FREEZE_DURATION = 1.5;
-/** Bosses are heavy: a cryo hit only holds them for a beat. */
+/** Boss Cryo duration; rules 5+ use it as a slow window instead of a freeze. */
 export const BOSS_FREEZE = 0.7;
+/** Boss movement and firing cadence while Cryo-slowed (rules 5+). */
+export const BOSS_SLOW_MULT = 0.35;
 /** While frozen, targets shed a frost puff this often. */
 export const FROST_TICK = 0.25;
 /** Seconds between projectile-vs-projectile hit exchanges. */
@@ -120,8 +122,10 @@ export const HANGAR_RULES_VERSION = 2;
 export const MISSILE_RULES_VERSION = 3;
 /** Segmented Vulcan effects and beam damage scaling were corrected after missiles. */
 export const WEAPON_FIX_RULES_VERSION = 4;
+/** Boss Cryo slows movement and firing instead of stopping them. */
+export const BOSS_SLOW_RULES_VERSION = 5;
 /** Bump when simulation rules change; old replay traces use an older version. */
-export const SIM_RULES_VERSION = WEAPON_FIX_RULES_VERSION;
+export const SIM_RULES_VERSION = BOSS_SLOW_RULES_VERSION;
 
 export interface Bullet {
   x: number;
@@ -269,7 +273,7 @@ export interface BossEntity {
   burstQueue: number;
   burstTimer: number;
   flash: number;
-  /** Seconds of remaining cryo freeze: >0 ⇒ movement and guns held. */
+  /** Cryo timer: legacy rules hold the boss; rules 5+ slow it. */
   freezeT: number;
   aimAngle: number;
   spline: SplineState | null;
