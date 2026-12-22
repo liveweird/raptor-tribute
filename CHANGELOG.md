@@ -6,6 +6,16 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.45.0] - 2026-12-22
+
+### Added
+
+- Accessibility toggles on the title screen: screen shake (`H`) and
+  reduced flashes (`F`), persisted in localStorage like hangar prefs.
+  Shake off stops trauma from accumulating; reduced flashes dim
+  point-light flashes to a quarter and shockwave rings to just over a
+  third.
+
 ## [0.44.4] - 2026-12-22
 
 ### Changed

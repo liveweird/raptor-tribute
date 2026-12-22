@@ -7,8 +7,6 @@ Done items get removed (history lives in CHANGELOG / git tags).
 
 ## Fun milestones
 
-- [new] Accessibility toggles: screen-shake and flash reduction, persisted like hangar prefs (ROADMAP M5, still open).
-
 ## Tech
 
 - [new] `maybeDropWeapon` picks the drop pool from the first living seat; decide whether the killer/collector seat should matter in co-op, then fix or document.
