@@ -8,6 +8,9 @@ import { interpPos } from '../core/math';
 import type { Bullet } from '../sim/world';
 
 const BULLET_CAP = 640;
+const ROCKET_CAP = 128;
+export const ROCKET_TRAIL_SEGMENTS = 4;
+const TRAIL_CAP = ROCKET_CAP * ROCKET_TRAIL_SEGMENTS;
 const PARTICLE_CAP = 2048;
 const DEBRIS_CAP = 320;
 const BULLET_Y = 0.55;
@@ -19,10 +22,14 @@ const _v = new THREE.Vector3();
 const _s = new THREE.Vector3();
 const _c = new THREE.Color();
 const _e = new THREE.Euler();
+const _up = new THREE.Vector3(0, 1, 0);
+const _direction = new THREE.Vector3();
 
 /** All bullets (player + enemy) in one instanced draw call. */
 export class BulletPool {
   readonly mesh: THREE.InstancedMesh;
+  readonly rocketMesh: THREE.InstancedMesh;
+  readonly trailMesh: THREE.InstancedMesh;
 
   constructor(scene: THREE.Scene) {
     const geo = new THREE.SphereGeometry(1, 8, 6);
@@ -31,6 +38,33 @@ export class BulletPool {
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.mesh.frustumCulled = false;
     scene.add(this.mesh);
+
+    // Rockets get their own solid, velocity-aligned body and trail pools so
+    // their extra instances never displace ordinary bullets or waves.
+    const rocketGeo = new THREE.ConeGeometry(0.22, 1, 8);
+    const rocketMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.55,
+      metalness: 0.25,
+    });
+    this.rocketMesh = new THREE.InstancedMesh(rocketGeo, rocketMat, ROCKET_CAP);
+    this.rocketMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.rocketMesh.frustumCulled = false;
+    scene.add(this.rocketMesh);
+
+    const trailGeo = new THREE.SphereGeometry(1, 6, 4);
+    const trailMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.42,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    this.trailMesh = new THREE.InstancedMesh(trailGeo, trailMat, TRAIL_CAP);
+    this.trailMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.trailMesh.frustumCulled = false;
+    scene.add(this.trailMesh);
   }
 
   /**
@@ -41,6 +75,8 @@ export class BulletPool {
    */
   sync(player: readonly Bullet[], enemy: readonly Bullet[], t = 0, alpha = 1): void {
     let i = 0;
+    let rocketIndex = 0;
+    let trailIndex = 0;
     const behavior = (b: Bullet): string => content.weapons.get(b.weaponId)?.behavior ?? 'standard';
 
     const putWave = (b: Bullet, bx: number, bz: number): void => {
@@ -56,10 +92,41 @@ export class BulletPool {
       }
     };
 
+    const putRocket = (b: Bullet, bx: number, bz: number): void => {
+      if (rocketIndex >= ROCKET_CAP) return;
+      const speed = Math.hypot(b.vx, b.vz);
+      const dx = speed > 0.0001 ? b.vx / speed : 0;
+      const dz = speed > 0.0001 ? b.vz / speed : -1;
+      _direction.set(dx, 0, dz);
+      _q.setFromUnitVectors(_up, _direction);
+      _v.set(bx, BULLET_Y, bz);
+      _s.setScalar(Math.max(0.65, b.size * 4));
+      _m.compose(_v, _q, _s);
+      this.rocketMesh.setMatrixAt(rocketIndex, _m);
+      this.rocketMesh.setColorAt(rocketIndex, _c.set(b.color));
+      rocketIndex++;
+
+      const trailLength = 0.45 + b.size * 3;
+      for (let k = 0; k < ROCKET_TRAIL_SEGMENTS; k++) {
+        if (trailIndex >= TRAIL_CAP) return;
+        const frac = (k + 1) / ROCKET_TRAIL_SEGMENTS;
+        _v.set(bx - dx * trailLength * frac, BULLET_Y, bz - dz * trailLength * frac);
+        _s.setScalar(Math.max(0.035, b.size * (1.35 - frac * 0.75)));
+        _m.compose(_v, _q.identity(), _s);
+        this.trailMesh.setMatrixAt(trailIndex, _m);
+        this.trailMesh.setColorAt(trailIndex, _c.set(b.color));
+        trailIndex++;
+      }
+    };
+
     const put = (b: Bullet): void => {
       const beh = behavior(b);
       const bx = interpPos(b.px, b.x, alpha);
       const bz = interpPos(b.pz, b.z, alpha);
+      if (b.weaponId === 'rocket') {
+        putRocket(b, bx, bz);
+        return;
+      }
       if (beh === 'wave') {
         putWave(b, bx, bz);
         return;
@@ -87,8 +154,20 @@ export class BulletPool {
       _m.compose(_v.set(0, -999, 0), _q.identity(), _s);
       this.mesh.setMatrixAt(i, _m);
     }
+    for (; rocketIndex < ROCKET_CAP; rocketIndex++) {
+      _m.compose(_v.set(0, -999, 0), _q.identity(), _s);
+      this.rocketMesh.setMatrixAt(rocketIndex, _m);
+    }
+    for (; trailIndex < TRAIL_CAP; trailIndex++) {
+      _m.compose(_v.set(0, -999, 0), _q.identity(), _s);
+      this.trailMesh.setMatrixAt(trailIndex, _m);
+    }
     this.mesh.instanceMatrix.needsUpdate = true;
+    this.rocketMesh.instanceMatrix.needsUpdate = true;
+    this.trailMesh.instanceMatrix.needsUpdate = true;
     if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+    if (this.rocketMesh.instanceColor) this.rocketMesh.instanceColor.needsUpdate = true;
+    if (this.trailMesh.instanceColor) this.trailMesh.instanceColor.needsUpdate = true;
   }
 }
 

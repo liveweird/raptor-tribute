@@ -6,6 +6,14 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.41.0] - 2026-12-22
+
+### Changed
+
+- Rockets now render as solid, velocity-aligned missile bodies with short
+  fading trails for both player and enemy fire. Simulation and replay state
+  are unchanged.
+
 ## [0.40.0] - 2026-12-22
 
 ### Added

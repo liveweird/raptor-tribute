@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { content } from '../src/content/registry';
 import { ActorView } from '../src/render/actors';
-import { BulletPool } from '../src/render/pools';
+import { BulletPool, ROCKET_TRAIL_SEGMENTS } from '../src/render/pools';
 import { buildActorVisual } from '../src/render/ships';
 import { SpaceBackground } from '../src/render/space';
 import { spawnVolley } from '../src/sim/weapons';
@@ -127,5 +127,45 @@ describe('render contracts', () => {
     pool.mesh.getMatrixAt(0, playerFirst);
     pool.mesh.getMatrixAt(7, enemyFirst); // seven instances per wave
     expect(enemyFirst.equals(playerFirst)).toBe(true);
+  });
+
+  it('renders solid oriented rocket bodies and trails for both owners', () => {
+    const world = createWorld(1);
+    const rocket = content.weapons.get('rocket')!;
+    for (const owner of ['player', 'enemy'] as const) {
+      spawnVolley(world, {
+        x: 2,
+        z: -3,
+        angle: 0,
+        weapon: rocket,
+        owner,
+        countMult: 1 / 6,
+      });
+    }
+    const pool = new BulletPool(new THREE.Scene());
+    pool.sync(world.bullets, world.eBullets);
+
+    expect(pool.rocketMesh.geometry.type).toBe('ConeGeometry');
+    expect(pool.rocketMesh.material).toBeInstanceOf(THREE.MeshStandardMaterial);
+    const playerBody = new THREE.Matrix4();
+    const enemyBody = new THREE.Matrix4();
+    pool.rocketMesh.getMatrixAt(0, playerBody);
+    pool.rocketMesh.getMatrixAt(1, enemyBody);
+    expect(enemyBody.equals(playerBody)).toBe(true);
+
+    const orientation = new THREE.Quaternion();
+    playerBody.decompose(new THREE.Vector3(), orientation, new THREE.Vector3());
+    const forward = new THREE.Vector3(0, 1, 0).applyQuaternion(orientation);
+    expect(forward.x).toBeCloseTo(1);
+    expect(forward.z).toBeCloseTo(0);
+
+    const playerTrail = new THREE.Matrix4();
+    const enemyTrail = new THREE.Matrix4();
+    pool.trailMesh.getMatrixAt(0, playerTrail);
+    pool.trailMesh.getMatrixAt(ROCKET_TRAIL_SEGMENTS, enemyTrail);
+    expect(enemyTrail.equals(playerTrail)).toBe(true);
+    const bodyPosition = new THREE.Vector3().setFromMatrixPosition(playerBody);
+    const trailPosition = new THREE.Vector3().setFromMatrixPosition(playerTrail);
+    expect(trailPosition.x).toBeLessThan(bodyPosition.x);
   });
 });
