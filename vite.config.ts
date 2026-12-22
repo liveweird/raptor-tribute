@@ -26,16 +26,17 @@ export default defineConfig({
       reporter: ['text', 'html'],
       // Floors, not targets: global is just below current coverage, and the
       // pure layers (sim/content/core) carry stricter floors so new code
-      // there cannot quietly go untested. Presentation layers are covered
-      // by the smoke test instead of line coverage.
+      // there cannot quietly go untested. UI is exercised under jsdom;
+      // audio's WebAudio paths are covered by the smoke test instead.
       thresholds: {
-        statements: 55,
-        branches: 54,
-        functions: 55,
-        lines: 56,
+        statements: 65,
+        branches: 60,
+        functions: 70,
+        lines: 66,
         'src/sim/**/*.ts': { statements: 85, branches: 80, functions: 93, lines: 89 },
         'src/content/**/*.ts': { statements: 90, branches: 75, functions: 94, lines: 95 },
         'src/core/**/*.ts': { statements: 92, branches: 88, functions: 86, lines: 92 },
+        'src/ui/**/*.ts': { statements: 85, branches: 65, functions: 85, lines: 85 },
       },
     },
   },

@@ -1,7 +1,7 @@
 {
   "name": "raptor-tribute",
   "private": true,
-  "version": "0.45.3",
+  "version": "0.46.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -32,6 +32,7 @@
     "@typescript/native": "npm:typescript@^7.1.2",
     "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10.17.0",
+    "jsdom": "^31.3.0",
     "prettier": "^3.10.3",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "typescript-eslint": "^8.76.0",

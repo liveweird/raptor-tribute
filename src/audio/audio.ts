@@ -8,7 +8,22 @@
 import { content } from '../content/registry';
 import type { Biome } from '../content/schemas';
 
-const midi = (m: number): number => 440 * Math.pow(2, (m - 69) / 12);
+export const midi = (m: number): number => 440 * Math.pow(2, (m - 69) / 12);
+
+// Music sequencer shapes (pure, so the pattern can be tested without WebAudio).
+/** i – VI – III – VII in semitones over the biome root, one chord per bar. */
+export const chordOffsetForBar = (bar: number): number => [0, -4, 3, -5][bar % 4];
+/** Cycling minor triad + octave for the arp. */
+export const arpIntervalForStep = (s16: number): number => [0, 3, 7, 12, 7, 3][s16 % 6];
+/** Bass octave jump on even steps, `null` on off-steps. */
+export function bassOctaveForStep(s16: number): number | null {
+  if (s16 % 2 !== 0) return null;
+  return s16 === 0 ? 12 : 0;
+}
+/** Hat peak: accents on the quarter-note steps. */
+export const hatPeakForStep = (s16: number): number => (s16 % 4 === 0 ? 0.1 : 0.04);
+/** Seconds per 16th note at `bpm`. */
+export const stepSeconds = (bpm: number): number => 60 / bpm / 4;
 
 export class AudioEngine {
   private ctx: AudioContext | null = null;
@@ -325,7 +340,7 @@ export class AudioEngine {
   /** Lookahead scheduler: queue every note that falls inside the window. */
   private schedule(): void {
     if (!this.ctx || !this.musicBus) return;
-    const spb = 60 / this.bpm / 4; // 16th notes
+    const spb = stepSeconds(this.bpm); // 16th notes
     while (this.nextTime < this.now + 0.15) {
       this.playStep(this.step, this.nextTime);
       this.step = (this.step + 1) % 64; // 4 bars of 16
@@ -337,17 +352,15 @@ export class AudioEngine {
     const bus = this.musicBus!;
     const bar = Math.floor(step / 16);
     const s16 = step % 16;
-    // i – VI – III – VII in semitones over the biome root.
-    const chord = [0, -4, 3, -5][bar];
-    const rootMidi = this.root + chord;
+    const rootMidi = this.root + chordOffsetForBar(bar);
 
     // Bass: driving eighths with an octave jump.
-    if (s16 % 2 === 0) {
-      const oct = s16 === 0 ? 12 : 0;
-      this.tone('square', midi(rootMidi + oct), midi(rootMidi + oct), t, 0.12, 0.4, bus);
+    const bassOct = bassOctaveForStep(s16);
+    if (bassOct !== null) {
+      this.tone('square', midi(rootMidi + bassOct), midi(rootMidi + bassOct), t, 0.12, 0.4, bus);
     }
     // Arp: cycling minor triad + octave; brighter and doubled in boss mode.
-    const arp = [0, 3, 7, 12, 7, 3][s16 % 6];
+    const arp = arpIntervalForStep(s16);
     this.tone(
       'triangle',
       midi(rootMidi + 12 + arp),
@@ -370,7 +383,7 @@ export class AudioEngine {
     }
     // Hats.
     if (this.noiseBuf) {
-      const peak = s16 % 4 === 0 ? 0.1 : 0.04;
+      const peak = hatPeakForStep(s16);
       const src = this.ctx!.createBufferSource();
       src.buffer = this.noiseBuf;
       const f = this.ctx!.createBiquadFilter();
