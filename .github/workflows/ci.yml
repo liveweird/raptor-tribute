@@ -10,7 +10,10 @@ jobs:
     container: node:26-slim
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # full history so the version guard sees tags
       - run: npm ci
+      - run: npm run version:check
       - run: npm audit
       - run: npm run typecheck
       - run: npm run lint

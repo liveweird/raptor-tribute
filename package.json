@@ -1,7 +1,7 @@
 {
   "name": "raptor-tribute",
   "private": true,
-  "version": "0.44.3",
+  "version": "0.44.4",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -16,7 +16,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "smoke": "node tools/smoke/smoke.mjs",
-    "relay": "node server/relay.mjs"
+    "relay": "node server/relay.mjs",
+    "version:check": "node scripts/check-version.mjs"
   },
   "dependencies": {
     "three": "^0.187.0",

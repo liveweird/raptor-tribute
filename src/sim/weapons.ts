@@ -2,7 +2,6 @@
  * Weapons runtime: turning a weapon definition into projectiles.
  * Player and enemy guns share this code path — only `owner` differs.
  */
-import { content } from '../content/registry';
 import type { Weapon } from '../content/schemas';
 import {
   MISSILE_RULES_VERSION,
@@ -184,6 +183,3 @@ export function steerHoming(b: Bullet, world: World, dt: number): void {
   b.vx = Math.cos(a) * speed;
   b.vz = Math.sin(a) * speed;
 }
-
-/** Look up a weapon by id (registry-validated, so this never misses in practice). */
-export const getWeapon = (id: string) => content.weapons.get(id);

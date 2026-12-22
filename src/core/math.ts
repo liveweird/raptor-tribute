@@ -45,6 +45,3 @@ export function angleDiff(from: number, to: number): number {
   if (d < -Math.PI) d += TAU;
   return d;
 }
-
-export const randRange = (rng: { range(a: number, b: number): number }, a: number, b: number) =>
-  rng.range(a, b);

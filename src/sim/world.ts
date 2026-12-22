@@ -9,16 +9,7 @@ import type { RNG } from '../core/rng';
 import { makeRng } from '../core/rng';
 import { content } from '../content/registry';
 import type { Challenge } from '../content/registry';
-import type {
-  Boss,
-  Difficulty,
-  Enemy,
-  MovePattern,
-  Prop,
-  Segment,
-  SegmentRole,
-  Ship,
-} from '../content/schemas';
+import type { Boss, Difficulty, Enemy, Prop, Segment, SegmentRole, Ship } from '../content/schemas';
 import type { DirectorState } from './director';
 import { computeStats, type PlayerStats } from './economy';
 
@@ -643,5 +634,3 @@ export function equipBonusWeapon(p: PlayerEntity, weaponId: string): void {
     p.beamCooldowns[weaponId] ??= 0;
   }
 }
-
-export const patternOf = (e: EnemyEntity): MovePattern => e.def.pattern;
