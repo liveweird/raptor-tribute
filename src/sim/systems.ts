@@ -132,6 +132,7 @@ export function stepPlayers(world: World, dt: number, inputs: Record<string, Inp
         angle: -Math.PI / 2, // up-field
         weapon,
         owner: 'player',
+        shooterId: p.id,
         damageMult: p.stats.damageMult,
         rangeMult: p.stats.rangeMult,
         // Piercing Rounds draft: target penetration and shield piercing are
@@ -186,6 +187,7 @@ export function stepPlayers(world: World, dt: number, inputs: Record<string, Inp
               angle: -Math.PI / 2,
               weapon: drone,
               owner: 'player',
+              shooterId: p.id,
               damageMult: p.stats.damageMult,
               rangeMult: p.stats.rangeMult,
               shieldPierce: p.stats.shieldPierce,

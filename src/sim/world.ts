@@ -128,8 +128,12 @@ export const BOSS_SLOW_RULES_VERSION = 5;
 export const DAMAGE_REDUCTION_RULES_VERSION = 6;
 /** Projectile bombs detonate on their fuse, contact, or opposing fire. */
 export const PROJECTILE_BOMB_RULES_VERSION = 7;
+/** Player bullets record their shooter seat; hit effects use that seat's stats. */
+export const SHOOTER_RULES_VERSION = 8;
+/** AoE arming/detonation is segment-aware, and explosive blasts reach the boss. */
+export const SEGMENTED_AOE_RULES_VERSION = 9;
 /** Bump when simulation rules change; old replay traces use an older version. */
-export const SIM_RULES_VERSION = PROJECTILE_BOMB_RULES_VERSION;
+export const SIM_RULES_VERSION = SEGMENTED_AOE_RULES_VERSION;
 
 export interface Bullet {
   x: number;
@@ -140,6 +144,10 @@ export interface Bullet {
   radius: number;
   life: number;
   owner: 'player' | 'enemy';
+  /** Firing seat ('p1'/'p2') for player rounds, rules 8+. Enemy rounds and
+   *  legacy traces leave this unset; hit effects then fall back to the first
+   *  living seat, as earlier rules did. */
+  shooterId?: string;
   weaponId: string;
   /** Extra targets this round may pass through; 0 = dies on first hit,
    *  Infinity for weapons that pierce by definition. */

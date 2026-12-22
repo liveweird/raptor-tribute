@@ -26,6 +26,7 @@ import {
   MAX_PROPS,
   ROCK_DAMAGE,
   SEGMENT_ROLE_COLOR,
+  SHOOTER_RULES_VERSION,
   SIM_RULES_VERSION,
   SHIELD_PICKUP,
   SHIELD_REGEN_DELAY,
@@ -74,6 +75,7 @@ function bulletAt(
     life?: number;
     hp?: number;
     owner?: 'player' | 'enemy';
+    shooterId?: string;
     pierceLeft?: number;
     shieldPierce?: number;
   } = {},
@@ -88,6 +90,7 @@ function bulletAt(
     radius: 0.2,
     life: opts.life ?? 1,
     owner,
+    shooterId: opts.shooterId,
     weaponId: opts.weaponId ?? 'vulcan',
     pierceLeft: opts.pierceLeft ?? 0,
     shieldPierce: opts.shieldPierce ?? 0,
@@ -1051,6 +1054,168 @@ describe('vulcan specializations', () => {
   });
 });
 
+describe('segment-aware AoE (rules 9+)', () => {
+  /** A centipede parked head-up-field, tail at z = -dist, shields off. */
+  function parkedCentipede(world: World) {
+    const e = spawnEnemy(world, content.enemies.get('centipede')!, 0, 0, 1);
+    e.shield = 0;
+    e.maxShield = 0;
+    e.shieldRegen = 0;
+    e.armor = 0;
+    for (const s of e.segments) {
+      s.x = 0;
+      s.z = -s.dist;
+    }
+    world.props.length = 0;
+    return e;
+  }
+
+  it('mines arm on a rear segment, not just the head', () => {
+    const world = freshWorld();
+    disarm(world);
+    world.enemies.length = 0;
+    const e = parkedCentipede(world);
+    const before = e.segments.map((s) => s.hp);
+    bulletAt(world, 0, -4.25, 10, { weaponId: 'mine', life: 5 });
+
+    collide(world);
+
+    expect(world.bullets[0].dead).toBe(true);
+    expect(hasEvent(world, 'blast')).toBe(true);
+    expect(e.segments.at(-1)!.hp).toBeLessThan(before.at(-1)!);
+    expect(e.segments[0].hp).toBe(before[0]); // head was 4.25 away: untouched
+  });
+
+  it('mines keep head-only arming under rules 8', () => {
+    const world = freshWorld();
+    disarm(world);
+    world.enemies.length = 0;
+    const e = parkedCentipede(world);
+    const before = e.segments.map((s) => s.hp);
+    world.rulesVersion = SHOOTER_RULES_VERSION;
+    bulletAt(world, 0, -4.25, 10, { weaponId: 'mine', life: 5 });
+
+    collide(world);
+
+    expect(world.bullets[0].dead).toBe(false);
+    expect(hasEvent(world, 'blast')).toBe(false);
+    expect(e.segments.map((s) => s.hp)).toEqual(before);
+  });
+
+  // Only the tail is alive: segments sit 0.85 apart, so a live train would
+  // always put some piece inside direct-hit range of the shell.
+  function tailOnly(e: ReturnType<typeof parkedCentipede>): void {
+    for (const s of e.segments.slice(0, -1)) {
+      s.dead = true;
+      s.hp = 0;
+    }
+    e.hp = e.segments.at(-1)!.hp;
+  }
+
+  it('flak airbursts on a rear segment, not just the head', () => {
+    const world = freshWorld();
+    disarm(world);
+    world.enemies.length = 0;
+    const e = parkedCentipede(world);
+    tailOnly(e);
+    const rear = e.segments.at(-1)!;
+    const rearHp = rear.hp;
+    // 1.0 from the tail (inside its 2.2 + 0.45 trigger, outside direct-hit
+    // range) and 3.25 from the head (outside the head's trigger).
+    bulletAt(world, 0, -3.25, 10, { weaponId: 'flak' });
+
+    collide(world);
+
+    expect(world.bullets[0].dead).toBe(true);
+    expect(hasEvent(world, 'blast')).toBe(true);
+    expect(rear.hp).toBeLessThan(rearHp);
+  });
+
+  it('flak keeps head-only arming under rules 8', () => {
+    const world = freshWorld();
+    disarm(world);
+    world.enemies.length = 0;
+    const e = parkedCentipede(world);
+    tailOnly(e);
+    const rear = e.segments.at(-1)!;
+    const rearHp = rear.hp;
+    world.rulesVersion = SHOOTER_RULES_VERSION;
+    bulletAt(world, 0, -3.25, 10, { weaponId: 'flak' });
+
+    collide(world);
+
+    expect(world.bullets[0].dead).toBe(false);
+    expect(hasEvent(world, 'blast')).toBe(false);
+    expect(rear.hp).toBe(rearHp);
+  });
+
+  it('explosive vulcan blasts damage the boss', () => {
+    const world = freshWorld();
+    disarm(world);
+    world.run.draftLevels.explosive_rounds = 1;
+    refreshPlayerStats(world);
+    spawnBoss(world);
+    const boss = world.boss!;
+    boss.x = 0;
+    boss.z = -8;
+    boss.armor = 0;
+    boss.shield = 0;
+    boss.hp = boss.maxHp = 100_000;
+    const kill = spawnEnemy(world, content.enemies.get('wasp')!, 0, -8, 1);
+    kill.hp = 1;
+    bulletAt(world, kill.x, kill.z, 50);
+
+    // collide(), not tick(): stepBoss repositions the boss before collide.
+    collide(world);
+
+    expect(kill.dead).toBe(true);
+    expect(boss.hp).toBeLessThan(100_000);
+  });
+
+  it('explosive vulcan blasts spare the boss under rules 8', () => {
+    const world = freshWorld();
+    disarm(world);
+    world.run.draftLevels.explosive_rounds = 1;
+    refreshPlayerStats(world);
+    spawnBoss(world);
+    const boss = world.boss!;
+    boss.x = 0;
+    boss.z = -8;
+    boss.armor = 0;
+    boss.shield = 0;
+    boss.hp = boss.maxHp = 100_000;
+    const kill = spawnEnemy(world, content.enemies.get('wasp')!, 0, -8, 1);
+    kill.hp = 1;
+    world.rulesVersion = SHOOTER_RULES_VERSION;
+    bulletAt(world, kill.x, kill.z, 50);
+
+    collide(world);
+
+    expect(kill.dead).toBe(true);
+    expect(boss.hp).toBe(100_000);
+  });
+
+  it('explosive vulcan blasts damage the nearest segment, not the first living one', () => {
+    const world = freshWorld();
+    disarm(world);
+    world.run.draftLevels.explosive_rounds = 1;
+    refreshPlayerStats(world);
+    // The wasp must come first: the bullet dies on it, so the blast — not a
+    // direct hit — is what reaches the centipede's tail.
+    const kill = spawnEnemy(world, content.enemies.get('wasp')!, 0, -4.25, 1);
+    kill.hp = 1;
+    const e = parkedCentipede(world);
+    const before = e.segments.map((s) => s.hp);
+    bulletAt(world, 0, -4.25, 50);
+
+    tick(world, STEP);
+
+    expect(kill.dead).toBe(true);
+    expect(e.segments.at(-1)!.hp).toBeLessThan(before.at(-1)!);
+    expect(e.segments[0].hp).toBe(before[0]);
+  });
+});
+
 describe('weapon unlocks and drops', () => {
   it('unlocked weapons never auto-equip at launch', () => {
     const world = createWorld(7);
@@ -1620,6 +1785,55 @@ describe('wild weapons', () => {
     expect(b.hp).toBe(0); // energy round: cannot be intercepted
   });
 
+  it('a piercing round damages the boss only once while overlapping', () => {
+    const world = freshWorld();
+    disarm(world);
+    spawnBoss(world);
+    const boss = world.boss!;
+    boss.x = 0;
+    boss.z = 0;
+    boss.armor = 0;
+    boss.shield = 0;
+    boss.hp = boss.maxHp = 100_000;
+    bulletAt(world, 0, 0, 10, {
+      weaponId: 'railgun',
+      hp: 0,
+      pierceLeft: Number.POSITIVE_INFINITY,
+    });
+    const bullet = world.bullets[0];
+
+    collide(world);
+    expect(boss.hp).toBe(99_990);
+    expect(bullet.dead).toBe(false); // piercing rounds pass through
+    expect(bullet.hit).toContain(boss.id);
+
+    // Still parked inside the boss: the second pass must not re-damage it.
+    collide(world);
+    expect(boss.hp).toBe(99_990);
+  });
+
+  it('a finite-pierce round spends its pierce charge on the boss', () => {
+    const world = freshWorld();
+    disarm(world);
+    spawnBoss(world);
+    const boss = world.boss!;
+    boss.x = 0;
+    boss.z = 0;
+    boss.armor = 0;
+    boss.shield = 0;
+    boss.hp = boss.maxHp = 100_000;
+    bulletAt(world, 0, 0, 10, { pierceLeft: 1 });
+    const bullet = world.bullets[0];
+
+    collide(world);
+    expect(boss.hp).toBe(99_990);
+    expect(bullet.pierceLeft).toBe(0);
+    expect(bullet.dead).toBe(false);
+
+    collide(world);
+    expect(boss.hp).toBe(99_990); // recorded hit: no second bite
+  });
+
   it('flak shells airburst over a target and scorch the vicinity', () => {
     const world = freshWorld();
     disarm(world);
@@ -1879,6 +2093,55 @@ describe('two-player co-op', () => {
     tick(world, 0.5);
     expect(p2.credits).toBe(7);
     expect(p1.credits).toBe(0);
+  });
+
+  it("hit effects use the shooting seat's stats, not the first living seat", () => {
+    const world = coopWorld();
+    const [p1, p2] = world.players;
+    p1.stats.freezeChance = 0;
+    p2.stats.freezeChance = 1; // force the roll for seat two only
+    const e = spawnEnemy(world, content.enemies.get('wasp')!, 0, -5, 1);
+
+    bulletAt(world, e.x, e.z, 1, { hp: 0, shooterId: 'p2' });
+    collide(world);
+    expect(e.freezeT).toBeGreaterThan(0);
+  });
+
+  it("a seat without cryo does not freeze with another seat's draft", () => {
+    const world = coopWorld();
+    const [p1, p2] = world.players;
+    p1.stats.freezeChance = 0;
+    p2.stats.freezeChance = 1;
+    const e = spawnEnemy(world, content.enemies.get('wasp')!, 0, -5, 1);
+
+    bulletAt(world, e.x, e.z, 1, { hp: 0, shooterId: 'p1' });
+    collide(world);
+    expect(e.freezeT).toBe(0);
+  });
+
+  it('spawnVolley records the shooter only under current rules', () => {
+    const world = coopWorld();
+    const weapon = content.weapons.get('vulcan')!;
+    spawnVolley(world, {
+      x: 0,
+      z: 0,
+      angle: -Math.PI / 2,
+      weapon,
+      owner: 'player',
+      shooterId: 'p2',
+    });
+    expect(world.bullets[0].shooterId).toBe('p2');
+
+    world.rulesVersion = 7; // pre-shooter rules: legacy fallback must stay
+    spawnVolley(world, {
+      x: 0,
+      z: 0,
+      angle: -Math.PI / 2,
+      weapon,
+      owner: 'player',
+      shooterId: 'p2',
+    });
+    expect(world.bullets.at(-1)!.shooterId).toBeUndefined();
   });
 
   it('friendly fire is off: a fuel blast never scorches a co-op seat', () => {

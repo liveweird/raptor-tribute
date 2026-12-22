@@ -35,6 +35,7 @@ import {
   POISON_DURATION,
   POWERUP_CAP,
   PROJECTILE_BOMB_RULES_VERSION,
+  SEGMENTED_AOE_RULES_VERSION,
   SHIELD_PICKUP,
   SHIELD_REGEN_DELAY,
   SPEED_DURATION,
@@ -69,6 +70,14 @@ const ORBIT_RATE = 2.6;
 const ORBIT_HIT_CD = 0.35;
 
 const behaviorOf = (b: Bullet): string => content.weapons.get(b.weaponId)?.behavior ?? 'standard';
+
+/** The seat whose draft stats a hit should use: the bullet's recorded
+ *  shooter (rules 8+), or — for legacy bullets with no shooter — the first
+ *  living seat, as earlier rules did. The shooter need not still be alive:
+ *  a round already in flight keeps its firing seat's stats. */
+const shooterOf = (world: World, bullet: Bullet): PlayerEntity | undefined =>
+  (bullet.shooterId ? world.players.find((pl) => pl.id === bullet.shooterId) : undefined) ??
+  world.players.find((pl) => pl.alive);
 const isProjectileBomb = (world: World, b: Bullet): boolean =>
   behaviorOf(b) === 'bomb' && world.rulesVersion >= PROJECTILE_BOMB_RULES_VERSION;
 
@@ -313,6 +322,62 @@ export function damageEnemyPart(
   const s = e.segments.find((seg) => !seg.dead);
   if (!s) return 0;
   return damageSegment(world, e, s, damage, shieldPierce);
+}
+
+/**
+ * True when a blast trigger radius reaches an enemy. Rules 9+ test each
+ * living segment (as projectile bombs do); older rules test the head only.
+ */
+function aoeReachesEnemy(
+  world: World,
+  e: EnemyEntity,
+  x: number,
+  z: number,
+  trigger: number,
+): boolean {
+  if (e.segments.length === 0 || world.rulesVersion < SEGMENTED_AOE_RULES_VERSION) {
+    const r = trigger + e.def.radius;
+    return (e.x - x) ** 2 + (e.z - z) ** 2 <= r * r;
+  }
+  return e.segments.some((s) => {
+    if (s.dead) return false;
+    const r = trigger + s.def.radius;
+    return (s.x - x) ** 2 + (s.z - z) ** 2 <= r * r;
+  });
+}
+
+/**
+ * Damage the part of an enemy an AoE blast should land on, or `null` when
+ * no part lies inside the blast radius. Rules 9+ pick the nearest living
+ * segment in range; older rules keep the head check and first-living-
+ * segment fallback of `damageEnemyPart`.
+ */
+function damageAoEEnemy(
+  world: World,
+  e: EnemyEntity,
+  x: number,
+  z: number,
+  radius: number,
+  damage: number,
+  shieldPierce = 0,
+): number | null {
+  if (e.segments.length === 0 || world.rulesVersion < SEGMENTED_AOE_RULES_VERSION) {
+    const r = radius + e.def.radius;
+    if ((e.x - x) ** 2 + (e.z - z) ** 2 > r * r) return null;
+    return damageEnemyPart(world, e, damage, shieldPierce);
+  }
+  let target: SegmentState | null = null;
+  let nearest = Number.POSITIVE_INFINITY;
+  for (const s of e.segments) {
+    if (s.dead) continue;
+    const r = radius + s.def.radius;
+    const distance = (s.x - x) ** 2 + (s.z - z) ** 2;
+    if (distance > r * r || distance >= nearest) continue;
+    nearest = distance;
+    target = s;
+  }
+  if (!target) return null;
+  return damageSegment(world, e, target, damage, shieldPierce);
 }
 
 export function damageProp(world: World, p: PropEntity, damage: number): number {
@@ -703,7 +768,7 @@ export function collide(world: World): void {
           break;
         }
         if (bullet.owner === 'player') {
-          const shooter = world.players.find((pl) => pl.alive);
+          const shooter = shooterOf(world, bullet);
           if (shooter) {
             applyPlayerHitEffects(
               world,
@@ -739,7 +804,7 @@ export function collide(world: World): void {
         break;
       } // armor deflects the round
       if (bullet.owner === 'player') {
-        const shooter = world.players.find((pl) => pl.alive);
+        const shooter = shooterOf(world, bullet);
         // Unsegmented hits already had Vulcan effects in every ruleset.
         if (shooter) applyPlayerHitEffects(world, shooter, e, bullet, true);
       }
@@ -770,7 +835,7 @@ export function collide(world: World): void {
         dealt,
       });
       // Cryo Rounds hold the boss for a beat: heavy frames, short grip.
-      const shooter = world.players.find((pl) => pl.alive);
+      const shooter = shooterOf(world, bullet);
       if (
         shooter &&
         shooter.stats.freezeChance > 0 &&
@@ -779,7 +844,15 @@ export function collide(world: World): void {
         boss.freezeT = BOSS_FREEZE;
         world.events.push({ t: 'freeze', x: boss.x, z: boss.z });
       }
-      if (dealt === 0 || bullet.pierceLeft <= 0) bullet.dead = true;
+      if (dealt === 0 || bullet.pierceLeft <= 0) {
+        bullet.dead = true;
+      } else {
+        // Record the hit and spend one pierce charge, as the enemy branches
+        // do — otherwise a piercing round re-damages the boss every tick
+        // while it overlaps the boss's hitbox.
+        bullet.pierceLeft--;
+        bullet.hit.push(boss.id);
+      }
       continue;
     }
   }
@@ -857,11 +930,28 @@ function vulcanBlast(world: World, x: number, z: number, damage: number, shieldP
   world.events.push({ t: 'blast', x, z, radius: EXPLOSIVE_RADIUS, color: '#ffa502' });
   for (const e of world.enemies) {
     if (e.dead) continue;
-    const r = EXPLOSIVE_RADIUS + e.def.radius;
-    if ((e.x - x) ** 2 + (e.z - z) ** 2 > r * r) continue;
-    const dealt = damageEnemyPart(world, e, damage, shieldPierce);
-    if (dealt > 0) {
+    const dealt = damageAoEEnemy(world, e, x, z, EXPLOSIVE_RADIUS, damage, shieldPierce);
+    if (dealt !== null && dealt > 0) {
       world.events.push({ t: 'hit', x, z, color: '#ffa502', target: 'enemy', dealt });
+    }
+  }
+  // Rules 9+: explosive blasts reach the boss, like every other AoE.
+  // Props stay excluded — no AoE damages cover.
+  if (world.rulesVersion >= SEGMENTED_AOE_RULES_VERSION) {
+    const boss = world.boss;
+    if (boss && !boss.dead) {
+      const r = EXPLOSIVE_RADIUS + boss.def.radius;
+      if ((boss.x - x) ** 2 + (boss.z - z) ** 2 <= r * r) {
+        const dealt = damageBoss(world, boss, damage, shieldPierce);
+        world.events.push({
+          t: 'hit',
+          x: boss.x,
+          z: boss.z,
+          color: '#ffa502',
+          target: 'boss',
+          dealt,
+        });
+      }
     }
   }
 }
@@ -982,8 +1072,7 @@ function mineArmed(world: World, mine: Bullet): boolean {
   }
   for (const e of world.enemies) {
     if (e.dead) continue;
-    const r = MINE_TRIGGER + e.def.radius;
-    if ((e.x - mine.x) ** 2 + (e.z - mine.z) ** 2 <= r * r) return true;
+    if (aoeReachesEnemy(world, e, mine.x, mine.z, MINE_TRIGGER)) return true;
   }
   const boss = world.boss;
   if (boss && !boss.dead) {
@@ -1009,9 +1098,16 @@ function detonateMine(world: World, mine: Bullet): void {
   }
   for (const e of world.enemies) {
     if (e.dead) continue;
-    const r = MINE_BLAST + e.def.radius;
-    if ((e.x - mine.x) ** 2 + (e.z - mine.z) ** 2 > r * r) continue;
-    const dealt = damageEnemyPart(world, e, mine.damage, mine.shieldPierce);
+    const dealt = damageAoEEnemy(
+      world,
+      e,
+      mine.x,
+      mine.z,
+      MINE_BLAST,
+      mine.damage,
+      mine.shieldPierce,
+    );
+    if (dealt === null) continue;
     world.events.push({ t: 'hit', x: e.x, z: e.z, color: mine.color, target: 'enemy', dealt });
   }
   const boss = world.boss;
@@ -1117,8 +1213,7 @@ function nearestLivingPlayer(world: World, x: number, z: number): PlayerEntity |
 function flakArmed(world: World, flak: Bullet): boolean {
   for (const e of world.enemies) {
     if (e.dead) continue;
-    const r = FLAK_TRIGGER + e.def.radius;
-    if ((e.x - flak.x) ** 2 + (e.z - flak.z) ** 2 <= r * r) return true;
+    if (aoeReachesEnemy(world, e, flak.x, flak.z, FLAK_TRIGGER)) return true;
   }
   const boss = world.boss;
   if (boss && !boss.dead) {
@@ -1134,10 +1229,16 @@ function detonateFlak(world: World, flak: Bullet): void {
   world.events.push({ t: 'blast', x: flak.x, z: flak.z, radius: FLAK_BLAST, color: flak.color });
   for (const e of world.enemies) {
     if (e.dead) continue;
-    const r = FLAK_BLAST + e.def.radius;
-    if ((e.x - flak.x) ** 2 + (e.z - flak.z) ** 2 > r * r) continue;
-    const dealt = damageEnemyPart(world, e, flak.damage, flak.shieldPierce);
-    if (dealt > 0) {
+    const dealt = damageAoEEnemy(
+      world,
+      e,
+      flak.x,
+      flak.z,
+      FLAK_BLAST,
+      flak.damage,
+      flak.shieldPierce,
+    );
+    if (dealt !== null && dealt > 0) {
       world.events.push({
         t: 'hit',
         x: flak.x,

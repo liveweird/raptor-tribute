@@ -25,6 +25,7 @@ import {
   HANGAR_RULES_VERSION,
   MISSILE_RULES_VERSION,
   PROJECTILE_BOMB_RULES_VERSION,
+  SHOOTER_RULES_VERSION,
   SIM_RULES_VERSION,
   WEAPON_FIX_RULES_VERSION,
 } from './world';
@@ -287,6 +288,7 @@ function omitVersionedField(
   rulesVersion: number,
 ): boolean {
   if (key === 'damageReduction') return rulesVersion < DAMAGE_REDUCTION_RULES_VERSION;
+  if (key === 'shooterId') return rulesVersion < SHOOTER_RULES_VERSION;
   if (rulesVersion >= HANGAR_RULES_VERSION) return false;
   // The pending-launch queue is transient in normal traces, but it still had
   // to be absent from the shield-era canonical field set.
@@ -553,8 +555,9 @@ function validateReplayTrace(data: ReplayData): boolean {
   // 0 predates shields/beams; 1 is the shield/beam ruleset; 2 adds hangar
   // launches; 3 tunes missiles, rockets, and homing; 4 corrects segmented
   // Vulcan effects and beam damage scaling; 5 slows rather than freezes bosses;
-  // 6 adds Reactive Armor; 7 adds timed projectile bombs. Keep every released
-  // ruleset replayable.
+  // 6 adds Reactive Armor; 7 adds timed projectile bombs; 8 records the
+  // shooter seat on player bullets; 9 makes AoE segment-aware and lets
+  // explosive blasts reach the boss. Keep every released ruleset replayable.
   const supportedRules = new Set([
     0,
     1,

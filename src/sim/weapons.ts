@@ -7,6 +7,7 @@ import type { Weapon } from '../content/schemas';
 import {
   MISSILE_RULES_VERSION,
   PROJECTILE_BOMB_RULES_VERSION,
+  SHOOTER_RULES_VERSION,
   type Bullet,
   type World,
 } from './world';
@@ -18,6 +19,8 @@ export interface VolleyOpts {
   angle: number;
   weapon: Weapon;
   owner: 'player' | 'enemy';
+  /** Player seat firing this volley (recorded on the bullet, rules 8+). */
+  shooterId?: string;
   damageMult?: number;
   /** Projectile lifetime multiplier (Range Finder draft). */
   rangeMult?: number;
@@ -63,6 +66,9 @@ function makeBullet(
     radius: size,
     life: w.life * (fixedFuse ? 1 : (opts.rangeMult ?? 1)),
     owner: opts.owner,
+    // Only rules 8+ record the shooter: earlier traces must keep the
+    // first-living-seat fallback in collide() to replay identically.
+    shooterId: world.rulesVersion >= SHOOTER_RULES_VERSION ? opts.shooterId : undefined,
     weaponId: w.id,
     pierceLeft: w.pierce ? Number.POSITIVE_INFINITY : (opts.pierceLeft ?? 0),
     shieldPierce: w.shieldPierce + (opts.owner === 'player' ? (opts.shieldPierce ?? 0) : 0),
