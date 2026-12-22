@@ -105,6 +105,7 @@ sim state + an event queue and never mutate the simulation.
 - `BACKLOG.md` — persistent parking lot with tags
 - `CHANGELOG.md` — SemVer release history (tags on GitHub)
 - `docs/CONTENT.md` — how to add biomes, ships, weapons, enemies, bosses
+- `docs/RELAY.md` — the online co-op wire protocol and host arbitration
 
 ## Quality gates
 
