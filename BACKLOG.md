@@ -14,7 +14,7 @@ Done items get removed (history lives in CHANGELOG / git tags).
 - [new] Split `combat.ts` (1185 lines) by responsibility (bullets / damage / loot / detonations) and `collide()` by bullet behavior instead of one long function.
 
 - [new] Consolidate the three replay draft handlers and the `fallbackOrder` retry in `replayMissionWithFallbackOrder` (1064 lines); decide a legacy-replay sunset (47 `rulesVersion` branches today) — needs an owner decision on dropping old rulesets.
-- [new] UI/audio test coverage: HUD/shop/screens are 0% today; extract pure helpers or add jsdom tests, then raise the global coverage floor.
+
 - [new] Split the 1958-line `tests/sim.test.ts` by feature and share the duplicated helpers (`NO_INPUT`, `bulletAt`, `tick`, `freshWorld`, `disarm`) across test files.
 - [new] Test online arbitration end-to-end at the `Game` level (host-arbitrated pause/draft/buy/continue/retry) and lockstep hash-desync handling, beyond the fake-socket `OnlineSession` tests.
 - [new] Perf budget in CI for `collide()` / `interceptShots()` (currently O(bullets × enemies)); spatial hash only if profiling shows it matters.

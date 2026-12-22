@@ -6,6 +6,17 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.46.0] - 2026-12-23
+
+### Changed
+
+- UI and audio now have test coverage: jsdom tests for HUD, shop,
+  screens, online lobby, and button-key handling; pure sequencer
+  helpers extracted from `AudioEngine` (chord/arp/bass/hat shapes,
+  step timing) plus pre-unlock no-op safety. Coverage floors raised
+  (global 65/60/70/66; new `src/ui` floor 85/65/85/85). Audio's
+  WebAudio paths remain smoke-test-only.
+
 ## [0.45.3] - 2026-12-23
 
 ### Changed
