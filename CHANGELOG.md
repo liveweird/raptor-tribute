@@ -6,6 +6,16 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.45.3] - 2026-12-23
+
+### Changed
+
+- Enemy/boss firing and boss movement deduplicated: boss phases now
+  move through a shared `moveBoss` in `movement.ts` (entry glide,
+  spline sampling, sine weave), and enemy bodies, segment guns, and
+  bosses all fire through shared `fireAimedVolley`/`stepBurst`
+  helpers. Pure refactor: no behavior or rules-version change.
+
 ## [0.45.2] - 2026-12-22
 
 ### Changed

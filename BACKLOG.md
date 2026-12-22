@@ -12,7 +12,7 @@ Done items get removed (history lives in CHANGELOG / git tags).
 - [new] Split `Game` (984 lines) into loop / persistence / online-controller / shop-draft application; add state-machine tests for the extracted pieces.
 - [new] `noUncheckedIndexedAccess` pass (604 errors today, mostly in `game.ts` / `audio.ts`) — do it with the `Game` split, not before; evaluate `exactOptionalPropertyTypes` in the same pass.
 - [new] Split `combat.ts` (1185 lines) by responsibility (bullets / damage / loot / detonations) and `collide()` by bullet behavior instead of one long function.
-- [new] Deduplicate enemy/boss burst firing and boss sine/spline movement — reuse `movement.ts`/`movePatterned` for bosses instead of re-implementing them in `systems.ts`.
+
 - [new] Consolidate the three replay draft handlers and the `fallbackOrder` retry in `replayMissionWithFallbackOrder` (1064 lines); decide a legacy-replay sunset (47 `rulesVersion` branches today) — needs an owner decision on dropping old rulesets.
 - [new] UI/audio test coverage: HUD/shop/screens are 0% today; extract pure helpers or add jsdom tests, then raise the global coverage floor.
 - [new] Split the 1958-line `tests/sim.test.ts` by feature and share the duplicated helpers (`NO_INPUT`, `bulletAt`, `tick`, `freshWorld`, `disarm`) across test files.
