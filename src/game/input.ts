@@ -138,6 +138,16 @@ export class InputManager {
   challengeToggle(): boolean {
     return this.consume(['KeyX']);
   }
+
+  /** Title-screen screen-shake toggle (H), consume-once. */
+  shakeToggle(): boolean {
+    return this.consume(['KeyH']);
+  }
+
+  /** Title-screen reduced-flashes toggle (F), consume-once. */
+  flashToggle(): boolean {
+    return this.consume(['KeyF']);
+  }
   /** Per-pad previous button states, for edge detection. */
   private padPrev = new Map<number, boolean[]>();
   /** Buttons pressed this frame across all pads (edge-triggered globals). */

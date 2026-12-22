@@ -227,6 +227,16 @@ describe('InputManager keyboard', () => {
     expect(input.confirm()).toBe(false);
   });
 
+  it('shake and flash toggles are consume-once', () => {
+    const { input, key } = setup();
+    key('keydown', 'KeyH');
+    expect(input.shakeToggle()).toBe(true);
+    expect(input.shakeToggle()).toBe(false);
+    key('keydown', 'KeyF');
+    expect(input.flashToggle()).toBe(true);
+    expect(input.flashToggle()).toBe(false);
+  });
+
   it('detach stops listening', () => {
     const { input, key } = setup();
     input.detach();

@@ -17,6 +17,8 @@ export class Screens {
   private shipRow: HTMLElement;
   private loadoutRow: HTMLElement;
   private challengeRow: HTMLElement;
+  private shakeRow: HTMLElement;
+  private flashRow: HTMLElement;
   private notice: HTMLElement;
   private noticeTimer: number | undefined;
   private onDraft: ((id: string) => void) | undefined;
@@ -35,6 +37,8 @@ export class Screens {
       <div class="hangar-row loadouts" role="group" aria-label="Loadout"></div>
       <div class="hangar-row challenges" role="group" aria-label="Challenge"></div>
       <p class="coop-row">2P CO-OP — C</p>
+      <p class="access-row shake-row">SCREEN SHAKE — H</p>
+      <p class="access-row flash-row">REDUCED FLASHES — F</p>
       <button class="online-open" type="button">ONLINE CO-OP — ROOM CODE</button>
       <p class="press">PRESS <b>ENTER</b> TO LAUNCH</p>
       <div class="controls">
@@ -47,6 +51,8 @@ export class Screens {
         <span>LOADOUT — B</span>
         <span>CHALLENGE — X</span>
         <span>CO-OP — C (P2: arrows + ,/./;)</span>
+        <span>SCREEN SHAKE — H</span>
+        <span>REDUCED FLASHES — F</span>
         <span>ONLINE — O / ROOM CODE</span>
         <span>PAUSE — P / START</span>
         <span>MUTE — M</span>
@@ -58,10 +64,14 @@ export class Screens {
     this.shipRow = this.title.querySelector('.hangar-row.ships')!;
     this.loadoutRow = this.title.querySelector('.hangar-row.loadouts')!;
     this.challengeRow = this.title.querySelector('.hangar-row.challenges')!;
+    this.shakeRow = this.title.querySelector('.shake-row')!;
+    this.flashRow = this.title.querySelector('.flash-row')!;
     this.notice = this.title.querySelector('.notice')!;
     this.title.querySelector('.online-open')!.addEventListener('click', () => onOnline?.());
     parent.appendChild(this.title);
     this.setDifficulty('pilot');
+    this.setShake(true);
+    this.setFlashReduced(false);
 
     this.pause = document.createElement('div');
     this.pause.className = 'screen pause hidden';
@@ -115,6 +125,18 @@ export class Screens {
   setCoop(on: boolean): void {
     this.coopRow.classList.toggle('on', on);
     this.coopRow.textContent = on ? '2P CO-OP — ON' : '2P CO-OP — C';
+  }
+
+  /** Light the screen-shake toggle on the title. */
+  setShake(on: boolean): void {
+    this.shakeRow.classList.toggle('on', on);
+    this.shakeRow.textContent = on ? 'SCREEN SHAKE — ON' : 'SCREEN SHAKE — H';
+  }
+
+  /** Light the reduced-flashes toggle on the title. */
+  setFlashReduced(on: boolean): void {
+    this.flashRow.classList.toggle('on', on);
+    this.flashRow.textContent = on ? 'REDUCED FLASHES — ON' : 'REDUCED FLASHES — F';
   }
 
   /** Highlight the chosen hull and loadout kit on the title hangar rows. */

@@ -69,6 +69,7 @@ const REPLAY_KEY = 'raptor.replay.v1';
 const DIFFICULTY_KEY = 'raptor.difficulty.v1';
 /** localStorage key for the hangar: hull + loadout picks. */
 const HANGAR_KEY = 'raptor.hangar.v1';
+const ACCESSIBILITY_KEY = 'raptor.accessibility.v1';
 
 export class Game {
   private world: World;
@@ -106,6 +107,9 @@ export class Game {
   private hangarLoadout = 'standard';
   /** Title-screen challenge pick; Standard until changed. */
   private challengeId = 'standard';
+  /** Accessibility toggles, carried between sessions. */
+  private shakeEnabled = true;
+  private flashReduced = false;
   /** Trace of the mission in flight (bug-report fodder). */
   private recorder: ReplayRecorder | null = null;
   /** Seed of the run in flight; replays are keyed to it. */
@@ -135,6 +139,7 @@ export class Game {
     });
     this.restoreDifficulty();
     this.restoreHangar();
+    this.restoreAccessibility();
     this.hud.setVisible(false);
     this.screens.showTitle();
 
@@ -216,6 +221,20 @@ export class Game {
           const i = ids.indexOf(this.challengeId);
           this.challengeId = ids[(i + 1) % ids.length];
           this.screens.setChallenge(this.challengeId);
+          this.audio.ui();
+        }
+        if (this.input.shakeToggle()) {
+          this.shakeEnabled = !this.shakeEnabled;
+          this.vfx.setShakeEnabled(this.shakeEnabled);
+          this.screens.setShake(this.shakeEnabled);
+          this.saveAccessibility();
+          this.audio.ui();
+        }
+        if (this.input.flashToggle()) {
+          this.flashReduced = !this.flashReduced;
+          this.vfx.setFlashReduced(this.flashReduced);
+          this.screens.setFlashReduced(this.flashReduced);
+          this.saveAccessibility();
           this.audio.ui();
         }
         if (this.input.confirm()) this.beginRun();
@@ -974,6 +993,36 @@ export class Game {
       );
     } catch {
       // Storage unavailable: the hangar just won't persist.
+    }
+  }
+
+  /** Pick up the accessibility toggles from the last session, if any. */
+  private restoreAccessibility(): void {
+    try {
+      const raw = localStorage.getItem(ACCESSIBILITY_KEY);
+      if (raw) {
+        const saved = JSON.parse(raw) as { shake?: boolean; flashReduced?: boolean };
+        if (typeof saved.shake === 'boolean') this.shakeEnabled = saved.shake;
+        if (typeof saved.flashReduced === 'boolean') this.flashReduced = saved.flashReduced;
+      }
+    } catch {
+      // Storage unavailable or corrupt: defaults stay on.
+    }
+    this.vfx.setShakeEnabled(this.shakeEnabled);
+    this.vfx.setFlashReduced(this.flashReduced);
+    this.screens.setShake(this.shakeEnabled);
+    this.screens.setFlashReduced(this.flashReduced);
+  }
+
+  /** Remember the accessibility toggles for the next session. */
+  private saveAccessibility(): void {
+    try {
+      localStorage.setItem(
+        ACCESSIBILITY_KEY,
+        JSON.stringify({ shake: this.shakeEnabled, flashReduced: this.flashReduced }),
+      );
+    } catch {
+      // Storage unavailable: the toggles just won't persist.
     }
   }
 

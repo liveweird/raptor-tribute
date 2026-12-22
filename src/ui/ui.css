@@ -719,6 +719,23 @@ input:focus-visible {
   opacity: 1;
 }
 
+.access-row {
+  margin: 8px 0 0;
+  padding: 5px 9px;
+  border-left: 2px solid var(--line);
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  opacity: 0.72;
+}
+
+.access-row.on {
+  border-left-color: #7efad9;
+  color: #7efad9;
+  opacity: 1;
+}
+
 .online-open,
 .online-controls button,
 .online-back {

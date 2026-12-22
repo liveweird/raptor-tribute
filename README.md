@@ -73,7 +73,8 @@ In local co-op, P1 keeps WASD only and P2 takes the arrows (see
 | Mute     | `M`                        |
 
 Title screen: difficulty `←` `→` / `1`–`3`, hull `V`, loadout `B`,
-challenge `X`, local co-op `C`, online co-op `O`, replay check `R`.
+challenge `X`, local co-op `C`, online co-op `O`, replay check `R`,
+screen shake `H`, reduced flashes `F` (persisted).
 Online guest: arrows + numpad `1`/`2`/`3` (or `,` / `.` / `;`) for
 fire / alt fire / power-up.
 

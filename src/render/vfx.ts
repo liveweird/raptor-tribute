@@ -32,6 +32,10 @@ export class Vfx {
   private rings: RingSlot[] = [];
   private trauma = 0;
   private t = 0;
+  /** Accessibility toggles (title screen, persisted): shake off means no
+   *  trauma ever accumulates; reduced flashes dim lights and rings. */
+  private shakeEnabled = true;
+  private flashReduced = false;
 
   constructor(scene: THREE.Scene) {
     this.particles = new ParticleSystem(scene);
@@ -63,6 +67,7 @@ export class Vfx {
   }
 
   private flashLight(x: number, z: number, color: string, power: number, ttl: number): void {
+    if (this.flashReduced) power *= 0.25;
     // Reuse the dimmest slot so big moments always get a light.
     let slot = this.lights[0];
     for (const l of this.lights) if (l.light.intensity < slot.light.intensity) slot = l;
@@ -82,6 +87,7 @@ export class Vfx {
     start = 0.6,
     alpha = 0.95,
   ): void {
+    if (this.flashReduced) alpha *= 0.35;
     let slot = this.rings[0];
     for (const r of this.rings) if (r.ttl < slot.ttl) slot = r;
     slot.mesh.visible = true;
@@ -94,7 +100,19 @@ export class Vfx {
     (slot.mesh.userData as { grow?: number }).grow = grow;
   }
 
+  /** Accessibility: turn camera shake off (trauma stops accumulating). */
+  setShakeEnabled(on: boolean): void {
+    this.shakeEnabled = on;
+    if (!on) this.trauma = 0;
+  }
+
+  /** Accessibility: dim flash lights and shockwave rings. */
+  setFlashReduced(on: boolean): void {
+    this.flashReduced = on;
+  }
+
   addTrauma(amount: number): void {
+    if (!this.shakeEnabled) return;
     this.trauma = Math.min(1, this.trauma + amount);
   }
 
@@ -286,6 +304,7 @@ export class Vfx {
 
   /** Camera offset from trauma-squared shake. */
   shakeOffset(): { x: number; y: number; z: number } {
+    if (!this.shakeEnabled) return { x: 0, y: 0, z: 0 };
     const amp = this.trauma * this.trauma * 0.8;
     if (amp <= 0.001) return { x: 0, y: 0, z: 0 };
     return {
