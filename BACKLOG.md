@@ -7,8 +7,6 @@ Done items get removed (history lives in CHANGELOG / git tags).
 
 ## Fun milestones
 
-- [new] Rework the game interface into a polished cockpit: refine the HUD, title/lobby, shop, and draft screens with clearer hierarchy, typography, spacing, focus states, and responsive layouts.
-
 ## Tech
 
 ## Parked

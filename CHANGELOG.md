@@ -6,6 +6,22 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.43.0] - 2026-12-22
+
+### Changed
+
+- Reworked the HUD, title and online lobby, refit shop, and draft screens into
+  a responsive cockpit-style interface with clearer hierarchy, typography,
+  spacing, and keyboard focus states.
+- Added pointer and keyboard activation for shop and draft cards while
+  preserving existing shortcuts, online actions, simulation, and replay behavior.
+
+### Fixed
+
+- Kept focused online lobby controls and pause transitions from interfering
+  with room launch and shop actions.
+- Prevented boss and weapon HUD panels from overlapping at narrow widths.
+
 ## [0.42.0] - 2026-12-22
 
 ### Added

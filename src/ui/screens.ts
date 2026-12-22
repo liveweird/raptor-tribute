@@ -3,6 +3,7 @@
  */
 import { content } from '../content/registry';
 import type { World } from '../sim/world';
+import { keepButtonKeysFromGame } from './keyboard';
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
 
@@ -18,17 +19,21 @@ export class Screens {
   private challengeRow: HTMLElement;
   private notice: HTMLElement;
   private noticeTimer: number | undefined;
+  private onDraft: ((id: string) => void) | undefined;
 
-  constructor(parent: HTMLElement, onOnline?: () => void) {
+  constructor(parent: HTMLElement, onOnline?: () => void, onDraft?: (id: string) => void) {
+    this.onDraft = onDraft;
     this.title = document.createElement('div');
     this.title.className = 'screen title';
+    this.title.tabIndex = -1;
+    this.title.setAttribute('aria-label', 'Raptor Tribute');
     this.title.innerHTML = `
       <h1>RAPTOR<br/>TRIBUTE</h1>
       <p class="tag">a vertical-slice tribute to Raptor &amp; Tyrian</p>
-      <div class="diff-row"></div>
-      <div class="hangar-row ships"></div>
-      <div class="hangar-row loadouts"></div>
-      <div class="hangar-row challenges"></div>
+      <div class="diff-row" role="group" aria-label="Difficulty"></div>
+      <div class="hangar-row ships" role="group" aria-label="Hull"></div>
+      <div class="hangar-row loadouts" role="group" aria-label="Loadout"></div>
+      <div class="hangar-row challenges" role="group" aria-label="Challenge"></div>
       <p class="coop-row">2P CO-OP — C</p>
       <button class="online-open" type="button">ONLINE CO-OP — ROOM CODE</button>
       <p class="press">PRESS <b>ENTER</b> TO LAUNCH</p>
@@ -47,7 +52,7 @@ export class Screens {
         <span>MUTE — M</span>
         <span>REPLAY CHECK — R</span>
       </div>
-      <p class="notice hidden"></p>`;
+      <p class="notice hidden" role="status" aria-live="polite"></p>`;
     this.diffRow = this.title.querySelector('.diff-row')!;
     this.coopRow = this.title.querySelector('.coop-row')!;
     this.shipRow = this.title.querySelector('.hangar-row.ships')!;
@@ -72,10 +77,18 @@ export class Screens {
     this.draft = document.createElement('div');
     this.draft.className = 'screen draft hidden';
     parent.appendChild(this.draft);
+    for (const screen of [this.title, this.pause, this.over, this.draft]) {
+      screen.addEventListener('keydown', keepButtonKeysFromGame);
+    }
   }
 
   showTitle(): void {
     this.title.classList.remove('hidden');
+  }
+
+  /** Focus the title container so Enter remains the global launch shortcut. */
+  focusTitle(): void {
+    this.title.focus({ preventScroll: true });
   }
 
   /** Transient one-liner on the title screen (replay verification etc.). */
@@ -134,10 +147,20 @@ export class Screens {
   }
 
   hideAll(): void {
+    const active = document.activeElement;
     this.title.classList.add('hidden');
     this.pause.classList.add('hidden');
     this.over.classList.add('hidden');
     this.draft.classList.add('hidden');
+    if (
+      active instanceof HTMLElement &&
+      (this.title.contains(active) ||
+        this.pause.contains(active) ||
+        this.over.contains(active) ||
+        this.draft.contains(active))
+    ) {
+      active.blur();
+    }
   }
 
   showPause(on: boolean): void {
@@ -158,6 +181,11 @@ export class Screens {
 
   /** Pick-1-of-3 rogue-lite draft offer. */
   showDraft(options: readonly string[], levels: Record<string, number>, level: number): void {
+    const active = document.activeElement;
+    const focusedId =
+      active instanceof HTMLElement && this.draft.contains(active)
+        ? active.dataset.draftId
+        : undefined;
     const cards = options
       .map((id, i) => {
         const d = content.drafts.get(id);
@@ -166,22 +194,32 @@ export class Screens {
         const tier = lvl > 0 ? ROMAN[lvl - 1] : '—';
         const next = ROMAN[lvl] ?? 'MAX';
         return `
-          <div class="draft-card">
-            <div class="draft-key">${i + 1}</div>
-            <h3>${d.name}</h3>
-            <p class="draft-tier">TIER ${tier} → ${next}</p>
-            <p class="draft-desc">${d.desc}</p>
-          </div>`;
+          <button type="button" class="draft-card" data-draft-id="${id}">
+            <span class="draft-key">${i + 1}</span>
+            <span class="draft-name">${d.name}</span>
+            <span class="draft-tier">TIER ${tier} → ${next}</span>
+            <span class="draft-desc">${d.desc}</span>
+          </button>`;
       })
       .join('');
     this.draft.innerHTML = `
       <h2>LEVEL ${level} — SYSTEMS ONLINE</h2>
-      <p class="press">CHOOSE ONE — PRESS <b>1 / 2 / 3</b></p>
+      <p class="press">CHOOSE ONE — PRESS <b>1 / 2 / 3</b> OR SELECT A CARD</p>
       <div class="draft-row">${cards}</div>`;
+    const draftCards = Array.from(this.draft.querySelectorAll<HTMLButtonElement>('.draft-card'));
+    for (const card of draftCards) {
+      const id = card.dataset.draftId;
+      if (id) card.addEventListener('click', () => this.onDraft?.(id));
+    }
     this.draft.classList.remove('hidden');
+    const focusTarget =
+      draftCards.find((card) => card.dataset.draftId === focusedId) ?? draftCards[0];
+    focusTarget?.focus({ preventScroll: true });
   }
 
   hideDraft(): void {
+    const active = document.activeElement;
     this.draft.classList.add('hidden');
+    if (active instanceof HTMLElement && this.draft.contains(active)) active.blur();
   }
 }

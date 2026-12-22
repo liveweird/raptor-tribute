@@ -77,7 +77,7 @@ export class Hud {
         <div class="bar boss-bar"><div class="fill"></div></div>
       </div>
       <div class="hud-corner hud-bl"><div class="hud-weapons"></div></div>
-      <div class="hud-message"></div>
+      <div class="hud-message" role="status" aria-live="polite"></div>
       <div class="hud-vignette"></div>`;
     parent.appendChild(this.root);
 

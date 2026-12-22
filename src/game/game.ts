@@ -117,9 +117,13 @@ export class Game {
       onBuy: (i) => this.requestBuy(i),
       onContinue: () => this.requestContinue(),
     });
-    this.screens = new Screens(container, () => this.openOnline());
+    this.screens = new Screens(
+      container,
+      () => this.openOnline(),
+      (id) => this.requestDraft(id),
+    );
     this.onlineLobby = new OnlineLobby(container, {
-      onHost: () => this.ensureOnline().host(),
+      onHost: () => this.hostOrLaunch(),
       onJoin: (code) => this.ensureOnline().join(code),
       onBack: () => this.leaveOnline(),
     });
@@ -510,6 +514,7 @@ export class Game {
     this.state = 'title';
     this.screens.hideAll();
     this.screens.showTitle();
+    this.screens.focusTitle();
     this.hud.setVisible(false);
     if (message) this.screens.showNotice(message);
   }
@@ -559,6 +564,15 @@ export class Game {
         else this.hud.showMessage(`ONLINE — ${event.message}`, 2);
         break;
     }
+  }
+
+  /** A focused HOST ROOM button activates here instead of reaching global input. */
+  private hostOrLaunch(): void {
+    if (this.onlinePeerReady && this.online?.getRole() === 'host') {
+      this.startHostedOnlineRun();
+      return;
+    }
+    this.ensureOnline().host();
   }
 
   private startHostedOnlineRun(): void {
@@ -777,6 +791,7 @@ export class Game {
     this.state = 'shop';
     this.audio.stopMusic();
     this.hud.setVisible(false);
+    this.screens.showPause(false);
     this.shop.open(this.world);
   }
 
@@ -943,6 +958,7 @@ export class Game {
     this.state = 'gameover';
     this.audio.stopMusic();
     this.hud.setVisible(false);
+    this.screens.showPause(false);
     this.screens.showGameOver(this.world);
   }
 

@@ -5,6 +5,7 @@
 import { content } from '../content/registry';
 import { tryPurchase, upgradeCost } from '../sim/economy';
 import type { World } from '../sim/world';
+import { keepButtonKeysFromGame } from './keyboard';
 
 export interface ShopCallbacks {
   /** index into content.allUpgrades */
@@ -27,19 +28,26 @@ export class ShopView {
         <h2>REFIT — CINDER HANGAR</h2>
         <p class="shop-credits">&#9672; <span>0</span></p>
         <div class="shop-grid"></div>
-        <button class="shop-launch">LAUNCH NEXT SORTIE — ENTER</button>
+        <button class="shop-launch" type="button">LAUNCH NEXT SORTIE — ENTER</button>
       </div>`;
     parent.appendChild(this.root);
+    this.root.addEventListener('keydown', keepButtonKeysFromGame);
     this.creditsEl = this.root.querySelector('.shop-credits span')!;
     this.grid = this.root.querySelector('.shop-grid')!;
     this.root.querySelector('.shop-launch')!.addEventListener('click', () => this.cb.onContinue());
   }
 
   open(world: World): void {
+    const active = document.activeElement;
+    const focusedIndex =
+      active instanceof HTMLElement && this.grid.contains(active)
+        ? active.dataset.index
+        : undefined;
     this.grid.innerHTML = '';
     content.allUpgrades.forEach((u, i) => {
       const level = world.run.upgradeLevels[u.id] ?? 0;
-      const card = document.createElement('div');
+      const card = document.createElement('button');
+      card.type = 'button';
       card.className = 'shop-card';
       card.dataset.index = String(i);
       const pips = Array.from(
@@ -47,14 +55,19 @@ export class ShopView {
         (_, l) => `<span class="pip${l < level ? ' on' : ''}"></span>`,
       ).join('');
       card.innerHTML = `
-        <div class="shop-card-top"><b>${i + 1}. ${u.name}</b><span class="shop-cost"></span></div>
-        <p>${u.desc}</p>
-        <div class="pips">${pips}</div>`;
+        <span class="shop-card-top"><b>${i + 1}. ${u.name}</b><span class="shop-cost"></span></span>
+        <span class="shop-card-desc">${u.desc}</span>
+        <span class="pips">${pips}</span>`;
       card.addEventListener('click', () => this.cb.onBuy(i));
       this.grid.appendChild(card);
     });
     this.refresh(world);
     this.root.classList.remove('hidden');
+    if (focusedIndex !== undefined) {
+      this.grid
+        .querySelector<HTMLElement>(`[data-index="${focusedIndex}"]`)
+        ?.focus({ preventScroll: true });
+    }
   }
 
   refresh(world: World): void {
@@ -86,6 +99,8 @@ export class ShopView {
   }
 
   close(): void {
+    const active = document.activeElement;
     this.root.classList.add('hidden');
+    if (active instanceof HTMLElement && this.root.contains(active)) active.blur();
   }
 }
