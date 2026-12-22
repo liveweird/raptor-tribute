@@ -183,6 +183,31 @@ describe('LockstepInputs', () => {
     expect(lockstep.next(2, 1)).toBeNull();
   });
 
+  it('bounds the remote buffer, keeping the earliest steps', () => {
+    const lockstep = new LockstepInputs('host', () => undefined);
+    for (let step = 0; step < 200; step++) lockstep.receive(step, 7);
+    expect(lockstep.next(0, 1)).toEqual([1, 7]);
+    expect(lockstep.next(63, 1)).toEqual([1, 7]);
+    // Steps past the 64-step window were dropped, not buffered forever.
+    expect(lockstep.next(64, 1)).toBeNull();
+    expect(lockstep.next(199, 1)).toBeNull();
+  });
+
+  it('bounds outstanding sends and re-sends evicted steps', () => {
+    const sent: Array<[number, number]> = [];
+    const lockstep = new LockstepInputs('host', (step, code) => sent.push([step, code]));
+    for (let step = 0; step < 200; step++) expect(lockstep.next(step, 1)).toBeNull();
+    expect(sent).toHaveLength(200);
+
+    lockstep.receive(199, 9);
+    expect(lockstep.next(199, 1)).toEqual([1, 9]);
+
+    // Step 0 fell out of the send window; asking again re-sends it.
+    lockstep.receive(0, 8);
+    expect(lockstep.next(0, 1)).toEqual([1, 8]);
+    expect(sent.filter(([step]) => step === 0)).toHaveLength(2);
+  });
+
   it('keeps two simulated seats identical with divergent input streams', () => {
     const makeWorld = () => {
       const world = createWorld(42);

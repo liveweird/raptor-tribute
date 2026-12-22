@@ -53,6 +53,11 @@ export type GameState = 'title' | 'online' | 'playing' | 'paused' | 'shop' | 'dr
 
 /** Never let a slow frame trigger a death-spiral of catch-up steps. */
 const MAX_STEPS_PER_FRAME = 5;
+/** Never bank more than one frame's worth of steps; excess real time is
+ *  dropped, so a peer stall slows the game instead of fast-forwarding it. */
+const MAX_ACC = MAX_STEPS_PER_FRAME * STEP;
+/** Give up on a peer that stops answering lockstep requests for this long. */
+const ONLINE_STALL_TIMEOUT = 10;
 /** Compare deterministic state periodically without sending a hash every tick. */
 const ONLINE_HASH_INTERVAL = 60;
 /** Bound buffered network hashes during a temporary peer stall. */
@@ -82,6 +87,7 @@ export class Game {
   private online: OnlineSession | null = null;
   private lockstep: LockstepInputs | null = null;
   private onlineTick = 0;
+  private onlineStallT = 0;
   private onlinePeerReady = false;
   private onlineHashes = new Map<number, string>();
   private onlineRemoteHashes = new Map<number, string>();
@@ -258,7 +264,7 @@ export class Game {
       return;
     }
 
-    this.acc += realDt;
+    this.acc = Math.min(this.acc + realDt, MAX_ACC);
     const inputs: Record<string, InputState> = { p1: this.input.state('p1') };
     if (this.coop) inputs.p2 = this.input.state('p2');
     const online = this.onlineActive();
@@ -287,6 +293,22 @@ export class Game {
       if (this.world.over !== 'none') break;
     }
     if (steps >= MAX_STEPS_PER_FRAME) this.acc = 0;
+
+    if (online) {
+      if (steps > 0) {
+        this.onlineStallT = 0;
+      } else if (this.acc >= STEP) {
+        // Banked a full step but the peer never answered: do not wait
+        // forever on a dead connection.
+        this.onlineStallT += realDt;
+        if (this.onlineStallT >= ONLINE_STALL_TIMEOUT) {
+          this.leaveOnline('PEER UNRESPONSIVE — RETURNING TO TITLE');
+          return;
+        }
+      }
+    } else {
+      this.onlineStallT = 0;
+    }
 
     this.drainEvents();
 
@@ -752,6 +774,7 @@ export class Game {
     startMission(this.world);
     this.actors.reset();
     this.acc = 0;
+    this.onlineStallT = 0;
     this.transitionT = 0;
     this.lockstep?.reset();
 
