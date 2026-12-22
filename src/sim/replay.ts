@@ -21,6 +21,7 @@ import {
   type RunState,
   type World,
   BOSS_SLOW_RULES_VERSION,
+  DAMAGE_REDUCTION_RULES_VERSION,
   HANGAR_RULES_VERSION,
   MISSILE_RULES_VERSION,
   SIM_RULES_VERSION,
@@ -284,6 +285,7 @@ function omitVersionedField(
   key: string,
   rulesVersion: number,
 ): boolean {
+  if (key === 'damageReduction') return rulesVersion < DAMAGE_REDUCTION_RULES_VERSION;
   if (rulesVersion >= HANGAR_RULES_VERSION) return false;
   // The pending-launch queue is transient in normal traces, but it still had
   // to be absent from the shield-era canonical field set.
@@ -549,8 +551,8 @@ function validateReplayTrace(data: ReplayData): boolean {
   if (!data || (data.version !== 1 && data.version !== 2)) return false;
   // 0 predates shields/beams; 1 is the shield/beam ruleset; 2 adds hangar
   // launches; 3 tunes missiles, rockets, and homing; 4 corrects segmented
-  // Vulcan effects and beam damage scaling; 5 slows rather than freezes bosses.
-  // Keep every released ruleset replayable.
+  // Vulcan effects and beam damage scaling; 5 slows rather than freezes bosses;
+  // 6 adds Reactive Armor. Keep every released ruleset replayable.
   const supportedRules = new Set([
     0,
     1,
@@ -558,6 +560,7 @@ function validateReplayTrace(data: ReplayData): boolean {
     MISSILE_RULES_VERSION,
     WEAPON_FIX_RULES_VERSION,
     BOSS_SLOW_RULES_VERSION,
+    DAMAGE_REDUCTION_RULES_VERSION,
     SIM_RULES_VERSION,
   ]);
   if (data.rulesVersion !== undefined && !supportedRules.has(data.rulesVersion)) return false;

@@ -6,6 +6,7 @@ import {
   addPlayer,
   createWorld,
   BOSS_SLOW_RULES_VERSION,
+  DAMAGE_REDUCTION_RULES_VERSION,
   HANGAR_RULES_VERSION,
   MISSILE_RULES_VERSION,
   SIM_RULES_VERSION,
@@ -148,12 +149,13 @@ describe('replay rules compatibility', () => {
     expect(result.world.enemies.some((enemy) => enemy.def.id === 'wasp')).toBe(true);
   });
 
-  it('round-trips hangar-era, tuned missile, weapon-fix, and boss-slow rules', () => {
+  it('round-trips every released simulation rules version', () => {
     for (const rulesVersion of [
       HANGAR_RULES_VERSION,
       MISSILE_RULES_VERSION,
       WEAPON_FIX_RULES_VERSION,
       BOSS_SLOW_RULES_VERSION,
+      DAMAGE_REDUCTION_RULES_VERSION,
       SIM_RULES_VERSION,
     ]) {
       const data = recordMissileMission(rulesVersion);

@@ -75,6 +75,13 @@ describe('computeStats', () => {
     expect(s.freezeChance).toBeCloseTo(cryo.per);
   });
 
+  it('derives tiered incoming damage reduction from Reactive Armor', () => {
+    const armorDraft = content.drafts.get('reactive_armor')!;
+    const s = computeStats(ship, {}, { reactive_armor: 2 });
+    expect(s.damageReduction).toBeCloseTo(armorDraft.per * 2);
+    expect(computeStats(ship, {}).damageReduction).toBe(0);
+  });
+
   it('ignores unknown upgrade ids', () => {
     const s = computeStats(ship, { not_a_real_upgrade: 99 });
     expect(s.maxHull).toBe(ship.hull);

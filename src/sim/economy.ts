@@ -35,6 +35,8 @@ export interface PlayerStats {
   explosive: number;
   /** Chance a hit freezes the target's movement (Cryo Rounds). */
   freezeChance: number;
+  /** Fraction of incoming damage ignored (Reactive Armor draft). */
+  damageReduction: number;
 }
 
 /** Cost of the *next* level. Infinity when maxed out. */
@@ -64,6 +66,7 @@ export function computeStats(
   let poisonChance = 0;
   let explosive = 0;
   let freezeChance = 0;
+  let damageReduction = 0;
 
   for (const u of content.allUpgrades) {
     if (u.kind !== 'stat' || u.stat === undefined || u.per === undefined) continue;
@@ -122,6 +125,9 @@ export function computeStats(
       case 'freeze':
         freezeChance += d.per * lvl;
         break;
+      case 'damageReduction':
+        damageReduction += d.per * lvl;
+        break;
     }
   }
 
@@ -141,6 +147,7 @@ export function computeStats(
     poisonChance,
     explosive,
     freezeChance,
+    damageReduction,
   };
 }
 

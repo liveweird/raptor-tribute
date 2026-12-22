@@ -124,8 +124,10 @@ export const MISSILE_RULES_VERSION = 3;
 export const WEAPON_FIX_RULES_VERSION = 4;
 /** Boss Cryo slows movement and firing instead of stopping them. */
 export const BOSS_SLOW_RULES_VERSION = 5;
+/** Reactive Armor reduces incoming player damage. */
+export const DAMAGE_REDUCTION_RULES_VERSION = 6;
 /** Bump when simulation rules change; old replay traces use an older version. */
-export const SIM_RULES_VERSION = BOSS_SLOW_RULES_VERSION;
+export const SIM_RULES_VERSION = DAMAGE_REDUCTION_RULES_VERSION;
 
 export interface Bullet {
   x: number;

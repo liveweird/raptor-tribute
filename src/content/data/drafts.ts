@@ -90,6 +90,14 @@ export const DRAFTS: Draft[] = [
     per: 16,
     maxTier: 3,
   },
+  {
+    id: 'reactive_armor',
+    name: 'Reactive Armor',
+    stat: 'damageReduction',
+    desc: 'Reduces incoming damage by 10% per tier.',
+    per: 0.1,
+    maxTier: 3,
+  },
 ].map((d) => DraftSchema.parse(d));
 
 export const draftById = new Map(DRAFTS.map((d) => [d.id, d]));

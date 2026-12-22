@@ -459,6 +459,7 @@ export const DraftStat = z.enum([
   'poison',
   'explosive',
   'freeze',
+  'damageReduction',
 ]);
 
 export const DraftSchema = z.object({
@@ -466,8 +467,8 @@ export const DraftSchema = z.object({
   name: z.string().min(1),
   desc: z.string().min(1),
   stat: DraftStat,
-  /** Effect per tier: fireRate/range fractional, hull/shield points,
-   *  companions = drone count. */
+  /** Effect per tier: fireRate/range/damageReduction fractional,
+   *  hull/shield points, companions = drone count. */
   per: z.number().positive(),
   /** Secondary effect per tier (shield regen, shield piercing, or poison DPS). */
   per2: z.number().min(0).optional(),

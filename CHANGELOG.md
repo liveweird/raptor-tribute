@@ -6,6 +6,15 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.40.0] - 2026-12-22
+
+### Added
+
+- Added Reactive Armor, a three-tier roguelite draft that reduces incoming
+  damage by 10% per tier before shield absorption.
+- Preserved legacy replay behavior and draft rolls for rules versions 0–5;
+  Reactive Armor uses simulation rules version 6.
+
 ## [0.39.0] - 2026-12-22
 
 ### Changed

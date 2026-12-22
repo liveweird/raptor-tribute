@@ -22,6 +22,7 @@ import {
   BOSS_FREEZE,
   COMBO_WINDOW,
   comboMult,
+  DAMAGE_REDUCTION_RULES_VERSION,
   EXPLOSIVE_RADIUS,
   FUEL_BLAST_DAMAGE,
   FUEL_BLAST_RADIUS,
@@ -155,6 +156,9 @@ export function hurtPlayer(world: World, p: PlayerEntity, damage: number): void 
   // Everything that hurts a player is enemy- or hazard-sourced: the
   // difficulty knob scales it all.
   damage *= world.difficulty.damage;
+  if (world.rulesVersion >= DAMAGE_REDUCTION_RULES_VERSION) {
+    damage *= Math.max(0, 1 - (p.stats.damageReduction ?? 0));
+  }
   if (p.shieldT > 0) {
     // Shield bubble: total absorption, the hull is untouched.
     world.events.push({ t: 'shieldHit', x: p.x, z: p.z });

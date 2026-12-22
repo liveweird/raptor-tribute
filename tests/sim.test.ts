@@ -15,7 +15,6 @@ import { stepBoss } from '../src/sim/systems';
 import {
   addPlayer,
   createWorld,
-  BOSS_SLOW_RULES_VERSION,
   equipBonusWeapon,
   refreshPlayerStats,
   ALT_COOLDOWN,
@@ -27,6 +26,7 @@ import {
   MAX_PROPS,
   ROCK_DAMAGE,
   SEGMENT_ROLE_COLOR,
+  SIM_RULES_VERSION,
   SHIELD_PICKUP,
   SHIELD_REGEN_DELAY,
   WEAPON_FIX_RULES_VERSION,
@@ -652,6 +652,17 @@ describe('rogue-lite drafts', () => {
     expect(rollDraftOptions(world).length).toBe(0);
   });
 
+  it('locks Reactive Armor out of legacy draft rolls', () => {
+    const world = freshWorld();
+    for (const d of content.allDrafts) {
+      if (d.stat !== 'damageReduction') world.run.draftLevels[d.id] = d.maxTier;
+    }
+    world.rulesVersion = WEAPON_FIX_RULES_VERSION;
+    expect(rollDraftOptions(world)).toEqual([]);
+    world.rulesVersion = SIM_RULES_VERSION;
+    expect(rollDraftOptions(world)).toEqual(['reactive_armor']);
+  });
+
   it('drafted tiers stack and re-derive stats', () => {
     const world = freshWorld();
     const level = applyDraft(world, 'overdrive');
@@ -1235,7 +1246,7 @@ describe('cryo freeze', () => {
 
   it('slows boss movement and guns instead of freezing them in current rules', () => {
     const world = freshWorld();
-    expect(world.rulesVersion).toBe(BOSS_SLOW_RULES_VERSION);
+    expect(world.rulesVersion).toBe(SIM_RULES_VERSION);
     const mission = currentMission(world);
     world.director.waveIndex = mission.waves.length;
     tick(world, 3.5);
@@ -1270,6 +1281,44 @@ describe('cryo freeze', () => {
     expect(
       world.events.filter((ev) => ev.t === 'shot' && ev.owner === 'enemy').length,
     ).toBeGreaterThan(shotsDuringSlow);
+  });
+});
+
+describe('damage reduction', () => {
+  it('reduces incoming damage only in current rules', () => {
+    const damageTaken = (rulesVersion: number): number => {
+      const world = freshWorld();
+      world.rulesVersion = rulesVersion;
+      const p = world.players[0];
+      p.invuln = 0;
+      p.shield = 0;
+      p.shieldT = 0;
+      p.stats.damageReduction = 0.25;
+      const before = p.hull;
+      hurtPlayer(world, p, 40);
+      return before - p.hull;
+    };
+    const difficultyDamage = content.difficulties.get('pilot')!.damage;
+
+    expect(damageTaken(WEAPON_FIX_RULES_VERSION)).toBeCloseTo(40 * difficultyDamage);
+    expect(damageTaken(SIM_RULES_VERSION)).toBeCloseTo(40 * difficultyDamage * 0.75);
+  });
+
+  it('applies Reactive Armor before Aegis shield absorption', () => {
+    const world = freshWorld();
+    const p = world.players[0];
+    p.invuln = 0;
+    p.shield = 10;
+    p.shieldT = 0;
+    p.stats.damageReduction = 0.25;
+    const incoming = 40 * world.difficulty.damage * 0.75;
+    const absorbed = Math.min(p.shield, incoming);
+    const hullBefore = p.hull;
+
+    hurtPlayer(world, p, 40);
+
+    expect(p.shield).toBeCloseTo(10 - absorbed);
+    expect(p.hull).toBeCloseTo(hullBefore - (incoming - absorbed));
   });
 });
 
