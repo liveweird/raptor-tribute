@@ -6,6 +6,15 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.46.1] - 2026-12-23
+
+### Added
+
+- `docs/RELAY.md`: the online co-op wire protocol — room lifecycle,
+  relay envelopes and error codes, `start`/`input`/`action`/`hash`
+  payloads, and host arbitration — previously only in
+  `server/relay.mjs` and `src/game/online.ts`.
+
 ## [0.46.0] - 2026-12-23
 
 ### Changed

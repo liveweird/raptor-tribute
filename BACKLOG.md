@@ -29,7 +29,7 @@ Done items get removed (history lives in CHANGELOG / git tags).
 ## Docs
 
 - [new] Architecture note + ADR for the determinism / `SIM_RULES_VERSION` policy (why behavior changes bump the version, what legacy traces must keep replaying).
-- [new] Document the relay wire protocol (create/join/relay envelopes, host arbitration) instead of leaving it only in `server/relay.mjs` and `src/game/online.ts`.
+
 - [new] Release process doc: version bump, CHANGELOG entry, git tag — and who does it.
 
 ## Parked
