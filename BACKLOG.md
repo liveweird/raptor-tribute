@@ -12,7 +12,6 @@ Done items get removed (history lives in CHANGELOG / git tags).
 ## Tech
 
 - [new] `maybeDropWeapon` picks the drop pool from the first living seat; decide whether the killer/collector seat should matter in co-op, then fix or document.
-- [new] Bound lockstep state under a stalled peer: `LockstepInputs.remote`/`sent` grow without eviction and `Game.stepPlaying` lets `acc` accumulate while waiting for a peer — cap buffers and define a stall/desync timeout.
 - [new] Harden `InputManager`: unknown seat ids silently fall back to P1 bindings; `digit()` doesn't consume and ignores numpad digits; `onBlur` clears `down` but not `pressed`/`padPrev`.
 - [new] Split `Game` (984 lines) into loop / persistence / online-controller / shop-draft application; add state-machine tests for the extracted pieces.
 - [new] `noUncheckedIndexedAccess` pass (604 errors today, mostly in `game.ts` / `audio.ts`) — do it with the `Game` split, not before; evaluate `exactOptionalPropertyTypes` in the same pass.

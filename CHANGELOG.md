@@ -6,6 +6,17 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.44.2] - 2026-12-22
+
+### Fixed
+
+- Online lockstep can no longer stall forever or grow without bound:
+  `LockstepInputs` caps buffered remote inputs and outstanding sends at
+  64 steps (earliest steps win), `Game` stops banking more than one
+  frame of steps while waiting, and a peer that stops answering for
+  10 seconds ends the run with a "PEER UNRESPONSIVE" notice instead of
+  hanging the field.
+
 ## [0.44.1] - 2026-12-22
 
 ### Changed
