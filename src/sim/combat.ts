@@ -381,6 +381,70 @@ function damageAoEEnemy(
   return damageSegment(world, e, target, damage, shieldPierce);
 }
 
+/**
+ * One AoE detonation for mines, flak, projectile bombs and Explosive
+ * Rounds. The blasts differ only in parameters: which side takes damage,
+ * where the `hit` event is anchored, whether zero-damage hits are
+ * reported, whether the boss is in scope, and how segmented enemies are
+ * damaged (projectile bombs always take the nearest segment; the others
+ * go through the rules-versioned `damageAoEEnemy`). Props are never
+ * damaged by any AoE.
+ */
+function detonateBlast(
+  world: World,
+  opts: {
+    x: number;
+    z: number;
+    radius: number;
+    color: string;
+    damage: number;
+    shieldPierce?: number;
+    /** 'player' blasts damage enemies and the boss; 'enemy' blasts scorch players. */
+    side: 'player' | 'enemy';
+    /** Anchor for enemy `hit` events: the blast centre or the enemy itself. */
+    hitAt: 'blast' | 'enemy';
+    /** Report enemy hits only when they dealt damage (vulcan/flak). */
+    positiveOnly: boolean;
+    hitsBoss: boolean;
+    /** Damage segmented enemies by nearest segment regardless of rules version. */
+    bombDamage?: boolean;
+  },
+): void {
+  const { x, z, radius, color, damage, shieldPierce = 0 } = opts;
+  world.events.push({ t: 'blast', x, z, radius, color });
+  if (opts.side === 'enemy') {
+    for (const p of world.players) {
+      if (!p.alive) continue;
+      const r = radius + p.ship.radius;
+      if ((p.x - x) ** 2 + (p.z - z) ** 2 > r * r) continue;
+      hurtPlayer(world, p, damage);
+    }
+    return;
+  }
+  for (const e of world.enemies) {
+    if (e.dead) continue;
+    const dealt = opts.bombDamage
+      ? damageProjectileBombEnemy(world, e, x, z, radius, damage, shieldPierce)
+      : damageAoEEnemy(world, e, x, z, radius, damage, shieldPierce);
+    if (dealt === null || (opts.positiveOnly && dealt <= 0)) continue;
+    world.events.push({
+      t: 'hit',
+      x: opts.hitAt === 'blast' ? x : e.x,
+      z: opts.hitAt === 'blast' ? z : e.z,
+      color,
+      target: 'enemy',
+      dealt,
+    });
+  }
+  if (!opts.hitsBoss) return;
+  const boss = world.boss;
+  if (!boss || boss.dead) return;
+  const r = radius + boss.def.radius;
+  if ((boss.x - x) ** 2 + (boss.z - z) ** 2 > r * r) return;
+  const dealt = damageBoss(world, boss, damage, shieldPierce);
+  world.events.push({ t: 'hit', x: boss.x, z: boss.z, color, target: 'boss', dealt });
+}
+
 export function damageProp(world: World, p: PropEntity, damage: number): number {
   if (p.dead) return 0;
   p.hp -= damage;
@@ -932,33 +996,19 @@ export function collide(world: World): void {
  * Blast kills do not chain (the blast is not a vulcan round).
  */
 function vulcanBlast(world: World, x: number, z: number, damage: number, shieldPierce = 0): void {
-  world.events.push({ t: 'blast', x, z, radius: EXPLOSIVE_RADIUS, color: '#ffa502' });
-  for (const e of world.enemies) {
-    if (e.dead) continue;
-    const dealt = damageAoEEnemy(world, e, x, z, EXPLOSIVE_RADIUS, damage, shieldPierce);
-    if (dealt !== null && dealt > 0) {
-      world.events.push({ t: 'hit', x, z, color: '#ffa502', target: 'enemy', dealt });
-    }
-  }
   // Rules 9+: explosive blasts reach the boss, like every other AoE.
-  // Props stay excluded — no AoE damages cover.
-  if (world.rulesVersion >= SEGMENTED_AOE_RULES_VERSION) {
-    const boss = world.boss;
-    if (boss && !boss.dead) {
-      const r = EXPLOSIVE_RADIUS + boss.def.radius;
-      if ((boss.x - x) ** 2 + (boss.z - z) ** 2 <= r * r) {
-        const dealt = damageBoss(world, boss, damage, shieldPierce);
-        world.events.push({
-          t: 'hit',
-          x: boss.x,
-          z: boss.z,
-          color: '#ffa502',
-          target: 'boss',
-          dealt,
-        });
-      }
-    }
-  }
+  detonateBlast(world, {
+    x,
+    z,
+    radius: EXPLOSIVE_RADIUS,
+    color: '#ffa502',
+    damage,
+    shieldPierce,
+    side: 'player',
+    hitAt: 'blast',
+    positiveOnly: true,
+    hitsBoss: world.rulesVersion >= SEGMENTED_AOE_RULES_VERSION,
+  });
 }
 
 /**
@@ -1090,111 +1140,71 @@ function mineArmed(world: World, mine: Bullet): boolean {
 /** Detonate: full damage to everything inside the blast radius. */
 function detonateMine(world: World, mine: Bullet): void {
   mine.dead = true;
-  world.events.push({ t: 'blast', x: mine.x, z: mine.z, radius: MINE_BLAST, color: mine.color });
-  if (mine.owner === 'enemy') {
-    // CPU mines scorch the players.
-    for (const p of world.players) {
-      if (!p.alive) continue;
-      const r = MINE_BLAST + p.ship.radius;
-      if ((p.x - mine.x) ** 2 + (p.z - mine.z) ** 2 > r * r) continue;
-      hurtPlayer(world, p, mine.damage);
-    }
-    return;
-  }
-  for (const e of world.enemies) {
-    if (e.dead) continue;
-    const dealt = damageAoEEnemy(
-      world,
-      e,
-      mine.x,
-      mine.z,
-      MINE_BLAST,
-      mine.damage,
-      mine.shieldPierce,
-    );
-    if (dealt === null) continue;
-    world.events.push({ t: 'hit', x: e.x, z: e.z, color: mine.color, target: 'enemy', dealt });
-  }
-  const boss = world.boss;
-  if (boss && !boss.dead) {
-    const r = MINE_BLAST + boss.def.radius;
-    if ((boss.x - mine.x) ** 2 + (boss.z - mine.z) ** 2 <= r * r) {
-      const dealt = damageBoss(world, boss, mine.damage, mine.shieldPierce);
-      world.events.push({
-        t: 'hit',
-        x: boss.x,
-        z: boss.z,
-        color: mine.color,
-        target: 'boss',
-        dealt,
-      });
-    }
-  }
+  detonateBlast(world, {
+    x: mine.x,
+    z: mine.z,
+    radius: MINE_BLAST,
+    color: mine.color,
+    damage: mine.damage,
+    shieldPierce: mine.shieldPierce,
+    side: mine.owner === 'enemy' ? 'enemy' : 'player',
+    hitAt: 'enemy',
+    positiveOnly: false,
+    hitsBoss: true,
+  });
 }
 
-/** Damage the body or the living segment nearest a projectile bomb's blast. */
-function damageProjectileBombEnemy(world: World, enemy: EnemyEntity, bomb: Bullet): number | null {
+/**
+ * Damage the body or the living segment nearest a projectile bomb's blast.
+ * Unlike `damageAoEEnemy`, this always takes the nearest segment, at any
+ * rules version — projectile bombs were segment-aware before rules 9.
+ */
+function damageProjectileBombEnemy(
+  world: World,
+  enemy: EnemyEntity,
+  x: number,
+  z: number,
+  radius: number,
+  damage: number,
+  shieldPierce = 0,
+): number | null {
   if (enemy.segments.length === 0) {
-    const r = PROJECTILE_BOMB_BLAST + enemy.def.radius;
-    if ((enemy.x - bomb.x) ** 2 + (enemy.z - bomb.z) ** 2 > r * r) return null;
-    return damageEnemy(world, enemy, bomb.damage, bomb.shieldPierce);
+    const r = radius + enemy.def.radius;
+    if ((enemy.x - x) ** 2 + (enemy.z - z) ** 2 > r * r) return null;
+    return damageEnemy(world, enemy, damage, shieldPierce);
   }
 
   let target: SegmentState | null = null;
   let nearest = Number.POSITIVE_INFINITY;
   for (const segment of enemy.segments) {
     if (segment.dead) continue;
-    const r = PROJECTILE_BOMB_BLAST + segment.def.radius;
-    const distance = (segment.x - bomb.x) ** 2 + (segment.z - bomb.z) ** 2;
+    const r = radius + segment.def.radius;
+    const distance = (segment.x - x) ** 2 + (segment.z - z) ** 2;
     if (distance > r * r || distance >= nearest) continue;
     nearest = distance;
     target = segment;
   }
   if (!target) return null;
-  return damageSegment(world, enemy, target, bomb.damage, bomb.shieldPierce);
+  return damageSegment(world, enemy, target, damage, shieldPierce);
 }
 
 /** Detonate a timed bomb exactly once, with the same full blast for every trigger. */
 function detonateProjectileBomb(world: World, bomb: Bullet): void {
   if (bomb.dead) return;
   bomb.dead = true;
-  world.events.push({
-    t: 'blast',
+  detonateBlast(world, {
     x: bomb.x,
     z: bomb.z,
     radius: PROJECTILE_BOMB_BLAST,
     color: bomb.color,
+    damage: bomb.damage,
+    shieldPierce: bomb.shieldPierce,
+    side: bomb.owner === 'enemy' ? 'enemy' : 'player',
+    hitAt: 'enemy',
+    positiveOnly: false,
+    hitsBoss: true,
+    bombDamage: true,
   });
-  if (bomb.owner === 'enemy') {
-    for (const p of world.players) {
-      if (!p.alive) continue;
-      const r = PROJECTILE_BOMB_BLAST + p.ship.radius;
-      if ((p.x - bomb.x) ** 2 + (p.z - bomb.z) ** 2 > r * r) continue;
-      hurtPlayer(world, p, bomb.damage);
-    }
-    return;
-  }
-  for (const e of world.enemies) {
-    if (e.dead) continue;
-    const dealt = damageProjectileBombEnemy(world, e, bomb);
-    if (dealt === null) continue;
-    world.events.push({ t: 'hit', x: e.x, z: e.z, color: bomb.color, target: 'enemy', dealt });
-  }
-  const boss = world.boss;
-  if (boss && !boss.dead) {
-    const r = PROJECTILE_BOMB_BLAST + boss.def.radius;
-    if ((boss.x - bomb.x) ** 2 + (boss.z - bomb.z) ** 2 <= r * r) {
-      const dealt = damageBoss(world, boss, bomb.damage, bomb.shieldPierce);
-      world.events.push({
-        t: 'hit',
-        x: boss.x,
-        z: boss.z,
-        color: bomb.color,
-        target: 'boss',
-        dealt,
-      });
-    }
-  }
 }
 
 // ------------------------------------------------------------- wild arms
@@ -1231,44 +1241,18 @@ function flakArmed(world: World, flak: Bullet): boolean {
 /** Flak airburst: full damage to everything inside the blast radius. */
 function detonateFlak(world: World, flak: Bullet): void {
   flak.dead = true;
-  world.events.push({ t: 'blast', x: flak.x, z: flak.z, radius: FLAK_BLAST, color: flak.color });
-  for (const e of world.enemies) {
-    if (e.dead) continue;
-    const dealt = damageAoEEnemy(
-      world,
-      e,
-      flak.x,
-      flak.z,
-      FLAK_BLAST,
-      flak.damage,
-      flak.shieldPierce,
-    );
-    if (dealt !== null && dealt > 0) {
-      world.events.push({
-        t: 'hit',
-        x: flak.x,
-        z: flak.z,
-        color: flak.color,
-        target: 'enemy',
-        dealt,
-      });
-    }
-  }
-  const boss = world.boss;
-  if (boss && !boss.dead) {
-    const r = FLAK_BLAST + boss.def.radius;
-    if ((boss.x - flak.x) ** 2 + (boss.z - flak.z) ** 2 <= r * r) {
-      const dealt = damageBoss(world, boss, flak.damage, flak.shieldPierce);
-      world.events.push({
-        t: 'hit',
-        x: flak.x,
-        z: flak.z,
-        color: flak.color,
-        target: 'boss',
-        dealt,
-      });
-    }
-  }
+  detonateBlast(world, {
+    x: flak.x,
+    z: flak.z,
+    radius: FLAK_BLAST,
+    color: flak.color,
+    damage: flak.damage,
+    shieldPierce: flak.shieldPierce,
+    side: 'player',
+    hitAt: 'blast',
+    positiveOnly: true,
+    hitsBoss: true,
+  });
 }
 
 // ----------------------------------------------------------------- cull
