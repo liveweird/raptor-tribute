@@ -9,8 +9,6 @@ Done items get removed (history lives in CHANGELOG / git tags).
 
 ## Tech
 
-- [new] Split `Game` (984 lines) into loop / persistence / online-controller / shop-draft application; add state-machine tests for the extracted pieces.
-- [new] `noUncheckedIndexedAccess` pass (604 errors today, mostly in `game.ts` / `audio.ts`) — do it with the `Game` split, not before; evaluate `exactOptionalPropertyTypes` in the same pass.
 - [new] Split `combat.ts` (1185 lines) by responsibility (bullets / damage / loot / detonations) and `collide()` by bullet behavior instead of one long function.
 
 - [new] Consolidate the three replay draft handlers and the `fallbackOrder` retry in `replayMissionWithFallbackOrder` (1064 lines); decide a legacy-replay sunset (47 `rulesVersion` branches today) — needs an owner decision on dropping old rulesets.

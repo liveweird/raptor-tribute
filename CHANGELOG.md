@@ -6,6 +6,24 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.47.0] - 2026-12-23
+
+### Changed
+
+- `Game` (984 lines) split into focused modules: `persistence.ts`
+  (localStorage concerns, 10 tests), `hashTracker.ts` (online desync
+  detection, 5 tests), `onlineController.ts` (relay session, lockstep,
+  arbitration, 16 tests), and `shopDraft.ts` (shop/draft application
+  plus the online-action legality matrix, 12 tests). `game.ts` is now
+  804 lines and stays the loop/presentation shell; no behavior change.
+- Enabled `noUncheckedIndexedAccess` (620 errors at the start) and
+  `exactOptionalPropertyTypes` (9 errors) in `tsconfig.json`. Indexed
+  accesses now carry explicit guards or assertions where bounds are
+  loop-guaranteed, and optional fields that receive explicit
+  `undefined` declare `| undefined`. Type-only change: the canonical
+  hash already drops `undefined` values, so replay verification is
+  unaffected.
+
 ## [0.46.3] - 2026-12-23
 
 ### Changed
