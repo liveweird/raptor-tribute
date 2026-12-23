@@ -6,6 +6,14 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.47.7] - 2026-12-23
+
+### Added
+
+- `docs/RELEASE.md`: the release routine (gates, fetch, code + docs
+  commits, version bump, push/tag/rebuild/GitHub release) and who
+  cuts releases.
+
 ## [0.47.6] - 2026-12-23
 
 ### Added
