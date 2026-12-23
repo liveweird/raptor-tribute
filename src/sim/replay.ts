@@ -25,6 +25,7 @@ import {
   HANGAR_RULES_VERSION,
   MISSILE_RULES_VERSION,
   PROJECTILE_BOMB_RULES_VERSION,
+  SEGMENTED_AOE_RULES_VERSION,
   SHOOTER_RULES_VERSION,
   SIM_RULES_VERSION,
   WEAPON_FIX_RULES_VERSION,
@@ -570,6 +571,8 @@ function validateReplayTrace(data: ReplayData): boolean {
     BOSS_SLOW_RULES_VERSION,
     DAMAGE_REDUCTION_RULES_VERSION,
     PROJECTILE_BOMB_RULES_VERSION,
+    SHOOTER_RULES_VERSION,
+    SEGMENTED_AOE_RULES_VERSION,
     SIM_RULES_VERSION,
   ]);
   if (data.rulesVersion !== undefined && !supportedRules.has(data.rulesVersion)) return false;

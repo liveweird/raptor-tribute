@@ -106,6 +106,8 @@ sim state + an event queue and never mutate the simulation.
 - `CHANGELOG.md` — SemVer release history (tags on GitHub)
 - `docs/CONTENT.md` — how to add biomes, ships, weapons, enemies, bosses
 - `docs/RELAY.md` — the online co-op wire protocol and host arbitration
+- `docs/DETERMINISM.md` — the fixed-timestep determinism policy and
+  `SIM_RULES_VERSION` rules
 
 ## Quality gates
 
