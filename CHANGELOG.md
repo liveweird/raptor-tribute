@@ -6,6 +6,17 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.47.8] - 2026-12-23
+
+### Changed
+
+- Replay draft handling consolidated: the legacy (v1) and
+  journal-less v2 paths now share one `applyNextDraftPick` helper
+  for the roll → apply → reroll loop, differing only in time
+  validation. The ordered event-journal path is unchanged. Pure
+  refactor — all replay compatibility tests pass; no rules-version
+  bump.
+
 ## [0.47.7] - 2026-12-23
 
 ### Added
