@@ -18,31 +18,35 @@ bug reports, and hash-based desync detection — and it is what
    world's seeded RNG (`src/core/rng.ts`).
 
 2. **Any behavior change to the sim bumps `SIM_RULES_VERSION`.**
-   `SIM_RULES_VERSION` is the highest `*_RULES_VERSION` constant in
-   `src/sim/world.ts` (currently 10, `DROP_POOL_RULES_VERSION`). A
-   change is behavior-changing if it alters any world state, event,
-   spawn, drop, damage, movement, or hash output for any input
-   sequence. Content-only edits (new weapons, missions) that do not
-   change existing behavior do not bump it; balance edits to existing
-   content do.
+   `SIM_RULES_VERSION` is the single constant in `src/sim/world.ts`
+   (currently 10). A change is behavior-changing if it alters any
+   world state, event, spawn, drop, damage, movement, or hash output
+   for any input sequence. Content-only edits (new weapons, missions)
+   that do not change existing behavior do not bump it; balance edits
+   to existing content do. A bump **drops the previous ruleset**
+   (see rule 4).
 
-3. **Old behavior is preserved behind a `rulesVersion` check.**
-   When a change ships, the previous behavior stays reachable by
-   comparing `world.rulesVersion` against the new version constant,
-   e.g. `world.rulesVersion >= SHOOTER_RULES_VERSION`. New fields
-   introduced by a change are omitted from the canonical hash
-   (`omitVersionedField` in `src/sim/replay.ts`) for older rules
-   versions, so traces recorded before the change still verify.
+3. **Only the current rules version is implemented.** There are no
+   `rulesVersion` branches in the sim: every guard that once kept an
+   older behavior alive was removed in the current-only sunset
+   (v0.48.0). The canonical hash is computed over the current field
+   set for every world, so a behavior change must bump
+   `SIM_RULES_VERSION` and drop the old behavior outright.
 
-4. **Every released rules version stays replayable.** The replay
-   validator's `supportedRules` set (`src/sim/replay.ts`) must list
-   every version that has shipped, and the
-   "round-trips every released simulation rules version" test in
-   `tests/replay-compatibility.test.ts` must record and re-verify a
-   trace at each one. Dropping a ruleset is a deliberate, separately
-   reviewed decision — never a side effect of a refactor. (Rules 8
-   and 9 were briefly missing from `supportedRules`; the omission was
-   caught by extending that test.)
+4. **Only the current rules version is replayable.** The replay
+   validator (`src/sim/replay.ts`) accepts traces only when
+   `rulesVersion === SIM_RULES_VERSION`, `version === 2`,
+   `hashVersion === 2`, and an event journal is present; older or
+   journal-less traces are rejected (`ok: false`), never mis-replayed.
+   `tests/replay-compatibility.test.ts` round-trips the current rules
+   version and asserts every superseded version is rejected. A
+   `SIM_RULES_VERSION` bump therefore drops the previous ruleset as
+   part of the same change — the owner decision that ended the
+   keep-every-ruleset policy was taken for v0.48.0, when the single
+   localStorage replay slot (overwritten every mission) made stored
+   traces from superseded rulesets effectively nonexistent. Bumping
+   must still be deliberate: never drop a ruleset as a side effect
+   of a refactor.
 
 5. **The canonical hash is the arbiter.** `worldHash` (`src/sim/replay.ts`)
    serializes world state canonically: sorted keys, exact round-trip
@@ -59,9 +63,9 @@ bug reports, and hash-based desync detection — and it is what
   the hash tests are the guard against silent behavior drift.
 - A behavior change without a version bump is a bug even if all
   tests pass, because old traces will silently mis-replay.
-- `rulesVersion` branches are load-bearing history, not dead code.
-  Consolidating them is fine; removing a branch requires the sunset
-  decision in rule 4.
+- There are no legacy branches to consolidate: the sim implements
+  exactly one rules version. New behavior changes bump the version
+  and replace the old behavior.
 
 ## What this is not
 
@@ -70,4 +74,4 @@ bug reports, and hash-based desync detection — and it is what
   on both peers, and the hash check catches divergence instead of
   assuming it away.
 - Not a freeze on balance tuning: tune freely, but bump the version
-  and keep the old branch.
+  and drop the old behavior.

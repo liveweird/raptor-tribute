@@ -100,6 +100,6 @@ through missions and scale up by sector.
 
 Tuning numbers in a data file affects only current rules. Changing
 _behavior_ (collision, damage, movement, hashing) must bump
-`SIM_RULES_VERSION` in `src/sim/world.ts` and preserve the old
-behavior behind a `rulesVersion` check, so released replay traces
-(versions 0–9) still verify. See `tests/replay-compatibility.test.ts`.
+`SIM_RULES_VERSION` in `src/sim/world.ts`; the bump drops the
+previous ruleset, so older replay traces are rejected.
+See `tests/replay-compatibility.test.ts`.

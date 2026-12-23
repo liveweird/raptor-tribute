@@ -6,6 +6,19 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.48.0] - 2026-12-23
+
+### Changed
+
+- Legacy-replay sunset: only `SIM_RULES_VERSION` 10 is implemented
+  and replayable. All `rulesVersion` guards, the per-version
+  constants, the legacy summary hash, and the journal-less v2
+  `fallbackOrder` retry are removed; traces from superseded rules
+  versions, v1 traces, and journal-less traces are rejected instead
+  of mis-replayed. Behavior at rules 10 is unchanged (net −800
+  lines). `docs/DETERMINISM.md` rule 4 now states that a version
+  bump drops the previous ruleset.
+
 ## [0.47.9] - 2026-12-23
 
 ### Fixed

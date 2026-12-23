@@ -27,9 +27,8 @@ Each batch of work ships as its own release:
 
 Rules that make the above safe:
 
-- **Behavior changes to the sim bump `SIM_RULES_VERSION`** and keep
-  old behavior behind a `rulesVersion` check — see
-  `docs/DETERMINISM.md`.
+- **Behavior changes to the sim bump `SIM_RULES_VERSION`** and drop
+  the previous ruleset — see `docs/DETERMINISM.md`.
 - Backlog items added by an agent are always `[new]`; only the
   owner promotes them to `[todo]`/`[next]`. Done items are removed;
   history lives in the CHANGELOG and git tags.
