@@ -17,6 +17,20 @@ export default defineConfig({
     },
     ...(polling ? { watch: { usePolling: true } } : {}),
   },
+  build: {
+    // Keep the engine in its own chunk: the app code changes often, the
+    // three.js bundle rarely does, so the two can be cached independently.
+    // The vendor chunk itself is ~600 kB — the size of three.js, not bloat —
+    // hence the raised warning limit for it.
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [{ name: 'three', test: /node_modules\/three/ }],
+        },
+      },
+    },
+    chunkSizeWarningLimit: 1000,
+  },
   test: {
     include: ['tests/**/*.test.ts', 'tests/**/*.test.mjs'],
     environment: 'node',
