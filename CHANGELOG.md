@@ -6,6 +6,16 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.47.5] - 2026-12-23
+
+### Changed
+
+- ESLint upgraded from `recommended` to `strict`, with
+  `complexity` (20), `max-lines` (500), and `max-params` (6) as
+  warnings for visibility. `strict-type-checked` was evaluated
+  (312 errors, mostly mechanical) and deferred — tracked in
+  BACKLOG with the measured breakdown.
+
 ## [0.47.4] - 2026-12-23
 
 ### Changed
