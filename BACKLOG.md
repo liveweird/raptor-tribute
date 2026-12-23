@@ -12,7 +12,6 @@ Done items get removed (history lives in CHANGELOG / git tags).
 - [new] Consolidate the three replay draft handlers and the `fallbackOrder` retry in `replayMissionWithFallbackOrder` (1064 lines); decide a legacy-replay sunset (47 `rulesVersion` branches today) — needs an owner decision on dropping old rulesets.
 
 - [new] Test online arbitration end-to-end at the `Game` level (host-arbitrated pause/draft/buy/continue/retry) and lockstep hash-desync handling, beyond the fake-socket `OnlineSession` tests.
-- [new] Perf budget in CI for `collide()` / `interceptShots()` (currently O(bullets × enemies)); spatial hash only if profiling shows it matters.
 
 ## Guardrails
 

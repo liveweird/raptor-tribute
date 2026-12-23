@@ -6,6 +6,17 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.47.6] - 2026-12-23
+
+### Added
+
+- Perf regression guard in `tests/perf.test.ts`: `collide()` and
+  `interceptShots()` are timed against a dense field (32 enemies,
+  128+128 bullets, fresh world per run) with budgets of 2 ms and
+  1 ms — ~40× / ~8× above local baselines, so they catch algorithmic
+  blowups without flaking on slow CI runners. Both run inside the
+  existing `test:coverage` gate.
+
 ## [0.47.5] - 2026-12-23
 
 ### Changed
