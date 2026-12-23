@@ -3,7 +3,9 @@
  * 1/60s tick — pure, deterministic, headless. The game loop (game/game.ts)
  * calls it from a fixed-timestep accumulator; tests call it directly.
  */
-import { collide, cullWorld, stepBullets, stepPickups } from './combat';
+import { collide } from './collision';
+import { cullWorld, stepBullets } from './bullets';
+import { stepPickups } from './loot';
 import { directorUpdate, releasePendingLaunches, stepProps } from './director';
 import { stepBoss, stepCombo, stepEnemies, stepPlayers, stepPropCollisions } from './systems';
 import type { InputState, World } from './world';

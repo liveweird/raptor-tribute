@@ -4,7 +4,7 @@
  */
 import { clamp, damp } from '../core/math';
 import { content } from '../content/registry';
-import { damageBoss, damageEnemyPart, damageProp, hurtPlayer } from './combat';
+import { damageBoss, damageEnemyPart, damageProp, hurtPlayer } from './damage';
 import { moveBoss, movePatterned, nearestPlayerAngle } from './movement';
 import { rechargeShield } from './shields';
 import { spawnRing, spawnVolley } from './weapons';

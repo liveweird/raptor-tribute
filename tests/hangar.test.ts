@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { content } from '../src/content/registry';
-import { damageSegment } from '../src/sim/combat';
+import { damageSegment } from '../src/sim/damage';
 import {
   directorUpdate,
   releasePendingLaunches,

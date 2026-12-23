@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { content } from '../src/content/registry';
-import { collide, stepBullets } from '../src/sim/combat';
+import { collide } from '../src/sim/collision';
+import { stepBullets } from '../src/sim/bullets';
 import { spawnEnemy, startMission } from '../src/sim/director';
 import { ReplayRecorder, replayMission } from '../src/sim/replay';
 import { STEP, stepSim } from '../src/sim/sim';

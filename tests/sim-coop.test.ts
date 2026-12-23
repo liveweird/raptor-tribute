@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { content } from '../src/content/registry';
-import { collide, hurtPlayer, damageSegment } from '../src/sim/combat';
+import { collide } from '../src/sim/collision';
+import { hurtPlayer, damageSegment } from '../src/sim/damage';
 import { spawnEnemy, startMission } from '../src/sim/director';
 import { spawnVolley } from '../src/sim/weapons';
 import { addPlayer, createWorld, type World } from '../src/sim/world';

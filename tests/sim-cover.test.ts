@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { content } from '../src/content/registry';
 import { PropSchema } from '../src/content/schemas';
-import { collide, stepBullets } from '../src/sim/combat';
+import { collide } from '../src/sim/collision';
+import { stepBullets } from '../src/sim/bullets';
 import { spawnEnemy } from '../src/sim/director';
 import { STEP } from '../src/sim/sim';
 import { addPlayer, createWorld, HP_BAR_DURATION } from '../src/sim/world';

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { content } from '../src/content/registry';
-import { collide } from '../src/sim/combat';
+import { collide } from '../src/sim/collision';
 import { spawnEnemy } from '../src/sim/director';
 import { stepPlayers } from '../src/sim/systems';
 import {

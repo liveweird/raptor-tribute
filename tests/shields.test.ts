@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { content } from '../src/content/registry';
-import { damageBoss, damageEnemy, damageSegment } from '../src/sim/combat';
+import { damageBoss, damageEnemy, damageSegment } from '../src/sim/damage';
 import { spawnBoss, spawnEnemy, startMission } from '../src/sim/director';
 import { rechargeShield } from '../src/sim/shields';
 import { stepPlayers } from '../src/sim/systems';
