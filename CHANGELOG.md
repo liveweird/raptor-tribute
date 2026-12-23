@@ -6,6 +6,23 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.50.0] - 2026-12-23
+
+### Changed
+
+- ESLint now uses `typescript-eslint` `strict-type-checked`
+  (typed rules via `projectService`, TypeScript files only),
+  replacing the untyped `strict` preset. The 243 initial errors
+  were fixed: 121 auto-fixable assertions, `validateReplayTrace`
+  rewritten as an `unknown` type guard over untrusted JSON, Zod 4
+  `refine` options migrated from `message` to `error`, unbound
+  event callbacks wrapped, and legacy beam-record `??=` guards
+  dropped (current-only traces always carry them). Numbers and
+  booleans are allowed in template literals; unsafe/unbound
+  rules are relaxed only in tests, where `vi.fn()` mocks and
+  JSON round-trips are idiomatic. Lint reports 0 errors; the
+  complexity/size rules remain warnings.
+
 ## [0.49.0] - 2026-12-23
 
 ### Added
