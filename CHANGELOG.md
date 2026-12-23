@@ -6,6 +6,18 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.49.0] - 2026-12-23
+
+### Added
+
+- Game-level online co-op tests (`tests/game-online.test.ts`, 9
+  tests): two linked `Game` instances over fake relay sessions
+  exercise host-arbitrated pause, draft, buy, continue and retry,
+  lockstep blocking until the peer input arrives, and hash-desync
+  teardown. `Game` gains a `GameDeps` session-factory seam and the
+  render/audio layers are mocked under jsdom; `game.ts` coverage
+  rises from 0% to ~50%.
+
 ## [0.48.0] - 2026-12-23
 
 ### Changed
