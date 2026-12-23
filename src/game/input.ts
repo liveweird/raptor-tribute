@@ -67,6 +67,12 @@ export interface PadLike {
   buttons: ReadonlyArray<{ pressed: boolean }>;
 }
 
+/** Connected gamepads, or [] where the API is unavailable (jsdom). */
+function gamepads(): readonly (Gamepad | null)[] {
+  const nav = navigator as unknown as { getGamepads?: () => (Gamepad | null)[] };
+  return nav.getGamepads?.() ?? [];
+}
+
 /** Standard-layout buttons: face A/B/X/Y, shoulders, triggers, start/select. */
 export const PAD_BUTTONS = {
   /** A / Cross, right trigger, right bumper. */
@@ -193,7 +199,7 @@ export class InputManager {
     // Snapshot pad buttons as "already seen" so a held button does not
     // re-edge on the next poll after refocus.
     this.padPrev.clear();
-    for (const gp of navigator.getGamepads?.() ?? []) {
+    for (const gp of gamepads()) {
       if (gp)
         this.padPrev.set(
           gp.index,
@@ -205,7 +211,7 @@ export class InputManager {
   /** Poll every connected pad; record press edges. Call once per frame. */
   pollPads(): void {
     this.padEdges.clear();
-    const pads = navigator.getGamepads?.() ?? [];
+    const pads = gamepads();
     for (const gp of pads) {
       if (!gp) continue;
       const prev = this.padPrev.get(gp.index) ?? [];
@@ -222,7 +228,7 @@ export class InputManager {
   private padFor(playerId: string): PadLike | null {
     const idx = this.padSeat[playerId];
     if (idx === undefined) return null;
-    const gp = navigator.getGamepads?.()[idx];
+    const gp = gamepads()[idx];
     return gp ?? null;
   }
 

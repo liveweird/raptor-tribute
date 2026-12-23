@@ -239,7 +239,7 @@ describe('LockstepInputs', () => {
       if (!hostPair) hostPair = hostInputs.next(tick, p1);
       expect(hostPair).toEqual(guestPair);
       if (!hostPair || !guestPair) throw new Error('lockstep stalled');
-      const inputs = { p1: decodeInput(hostPair[0]!), p2: decodeInput(hostPair[1]!) };
+      const inputs = { p1: decodeInput(hostPair[0]), p2: decodeInput(hostPair[1]) };
       stepSim(hostWorld, STEP, inputs);
       stepSim(guestWorld, STEP, inputs);
       expect(worldHash(guestWorld)).toBe(worldHash(hostWorld));

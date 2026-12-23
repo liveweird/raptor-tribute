@@ -210,7 +210,7 @@ describe('Screens', () => {
     expect(over.classList.contains('hidden')).toBe(false);
     expect(over.textContent).toContain('9,001');
     screens.hideAll();
-    for (const cls of ['title', 'pause', 'over', 'draft']!) {
+    for (const cls of ['title', 'pause', 'over', 'draft']) {
       expect(document.querySelector(`.screen.${cls}`)!.classList.contains('hidden')).toBe(true);
     }
   });

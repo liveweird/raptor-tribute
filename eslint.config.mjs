@@ -6,15 +6,28 @@ import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['dist/', 'node_modules/', 'tools/smoke/'] },
+  { ignores: ['dist/', 'node_modules/', 'tools/smoke/', 'coverage/'] },
   js.configs.recommended,
-  ...tseslint.configs.strict,
+  // Typed rules need type information, so they apply to TypeScript only.
+  ...tseslint.configs.strictTypeChecked.map((config) => ({
+    ...config,
+    files: ['**/*.ts'],
+  })),
   {
+    files: ['**/*.ts'],
+    languageOptions: {
+      parserOptions: {
+        projectService: true,
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
+  },
+  {
+    files: ['**/*.ts'],
     rules: {
       // Visibility, not a gate: the codebase has legitimately complex
       // dispatch/validation functions (replay, Game loop). Thresholds
-      // flag only the egregious tail. strict-type-checked was evaluated
-      // and measured at 312 errors; see BACKLOG.
+      // flag only the egregious tail.
       complexity: ['warn', 20],
       'max-lines': ['warn', { max: 500, skipBlankLines: true, skipComments: true }],
       'max-params': ['warn', 6],
@@ -24,6 +37,7 @@ export default tseslint.config(
     },
   },
   {
+    files: ['**/*.ts'],
     rules: {
       // The sim is pure and explicit; occasional deliberate `any` is fine
       // in test scaffolding, but src/ stays typed.
@@ -38,6 +52,25 @@ export default tseslint.config(
     files: ['tests/**/*.ts'],
     rules: {
       '@typescript-eslint/no-explicit-any': 'off',
+      // Test hooks and effects are vi.fn() mocks with no `this` to lose,
+      // and tests round-trip JSON / read three.js generic-any geometry.
+      '@typescript-eslint/unbound-method': 'off',
+      '@typescript-eslint/no-unsafe-assignment': 'off',
+      '@typescript-eslint/no-unsafe-call': 'off',
+      '@typescript-eslint/no-unsafe-member-access': 'off',
+      '@typescript-eslint/no-unsafe-argument': 'off',
+      '@typescript-eslint/no-unsafe-class-instance-assignment': 'off',
+    },
+  },
+  {
+    files: ['**/*.ts'],
+    rules: {
+      // Numbers and booleans stringify unambiguously; objects, null and
+      // undefined still error so accidental `[object Object]` stays caught.
+      '@typescript-eslint/restrict-template-expressions': [
+        'error',
+        { allowNumber: true, allowBoolean: true },
+      ],
     },
   },
   {

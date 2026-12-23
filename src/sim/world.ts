@@ -613,8 +613,6 @@ export function equipBonusWeapon(p: PlayerEntity, weaponId: string): void {
   p.cooldowns[weaponId] = 0;
   const weapon = content.weapons.get(weaponId);
   if (weapon?.kind === 'beam') {
-    p.beamEnergy ??= {};
-    p.beamCooldowns ??= {};
     p.beamEnergy[weaponId] ??= weapon.energy;
     p.beamCooldowns[weaponId] ??= 0;
   }

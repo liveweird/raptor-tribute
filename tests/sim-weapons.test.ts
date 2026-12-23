@@ -333,7 +333,7 @@ describe('wild weapons', () => {
   });
 
   it('the wild weapons are all unlockable in the shop', () => {
-    for (const id of ['railgun', 'flak', 'boomerang', 'ricochet', 'orbiters']!) {
+    for (const id of ['railgun', 'flak', 'boomerang', 'ricochet', 'orbiters']) {
       const unlock = [...content.upgrades.values()].find((u) => u.weapon === id);
       expect(unlock, `${id} unlock`).toBeDefined();
       expect(unlock!.maxLevel).toBe(1);

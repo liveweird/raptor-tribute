@@ -95,7 +95,7 @@ describe('content registry', () => {
   it('no enemy, segment, or boss phase is armed with a beam weapon', () => {
     // spawnVolley drops beam volleys, so a beam gun would never fire.
     for (const e of content.enemies.values()) {
-      expect(content.weapons.get(e.weapon ?? '')?.kind ?? 'bullet', `${e.id}`).not.toBe('beam');
+      expect(content.weapons.get(e.weapon ?? '')?.kind ?? 'bullet', e.id).not.toBe('beam');
       for (const s of e.segments) {
         expect(content.weapons.get(s.weapon ?? '')?.kind ?? 'bullet', `${e.id} segment`).not.toBe(
           'beam',
@@ -111,16 +111,16 @@ describe('content registry', () => {
 
   it('credits ranges run min to max on enemies and bosses', () => {
     for (const e of content.enemies.values())
-      expect(e.credits[0]!, e.id).toBeLessThanOrEqual(e.credits[1]!);
+      expect(e.credits[0], e.id).toBeLessThanOrEqual(e.credits[1]);
     for (const b of content.bosses.values())
-      expect(b.credits[0]!, b.id).toBeLessThanOrEqual(b.credits[1]!);
+      expect(b.credits[0], b.id).toBeLessThanOrEqual(b.credits[1]);
     const enemy = content.enemies.get('wasp')!;
     expect(() =>
-      EnemySchema.parse({ ...enemy, credits: [enemy.credits[1]!, enemy.credits[0]] }),
+      EnemySchema.parse({ ...enemy, credits: [enemy.credits[1], enemy.credits[0]] }),
     ).toThrow(/credits min/);
     const boss = content.bosses.values().next().value!;
     expect(() =>
-      BossSchema.parse({ ...boss, credits: [boss.credits[1]!, boss.credits[0]] }),
+      BossSchema.parse({ ...boss, credits: [boss.credits[1], boss.credits[0]] }),
     ).toThrow(/credits min/);
   });
 
@@ -226,7 +226,7 @@ describe('content registry', () => {
     expect(grounds.size).toBe(content.biomes.size);
     // Every biome past the home one is reachable through a mission.
     const staged = new Set([...content.missions.values()].map((m) => m.biome));
-    for (const id of ['ice_ring', 'toxic_hive', 'void_sector']!) {
+    for (const id of ['ice_ring', 'toxic_hive', 'void_sector']) {
       expect(content.biomes.has(id)).toBe(true);
       expect(staged.has(id), `${id} staged`).toBe(true);
     }
@@ -245,7 +245,7 @@ describe('content registry', () => {
   it('player guns each carry their own distinct alt-fire pattern', () => {
     const guns = [
       'vulcan',
-      ...[...content.upgrades.values()]!.filter((u) => u.kind === 'weapon').map((u) => u.weapon!),
+      ...[...content.upgrades.values()].filter((u) => u.kind === 'weapon').map((u) => u.weapon!),
     ];
     const sigs = new Set<string>();
     for (const id of guns) {

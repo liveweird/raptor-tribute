@@ -255,7 +255,7 @@ export function nearestLivingPlayer(world: World, x: number, z: number): PlayerE
 
 /** True when a flak shell has closed with a target: time to airburst. */
 
-export function cull<T extends { dead: boolean }>(arr: T[]): void {
+export function cull(arr: Array<{ dead: boolean }>): void {
   let w = 0;
   for (let i = 0; i < arr.length; i++) {
     const entry = arr[i]!;

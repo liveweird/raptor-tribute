@@ -137,10 +137,10 @@ export class Background {
 
     this.emberPos = new Float32Array(EMBER_COUNT * 3);
     for (let i = 0; i < EMBER_COUNT; i++) {
-      this.emberPos[i * 3]! = THREE.MathUtils.randFloat(-30, 30);
+      this.emberPos[i * 3] = THREE.MathUtils.randFloat(-30, 30);
       // Ground-hugging dust: strictly below the action plane (ships ~0.55).
-      this.emberPos[i * 3 + 1]! = THREE.MathUtils.randFloat(DUST_Y_MIN, DUST_Y_MAX);
-      this.emberPos[i * 3 + 2]! = THREE.MathUtils.randFloat(-60, 25);
+      this.emberPos[i * 3 + 1] = THREE.MathUtils.randFloat(DUST_Y_MIN, DUST_Y_MAX);
+      this.emberPos[i * 3 + 2] = THREE.MathUtils.randFloat(-60, 25);
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(this.emberPos, 3));
@@ -214,7 +214,7 @@ export class Background {
       this.emberPos[i * 3 + 2]! += speed * 1.25 * dt;
       if (this.emberPos[i * 3 + 2]! > 25) {
         this.emberPos[i * 3 + 2]! -= 85;
-        this.emberPos[i * 3]! = THREE.MathUtils.randFloat(-30, 30);
+        this.emberPos[i * 3] = THREE.MathUtils.randFloat(-30, 30);
       }
     }
     this.embers.geometry.attributes.position!.needsUpdate = true;

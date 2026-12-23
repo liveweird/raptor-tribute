@@ -28,7 +28,7 @@ function volley(
 }
 
 function parkTogether(a: Bullet, b: Bullet): void {
-  for (const bullet of [a, b]!) {
+  for (const bullet of [a, b]) {
     bullet.x = 0;
     bullet.z = 0;
     bullet.vx = 0;

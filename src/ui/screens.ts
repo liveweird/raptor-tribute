@@ -106,7 +106,9 @@ export class Screens {
     this.notice.textContent = text;
     this.notice.classList.remove('hidden');
     window.clearTimeout(this.noticeTimer);
-    this.noticeTimer = window.setTimeout(() => this.notice.classList.add('hidden'), 4000);
+    this.noticeTimer = window.setTimeout(() => {
+      this.notice.classList.add('hidden');
+    }, 4000);
   }
 
   /** Highlight the chosen difficulty on the title selector row. */
@@ -213,7 +215,7 @@ export class Screens {
         const d = content.drafts.get(id);
         if (!d) return '';
         const lvl = levels[id] ?? 0;
-        const tier = lvl > 0 ? ROMAN[lvl - 1] : '—';
+        const tier = lvl > 0 ? (ROMAN[lvl - 1] ?? '—') : '—';
         const next = ROMAN[lvl] ?? 'MAX';
         return `
           <button type="button" class="draft-card" data-draft-id="${id}">

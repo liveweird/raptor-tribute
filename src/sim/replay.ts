@@ -404,14 +404,15 @@ export interface ReplayResult {
   ok: boolean;
 }
 
-function validReplayRuns(runs: InputRuns, steps: number, exact: boolean): boolean {
+function validReplayRuns(runs: unknown, steps: number, exact: boolean): boolean {
   if (!Array.isArray(runs) || runs.length > MAX_REPLAY_STEPS) return false;
   let total = 0;
   for (const run of runs) {
     if (!Array.isArray(run) || run.length !== 2) return false;
-    const [code, count] = run;
-    if (!Number.isInteger(code) || code < 0 || code > 127) return false;
-    if (!Number.isSafeInteger(count) || count < 0) return false;
+    const code: unknown = run[0];
+    const count: unknown = run[1];
+    if (typeof code !== 'number' || !Number.isInteger(code) || code < 0 || code > 127) return false;
+    if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0) return false;
     total += count;
     if (!Number.isSafeInteger(total) || total > MAX_REPLAY_STEPS) return false;
   }
@@ -428,88 +429,104 @@ function validReplayBoundary(step: number, time: number | undefined, steps: numb
 }
 
 /** Validate all untrusted sizes and metadata before doing replay work. */
-function validateReplayTrace(data: ReplayData): boolean {
+function validateReplayTrace(data: unknown): data is ReplayData {
+  if (typeof data !== 'object' || data === null) return false;
+  const trace = data as Record<string, unknown>;
   // Current-only sunset: only traces recorded at the current rules
   // version, in the v2 format with a canonical hash and an event journal,
   // are replayable. Older traces are rejected rather than mis-replayed.
   if (
-    !data ||
-    data.version !== 2 ||
-    data.hashVersion !== 2 ||
-    data.rulesVersion !== SIM_RULES_VERSION ||
-    !Array.isArray(data.draftFrames) ||
-    !Array.isArray(data.events) ||
-    !data.initial
+    trace.version !== 2 ||
+    trace.hashVersion !== 2 ||
+    trace.rulesVersion !== SIM_RULES_VERSION ||
+    !Array.isArray(trace.draftFrames) ||
+    !Array.isArray(trace.events) ||
+    !trace.initial
   )
     return false;
-  if (!Number.isSafeInteger(data.steps) || data.steps < 0 || data.steps > MAX_REPLAY_STEPS) {
-    return false;
-  }
+  const steps = trace.steps;
   if (
-    !Array.isArray(data.seats) ||
-    data.seats.length < 1 ||
-    data.seats.length > MAX_REPLAY_SEATS ||
-    !Array.isArray(data.spawns) ||
-    data.spawns.length > MAX_REPLAY_EVENTS ||
-    !Array.isArray(data.drafts) ||
-    data.drafts.length > MAX_REPLAY_EVENTS
+    typeof steps !== 'number' ||
+    !Number.isSafeInteger(steps) ||
+    steps < 0 ||
+    steps > MAX_REPLAY_STEPS
   ) {
     return false;
   }
-  const frames = data.draftFrames;
+  if (
+    !Array.isArray(trace.seats) ||
+    trace.seats.length < 1 ||
+    trace.seats.length > MAX_REPLAY_SEATS ||
+    !Array.isArray(trace.spawns) ||
+    trace.spawns.length > MAX_REPLAY_EVENTS ||
+    !Array.isArray(trace.drafts) ||
+    trace.drafts.length > MAX_REPLAY_EVENTS
+  ) {
+    return false;
+  }
+  const frames = trace.draftFrames as number[];
   if (frames.length > MAX_REPLAY_EVENTS) return false;
-  for (const seat of data.seats) {
-    if (!validReplayRuns(seat.runs, data.steps, true)) return false;
+  const seats = trace.seats as ReplaySeat[];
+  const spawns = trace.spawns as ReplaySpawn[];
+  const drafts = trace.drafts as ReplayDraft[];
+  for (const seat of seats) {
+    if (!validReplayRuns(seat.runs, steps, true)) return false;
   }
-  for (const spawn of data.spawns) {
-    if (!validReplayBoundary(spawn.step, spawn.time, data.steps)) return false;
+  for (const spawn of spawns) {
+    if (!validReplayBoundary(spawn.step, spawn.time, steps)) return false;
   }
-  for (const draft of data.drafts) {
-    if (!validReplayBoundary(draft.step, draft.time, data.steps)) return false;
+  for (const draft of drafts) {
+    if (!validReplayBoundary(draft.step, draft.time, steps)) return false;
     if (!frames.includes(draft.step)) return false;
   }
   for (const frame of frames) {
-    if (!validReplayBoundary(frame, undefined, data.steps)) return false;
+    if (!validReplayBoundary(frame, undefined, steps)) return false;
   }
 
-  if (!Array.isArray(data.events) || data.events.length > MAX_REPLAY_EVENTS) return false;
+  const events = trace.events as unknown[];
+  if (events.length > MAX_REPLAY_EVENTS) return false;
   const consumed = { spawn: 0, draftFrame: 0, draft: 0 };
   let lastTime = -Infinity;
   let lastStep = -1;
-  for (const event of data.events) {
+  for (const rawEvent of events) {
+    if (typeof rawEvent !== 'object' || rawEvent === null) return false;
+    const event = rawEvent as Record<string, unknown>;
+    const { index, step, time, type } = event;
     if (
-      !event ||
-      !Number.isSafeInteger(event.index) ||
-      !Number.isSafeInteger(event.step) ||
-      !Number.isFinite(event.time) ||
-      !validReplayBoundary(event.step, event.time, data.steps) ||
-      event.time < lastTime ||
-      event.step < lastStep
+      typeof index !== 'number' ||
+      !Number.isSafeInteger(index) ||
+      typeof step !== 'number' ||
+      !Number.isSafeInteger(step) ||
+      typeof time !== 'number' ||
+      !Number.isFinite(time) ||
+      !validReplayBoundary(step, time, steps) ||
+      time < lastTime ||
+      step < lastStep
     ) {
       return false;
     }
-    lastTime = event.time;
-    lastStep = event.step;
-    if (event.type !== 'spawn' && event.type !== 'draftFrame' && event.type !== 'draft') {
+    lastTime = time;
+    lastStep = step;
+    if (type !== 'spawn' && type !== 'draftFrame' && type !== 'draft') {
       return false;
     }
-    const index = consumed[event.type];
-    consumed[event.type] = index + 1;
-    if (event.index !== index) return false;
-    if (event.type === 'spawn') {
-      const spawn = data.spawns[index];
-      if (!spawn || spawn.step !== event.step || spawn.time !== event.time) return false;
-    } else if (event.type === 'draftFrame') {
-      if (frames[index] !== event.step) return false;
+    const count = consumed[type];
+    consumed[type] = count + 1;
+    if (index !== count) return false;
+    if (type === 'spawn') {
+      const spawn = spawns[index];
+      if (!spawn || spawn.step !== step || spawn.time !== time) return false;
+    } else if (type === 'draftFrame') {
+      if (frames[index] !== step) return false;
     } else {
-      const draft = data.drafts[index];
-      if (!draft || draft.step !== event.step || draft.time !== event.time) return false;
+      const draft = drafts[index];
+      if (!draft || draft.step !== step || draft.time !== time) return false;
     }
   }
   if (
-    consumed.spawn !== data.spawns.length ||
+    consumed.spawn !== spawns.length ||
     consumed.draftFrame !== frames.length ||
-    consumed.draft !== data.drafts.length
+    consumed.draft !== drafts.length
   ) {
     return false;
   }
@@ -519,7 +536,14 @@ function validateReplayTrace(data: ReplayData): boolean {
 /** Re-simulate a recorded mission from scratch and verify its hash. */
 export function replayMission(data: ReplayData): ReplayResult {
   if (!validateReplayTrace(data)) {
-    const world = createWorld(data.seed, data.difficultyId, data.challengeId ?? 'standard');
+    // Rejected traces may be malformed JSON: fall back to defaults
+    // rather than trusting their fields for the placeholder world.
+    const raw = data as unknown as Record<string, unknown>;
+    const world = createWorld(
+      typeof raw.seed === 'number' ? raw.seed : undefined,
+      typeof raw.difficultyId === 'string' ? raw.difficultyId : undefined,
+      typeof raw.challengeId === 'string' ? raw.challengeId : undefined,
+    );
     return { world, hash: '', ok: false };
   }
   const world = createWorld(data.seed, data.difficultyId, data.challengeId ?? 'standard');
@@ -605,7 +629,6 @@ export function replayMission(data: ReplayData): ReplayResult {
   let lastTraceEventStep = -1;
   const applyTraceEvent = (event: ReplayTraceEvent, stepsDone: number): void => {
     if (
-      !event ||
       !Number.isSafeInteger(event.index) ||
       event.index < 0 ||
       !Number.isSafeInteger(event.step) ||
@@ -673,45 +696,43 @@ export function replayMission(data: ReplayData): ReplayResult {
       }
       return;
     }
-    if (event.type === 'draft') {
-      const rec = data.drafts[event.index];
-      if (!rec) {
-        invalidMetadata = true;
-        return;
-      }
-      draftIdx = Math.max(draftIdx, event.index + 1);
-      if (
-        seenDrafts.has(event.index) ||
-        event.index !== seenDrafts.size ||
-        rec.step !== event.step ||
-        (rec.time !== undefined && rec.time !== event.time) ||
-        world.over !== 'none' ||
-        world.run.draftPending <= 0
-      ) {
-        invalidMetadata = true;
-        return;
-      }
-      seenDrafts.add(event.index);
-      if (world.run.draftOptions.length === 0) {
-        world.run.draftOptions = rollDraftOptions(world);
-      }
-      if (world.run.draftOptions.length === 0) {
-        invalidMetadata = true;
-        return;
-      }
-      applyDraft(world, rec.id);
-      if (world.run.draftPending > 0) {
-        const options = rollDraftOptions(world);
-        if (options.length > 0) world.run.draftOptions = options;
-        else {
-          world.run.draftPending = 0;
-          world.run.draftOptions = [];
-        }
-      } else {
-        world.run.draftOptions = [];
-      }
+    const rec = data.drafts[event.index];
+    if (!rec) {
+      invalidMetadata = true;
       return;
     }
+    draftIdx = Math.max(draftIdx, event.index + 1);
+    if (
+      seenDrafts.has(event.index) ||
+      event.index !== seenDrafts.size ||
+      rec.step !== event.step ||
+      (rec.time !== undefined && rec.time !== event.time) ||
+      world.over !== 'none' ||
+      world.run.draftPending <= 0
+    ) {
+      invalidMetadata = true;
+      return;
+    }
+    seenDrafts.add(event.index);
+    if (world.run.draftOptions.length === 0) {
+      world.run.draftOptions = rollDraftOptions(world);
+    }
+    if (world.run.draftOptions.length === 0) {
+      invalidMetadata = true;
+      return;
+    }
+    applyDraft(world, rec.id);
+    if (world.run.draftPending > 0) {
+      const options = rollDraftOptions(world);
+      if (options.length > 0) world.run.draftOptions = options;
+      else {
+        world.run.draftPending = 0;
+        world.run.draftOptions = [];
+      }
+    } else {
+      world.run.draftOptions = [];
+    }
+    return;
     invalidMetadata = true;
   };
   const applyTraceEvents = (timeDone: number, stepsDone: number): void => {

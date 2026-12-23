@@ -241,9 +241,9 @@ export class SpaceBackground {
   }
 
   private resetStar(index: number): void {
-    this.starPositions[index * 3]! = (this.random() - 0.5) * 70;
-    this.starPositions[index * 3 + 1]! = 0.025 + this.random() * 0.012;
-    this.starPositions[index * 3 + 2]! = STAR_MIN_Z + this.random() * STAR_SPAN;
+    this.starPositions[index * 3] = (this.random() - 0.5) * 70;
+    this.starPositions[index * 3 + 1] = 0.025 + this.random() * 0.012;
+    this.starPositions[index * 3 + 2] = STAR_MIN_Z + this.random() * STAR_SPAN;
   }
 
   update(dt: number, scrollSpeed: number): void {
@@ -253,7 +253,7 @@ export class SpaceBackground {
       this.starPositions[zIndex]! += distance;
       if (this.starPositions[zIndex]! > STAR_MAX_Z) {
         this.starPositions[zIndex]! -= STAR_SPAN;
-        this.starPositions[i * 3]! = (this.random() - 0.5) * 70;
+        this.starPositions[i * 3] = (this.random() - 0.5) * 70;
       }
     }
     this.stars.geometry.attributes.position!.needsUpdate = true;
@@ -279,8 +279,10 @@ export class SpaceBackground {
         ) {
           return;
         }
-        child.geometry.dispose();
-        const materials = Array.isArray(child.material) ? child.material : [child.material];
+        (child.geometry as THREE.BufferGeometry).dispose();
+        const materials: readonly THREE.Material[] = Array.isArray(child.material)
+          ? child.material
+          : [child.material];
         for (const material of materials) material.dispose();
       });
     };

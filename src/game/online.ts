@@ -89,9 +89,10 @@ function parseAction(value: unknown): OnlineAction | null {
 }
 
 export function defaultRelayUrl(): string {
-  const configured = import.meta.env?.VITE_RELAY_URL as string | undefined;
+  const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;
+  const configured = env?.VITE_RELAY_URL;
   if (configured) return configured;
-  const location = globalThis.location;
+  const location = (globalThis as { location?: Location }).location;
   if (!location?.host) return 'ws://localhost:8080/ws';
   const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
   return `${protocol}//${location.host}/ws`;

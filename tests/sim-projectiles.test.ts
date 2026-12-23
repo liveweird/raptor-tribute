@@ -276,10 +276,10 @@ describe('multi-segment mobs', () => {
     const def = content.enemies.get('magmarail')!;
     const e = spawnEnemy(world, def, 0, -14, 1);
     for (const s of e.segments) {
-      expect(s.color).toBe(SEGMENT_ROLE_COLOR[s.def.role]!);
+      expect(s.color).toBe(SEGMENT_ROLE_COLOR[s.def.role]);
     }
     // Distinct roles ⇒ distinct tints (no two roles share a colour).
-    const byRole = new Map(e.segments.map((s) => [s.def.role, s.color]!));
+    const byRole = new Map(e.segments.map((s) => [s.def.role, s.color]));
     expect(new Set(byRole.values()).size).toBe(byRole.size);
   });
 

@@ -95,7 +95,7 @@ export const WeaponSchema = z
     cooldown: z.number().min(0).default(0),
   })
   .refine((w) => w.kind === 'beam' || (w.fireRate != null && w.speed != null), {
-    message: 'non-beam weapons need fireRate and speed',
+    error: 'non-beam weapons need fireRate and speed',
   });
 export type Weapon = z.infer<typeof WeaponSchema>;
 
@@ -203,10 +203,10 @@ export const SegmentSchema = z
     launchCount: z.number().int().min(1).max(8).optional(),
   })
   .refine((s) => s.role !== 'gun' || (s.weapon != null && s.fireRate != null), {
-    message: 'gun segments need weapon and fireRate',
+    error: 'gun segments need weapon and fireRate',
   })
   .refine((s) => s.role !== 'hangar' || s.launchEnemy != null, {
-    message: 'hangar segments need launchEnemy',
+    error: 'hangar segments need launchEnemy',
   });
 export type Segment = z.infer<typeof SegmentSchema>;
 
@@ -220,7 +220,7 @@ export const DropSchema = z
     powerUp: Id.optional(),
   })
   .refine((d) => d.kind !== 'powerup' || d.powerUp != null, {
-    message: 'powerup drops need a powerUp id',
+    error: 'powerup drops need a powerUp id',
   });
 export type Drop = z.infer<typeof DropSchema>;
 
@@ -308,7 +308,7 @@ export const EnemySchema = z.object({
   /** Credit pickup value range on kill, [min, max]. */
   credits: z
     .tuple([z.number().min(0), z.number().min(0)])
-    .refine(([lo, hi]) => lo <= hi, { message: 'credits min must not exceed max' }),
+    .refine(([lo, hi]) => lo <= hi, { error: 'credits min must not exceed max' }),
   pattern: MovePatternSchema,
   /** Optional gun: id from the weapon registry. */
   weapon: Id.optional(),
@@ -358,7 +358,7 @@ export const BossSchema = z.object({
   score: z.number().int().positive(),
   credits: z
     .tuple([z.number().min(0), z.number().min(0)])
-    .refine(([lo, hi]) => lo <= hi, { message: 'credits min must not exceed max' }),
+    .refine(([lo, hi]) => lo <= hi, { error: 'credits min must not exceed max' }),
   phases: z.array(BossPhaseSchema).min(1),
 });
 export type Boss = z.infer<typeof BossSchema>;
@@ -448,7 +448,7 @@ export const UpgradeSchema = z
     weapon: Id.optional(),
   })
   .refine((u) => (u.kind === 'stat' ? u.stat != null && u.per != null : u.weapon != null), {
-    message: 'stat upgrades need stat+per; weapon upgrades need weapon',
+    error: 'stat upgrades need stat+per; weapon upgrades need weapon',
   });
 export type Upgrade = z.infer<typeof UpgradeSchema>;
 
@@ -483,7 +483,7 @@ export const DraftSchema = z
     maxTier: z.number().int().min(1).max(5).default(3),
   })
   .refine((d) => !['shield', 'pierce', 'poison'].includes(d.stat) || d.per2 !== undefined, {
-    message: 'shield/pierce/poison drafts need per2',
+    error: 'shield/pierce/poison drafts need per2',
   });
 export type Draft = z.infer<typeof DraftSchema>;
 

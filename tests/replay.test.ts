@@ -80,7 +80,13 @@ describe('replay encoding', () => {
 
   it('round-trips RLE runs', () => {
     const codes = [0, 0, 0, 5, 5, 127, 0, 3, 3, 3];
-    expect(rleEncode(codes)).toEqual([[0, 3]!, [5, 2]!, [127, 1]!, [0, 1]!, [3, 3]!]);
+    expect(rleEncode(codes)).toEqual([
+      [0, 3],
+      [5, 2],
+      [127, 1],
+      [0, 1],
+      [3, 3],
+    ]);
     expect(rleDecode(rleEncode(codes))).toEqual(codes);
   });
 
@@ -281,7 +287,7 @@ describe('replay verification', () => {
       return data as ReplayData;
     };
 
-    for (const spawnBeforeDraft of [false, true]!) {
+    for (const spawnBeforeDraft of [false, true]) {
       expect(replayMission(makeTrace(spawnBeforeDraft)).ok).toBe(false);
     }
   });
@@ -363,7 +369,7 @@ describe('replay verification', () => {
     stepSim(world, STEP, inputs);
     const journalTampered = rec.data();
     journalTampered.spawns[0]!.step = 0;
-    journalTampered.events![0]!.step = 0;
+    journalTampered.events[0]!.step = 0;
     expect(replayMission(journalTampered).ok).toBe(false);
 
     const fallbackTampered = rec.data() as Partial<ReplayData>;
@@ -508,7 +514,7 @@ describe('replay verification', () => {
   it('rejects initial and final hit-stop tampering', () => {
     const { data } = playSession(150);
     const initialTampered = JSON.parse(JSON.stringify(data)) as ReplayData;
-    initialTampered.initial!.hitStop += 1;
+    initialTampered.initial.hitStop += 1;
     expect(replayMission(initialTampered).ok).toBe(false);
 
     const finalTampered = JSON.parse(JSON.stringify(data)) as ReplayData;

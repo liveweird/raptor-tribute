@@ -32,8 +32,7 @@ function effects(): ShopDraftEffects & Fx {
 
 function richWorld(): World {
   const world = freshWorld();
-  const seat = world.players[0]!;
-  if (seat) seat.credits = 10000;
+  world.players[0]!.credits = 10000;
   return world;
 }
 

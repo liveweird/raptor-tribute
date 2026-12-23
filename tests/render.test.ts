@@ -51,9 +51,9 @@ describe('render contracts', () => {
     // buildActorVisual; a typo would otherwise render as the fallback.
     const keys = new Set<string>([
       ...content.allShips.map((s) => s.mesh),
-      ...content.allEnemies.flatMap((e) => [e.mesh, ...e.segments.map((s) => s.mesh)]!),
-      ...[...content.bosses.values()]!.map((b) => b.mesh),
-      ...[...content.props.values()]!.map((p) => p.mesh),
+      ...content.allEnemies.flatMap((e) => [e.mesh, ...e.segments.map((s) => s.mesh)]),
+      ...[...content.bosses.values()].map((b) => b.mesh),
+      ...[...content.props.values()].map((p) => p.mesh),
       ...content.allPowerUps.map((p) => p.mesh),
       // PickupEntity.kind values (see src/sim/world.ts).
       'credit',

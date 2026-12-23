@@ -90,7 +90,7 @@ describe('destructible cover', () => {
   });
 
   it('applies cover blocking to mines and orbiting drones', () => {
-    for (const weaponId of ['mine', 'orbiters']!) {
+    for (const weaponId of ['mine', 'orbiters']) {
       const world = freshWorld();
       disarm(world);
       world.enemies.length = 0;
@@ -198,7 +198,7 @@ describe('destructible cover', () => {
   });
 
   it('enemy cover intercepts fire before player hits', () => {
-    for (const blocksBullets of [true, false]!) {
+    for (const blocksBullets of [true, false]) {
       const world = freshWorld();
       disarm(world);
       world.enemies.length = 0;

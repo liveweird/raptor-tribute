@@ -34,15 +34,21 @@ export class OnlineLobby {
       <button class="online-back" type="button">BACK</button>`;
     parent.appendChild(this.root);
     this.root.addEventListener('keydown', keepButtonKeysFromGame);
-    this.root.addEventListener('keydown', (event) => this.trapFocus(event));
+    this.root.addEventListener('keydown', (event) => {
+      this.trapFocus(event);
+    });
     this.status = this.root.querySelector('.online-status')!;
     this.codeInput = this.root.querySelector('.online-code')!;
 
-    this.root.querySelector('.online-host')!.addEventListener('click', callbacks.onHost);
+    this.root.querySelector('.online-host')!.addEventListener('click', () => {
+      callbacks.onHost();
+    });
     this.root.querySelector('.online-join')!.addEventListener('click', () => {
       callbacks.onJoin(this.codeInput.value);
     });
-    this.root.querySelector('.online-back')!.addEventListener('click', callbacks.onBack);
+    this.root.querySelector('.online-back')!.addEventListener('click', () => {
+      callbacks.onBack();
+    });
     this.codeInput.addEventListener('keydown', (event) => {
       if (event.key === 'Enter') {
         event.preventDefault();

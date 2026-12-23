@@ -43,7 +43,7 @@ function pathData(pattern: SplinePattern): PathData {
   for (let i = 0; i < segCount; i++) {
     const a = pts[i % n]!;
     const b = pts[(i + 1) % n]!;
-    total += Math.hypot(b[0]! - a[0]!, b[1]! - a[1]!);
+    total += Math.hypot(b[0] - a[0], b[1] - a[1]);
     cum.push(total);
   }
   const data = { cum, total };
@@ -95,13 +95,13 @@ export function sampleSpline(pattern: SplinePattern, dist: number, out: SplineSa
   const p2 = pts[idx(seg + 1)]!;
   const p3 = pts[idx(seg + 2)]!;
 
-  out.x = catmullRom(p0[0]!, p1[0]!, p2[0]!, p3[0]!, local);
-  out.z = catmullRom(p0[1]!, p1[1]!, p2[1]!, p3[1]!, local);
+  out.x = catmullRom(p0[0], p1[0], p2[0], p3[0], local);
+  out.z = catmullRom(p0[1], p1[1], p2[1], p3[1], local);
 
   // Facing = direction of travel (finite difference just ahead).
   const ahead = Math.min(local + 0.02, 1);
-  const ax = catmullRom(p0[0]!, p1[0]!, p2[0]!, p3[0]!, ahead);
-  const az = catmullRom(p0[1]!, p1[1]!, p2[1]!, p3[1]!, ahead);
+  const ax = catmullRom(p0[0], p1[0], p2[0], p3[0], ahead);
+  const az = catmullRom(p0[1], p1[1], p2[1], p3[1], ahead);
   const dx = ax - out.x;
   const dz = az - out.z;
   if (dx * dx + dz * dz > 1e-10) out.angle = Math.atan2(dz, dx);

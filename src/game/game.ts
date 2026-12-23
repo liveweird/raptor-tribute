@@ -110,25 +110,47 @@ export class Game {
     this.healthbars = new HealthBars(this.rig.scene, this.rig.camera);
     this.hud = new Hud(container);
     this.shop = new ShopView(container, {
-      onBuy: (i) => this.requestBuy(i),
-      onContinue: () => this.requestContinue(),
+      onBuy: (i) => {
+        this.requestBuy(i);
+      },
+      onContinue: () => {
+        this.requestContinue();
+      },
     });
     this.screens = new Screens(
       container,
-      () => this.openOnline(),
-      (id) => this.requestDraft(id),
+      () => {
+        this.openOnline();
+      },
+      (id) => {
+        this.requestDraft(id);
+      },
     );
     this.onlineLobby = new OnlineLobby(container, {
-      onHost: () => this.controller.hostOrLaunch(),
-      onJoin: (code) => this.controller.join(code),
-      onBack: () => this.leaveOnline(),
+      onHost: () => {
+        this.controller.hostOrLaunch();
+      },
+      onJoin: (code) => {
+        this.controller.join(code);
+      },
+      onBack: () => {
+        this.leaveOnline();
+      },
     });
     this.controller = new OnlineController(
       {
-        onLobbyStatus: (text) => this.onlineLobby.setStatus(text),
-        onStart: (config) => this.startOnlineRun(config),
-        onDesync: () => this.leaveOnline('DESYNC — RETURNING TO TITLE'),
-        onLeave: (message) => this.leaveOnline(message),
+        onLobbyStatus: (text) => {
+          this.onlineLobby.setStatus(text);
+        },
+        onStart: (config) => {
+          this.startOnlineRun(config);
+        },
+        onDesync: () => {
+          this.leaveOnline('DESYNC — RETURNING TO TITLE');
+        },
+        onLeave: (message) => {
+          this.leaveOnline(message);
+        },
         onError: (message) => {
           if (this.state === 'online') this.onlineLobby.setStatus(`ERROR — ${message}`);
           else this.hud.showMessage(`ONLINE — ${message}`, 2);
@@ -146,12 +168,22 @@ export class Game {
       deps.createSession,
     );
     this.shopDraft = {
-      denied: () => this.audio.denied(),
-      confirm: () => this.audio.ui(),
-      refreshShop: (world) => this.shop.open(world),
+      denied: () => {
+        this.audio.denied();
+      },
+      confirm: () => {
+        this.audio.ui();
+      },
+      refreshShop: (world) => {
+        this.shop.open(world);
+      },
       noteDraft: (id) => this.recorder?.noteDraft(id),
-      showDraft: (options, levels, xpLevel) => this.screens.showDraft(options, levels, xpLevel),
-      hideDraft: () => this.screens.hideDraft(),
+      showDraft: (options, levels, xpLevel) => {
+        this.screens.showDraft(options, levels, xpLevel);
+      },
+      hideDraft: () => {
+        this.screens.hideDraft();
+      },
       resumePlay: () => {
         this.state = 'playing';
         this.last = performance.now(); // don't lump the draft into dt
@@ -166,7 +198,9 @@ export class Game {
 
     this.input.attach();
     // Audio can only start from a user gesture.
-    const unlock = () => this.audio.unlock();
+    const unlock = () => {
+      this.audio.unlock();
+    };
     window.addEventListener('pointerdown', unlock, { once: true });
     window.addEventListener('keydown', unlock, { once: true });
     document.addEventListener('visibilitychange', () => {
@@ -308,6 +342,10 @@ export class Game {
     const inputs: Record<string, InputState> = { p1: this.input.state('p1') };
     if (this.coop) inputs.p2 = this.input.state('p2');
     const online = this.controller.active;
+    // `world.over` mutates inside stepSim; read it back through a
+    // function so the terminal checks below see the post-step value.
+    const readOver = (): World['over'] => this.world.over;
+    let over: World['over'] = readOver();
     let steps = 0;
     while (this.acc >= STEP && steps < MAX_STEPS_PER_FRAME) {
       let stepInputs = inputs;
@@ -324,6 +362,7 @@ export class Game {
       // Capture before the step so frozen and terminal transitions are recorded too.
       this.recorder?.capture(stepInputs);
       stepSim(this.world, STEP, stepInputs);
+      over = readOver();
       this.acc -= STEP;
       steps++;
       if (online) {
@@ -332,7 +371,7 @@ export class Game {
           this.controller.recordHash(this.world);
         }
       }
-      if (this.world.over !== 'none') break;
+      if (over !== 'none') break;
     }
     if (steps >= MAX_STEPS_PER_FRAME) this.acc = 0;
 
@@ -357,18 +396,18 @@ export class Game {
     // Sustained beam: hold the hum while a corridor is actually cutting —
     // not while paused, drafting, or the run is wrapping up.
     this.audio.setBeamHum(
-      this.world.over === 'none' &&
+      over === 'none' &&
         this.world.run.draftPending === 0 &&
         this.world.players.some((p) => p.alive && p.beam),
     );
 
     // A level-up landed: freeze the field for the draft pick.
-    if (this.world.run.draftPending > 0 && this.world.over === 'none') {
+    if (this.world.run.draftPending > 0 && over === 'none') {
       this.openDraft();
       return;
     }
 
-    if (this.world.over !== 'none') {
+    if (over !== 'none') {
       // The terminal step landed during this frame. Later terminal frames
       // decay hit-stop by their full real dt in stepTerminal below.
       this.transitionT += realDt;

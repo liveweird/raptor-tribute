@@ -34,7 +34,9 @@ export class ShopView {
     this.root.addEventListener('keydown', keepButtonKeysFromGame);
     this.creditsEl = this.root.querySelector('.shop-credits span')!;
     this.grid = this.root.querySelector('.shop-grid')!;
-    this.root.querySelector('.shop-launch')!.addEventListener('click', () => this.cb.onContinue());
+    this.root.querySelector('.shop-launch')!.addEventListener('click', () => {
+      this.cb.onContinue();
+    });
   }
 
   open(world: World): void {
@@ -58,7 +60,9 @@ export class ShopView {
         <span class="shop-card-top"><b>${i + 1}. ${u.name}</b><span class="shop-cost"></span></span>
         <span class="shop-card-desc">${u.desc}</span>
         <span class="pips">${pips}</span>`;
-      card.addEventListener('click', () => this.cb.onBuy(i));
+      card.addEventListener('click', () => {
+        this.cb.onBuy(i);
+      });
       this.grid.appendChild(card);
     });
     this.refresh(world);

@@ -51,9 +51,12 @@ export class AudioEngine {
       if (this.ctx.state === 'suspended') void this.ctx.resume();
       return;
     }
-    const Ctor =
-      window.AudioContext ??
-      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const win = window as unknown as {
+      AudioContext?: typeof AudioContext;
+      webkitAudioContext?: typeof AudioContext;
+    };
+    const Ctor = win.AudioContext ?? win.webkitAudioContext;
+    if (!Ctor) return;
     this.ctx = new Ctor();
     this.master = this.ctx.createGain();
     this.master.gain.value = this.muted ? 0 : 0.5;
@@ -325,7 +328,9 @@ export class AudioEngine {
     this.bossMode = false;
     this.step = 0;
     this.nextTime = this.now + 0.1;
-    this.timer = setInterval(() => this.schedule(), 40);
+    this.timer = setInterval(() => {
+      this.schedule();
+    }, 40);
   }
 
   stopMusic(): void {

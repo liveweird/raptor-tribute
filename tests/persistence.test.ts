@@ -52,7 +52,9 @@ describe('difficulty persistence', () => {
   });
 
   it('saving never throws when storage denies writes', () => {
-    expect(() => saveDifficulty(throwingStore, 'ace')).not.toThrow();
+    expect(() => {
+      saveDifficulty(throwingStore, 'ace');
+    }).not.toThrow();
   });
 });
 

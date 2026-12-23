@@ -307,8 +307,6 @@ export function startMission(world: World): void {
     p.bank = 0;
     p.beam = null;
     p.beamTick = 0;
-    p.beamEnergy ??= {};
-    p.beamCooldowns ??= {};
     for (const weapon of content.weapons.values()) {
       if (weapon.kind !== 'beam') continue;
       p.beamEnergy[weapon.id] = weapon.energy;

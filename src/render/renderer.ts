@@ -46,7 +46,9 @@ export class SceneRig {
     this.composer.addPass(new OutputPass());
 
     this.resize();
-    window.addEventListener('resize', () => this.resize());
+    window.addEventListener('resize', () => {
+      this.resize();
+    });
   }
 
   /** Fog/background per biome palette. */

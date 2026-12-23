@@ -31,7 +31,7 @@ export function hurtPlayer(world: World, p: PlayerEntity, damage: number): void 
   // Everything that hurts a player is enemy- or hazard-sourced: the
   // difficulty knob scales it all.
   damage *= world.difficulty.damage;
-  damage *= Math.max(0, 1 - (p.stats.damageReduction ?? 0));
+  damage *= Math.max(0, 1 - p.stats.damageReduction);
   if (p.shieldT > 0) {
     // Shield bubble: total absorption, the hull is untouched.
     world.events.push({ t: 'shieldHit', x: p.x, z: p.z });

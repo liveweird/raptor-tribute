@@ -213,7 +213,7 @@ describe('timed projectile bombs', () => {
   });
 
   it('damages the segment nearest a blast instead of missing or hitting the head', () => {
-    for (const bombZ of [-4.25, -4]!) {
+    for (const bombZ of [-4.25, -4]) {
       const world = makeWorld();
       const enemy = spawnEnemy(world, content.enemies.get('centipede')!, 0, 0);
       enemy.shield = 0;

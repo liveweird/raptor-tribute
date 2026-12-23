@@ -74,10 +74,7 @@ export function stepPlayers(world: World, dt: number, inputs: Record<string, Inp
     p.cloakT = Math.max(0, p.cloakT - dt);
     p.bombCd = Math.max(0, p.bombCd - dt);
 
-    // Beam lockouts tick even while a corridor is not cutting. Older replay
-    // snapshots may not have these records yet; initialize them in place.
-    p.beamEnergy ??= {};
-    p.beamCooldowns ??= {};
+    // Beam lockouts tick even while a corridor is not cutting.
     for (const weapon of content.weapons.values()) {
       if (weapon.kind !== 'beam') continue;
       p.beamEnergy[weapon.id] ??= weapon.energy;

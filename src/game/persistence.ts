@@ -33,10 +33,10 @@ function write(store: KeyValueStore, key: string, value: string): void {
   }
 }
 
-function parseJson<T>(raw: string | null): T | null {
+function parseJson(raw: string | null): unknown {
   if (!raw) return null;
   try {
-    return JSON.parse(raw) as T;
+    return JSON.parse(raw) as unknown;
   } catch {
     return null;
   }
@@ -59,7 +59,7 @@ export interface HangarPrefs {
 
 /** The hangar from last session, keeping only registry-valid picks. */
 export function loadHangar(store: KeyValueStore): HangarPrefs {
-  const saved = parseJson<HangarPrefs>(read(store, HANGAR_KEY));
+  const saved = parseJson(read(store, HANGAR_KEY)) as HangarPrefs | null;
   if (!saved) return {};
   const prefs: HangarPrefs = {};
   if (saved.ship && content.ships.has(saved.ship)) prefs.ship = saved.ship;
@@ -80,7 +80,7 @@ export interface AccessibilityPrefs {
 
 /** The accessibility toggles from last session, keeping only booleans. */
 export function loadAccessibility(store: KeyValueStore): AccessibilityPrefs {
-  const saved = parseJson<AccessibilityPrefs>(read(store, ACCESSIBILITY_KEY));
+  const saved = parseJson(read(store, ACCESSIBILITY_KEY)) as AccessibilityPrefs | null;
   if (!saved) return {};
   const prefs: AccessibilityPrefs = {};
   if (typeof saved.shake === 'boolean') prefs.shake = saved.shake;
@@ -98,9 +98,11 @@ export function saveAccessibility(
 
 /** The last finished mission's replay trace, or null if none/on record. */
 export function loadReplay(store: KeyValueStore): ReplayData | null {
-  const data = parseJson<ReplayData>(read(store, REPLAY_KEY));
-  if (!data || data.version !== 2) return null;
-  return data;
+  const data = parseJson(read(store, REPLAY_KEY));
+  // Stored JSON is untrusted: only a v2 trace can replay (see replay.ts).
+  if (typeof data !== 'object' || data === null) return null;
+  if ((data as { version?: unknown }).version !== 2) return null;
+  return data as ReplayData;
 }
 
 export function saveReplay(store: KeyValueStore, data: ReplayData): void {

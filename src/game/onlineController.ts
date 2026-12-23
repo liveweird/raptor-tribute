@@ -87,7 +87,9 @@ export class OnlineController {
 
   ensure(): RelaySession {
     if (!this.session) {
-      this.session = this.createSession(this.url, (event) => this.handleEvent(event));
+      this.session = this.createSession(this.url, (event) => {
+        this.handleEvent(event);
+      });
     }
     return this.session;
   }
@@ -208,8 +210,8 @@ export class OnlineController {
           this.peerReady = role === 'guest';
           this.hooks.onLobbyStatus(
             role === 'host'
-              ? `ROOM ${event.code} — WAITING FOR A FRIEND`
-              : `ROOM ${event.code} — CONNECTED; WAITING FOR HOST`,
+              ? `ROOM ${event.code ?? ''} — WAITING FOR A FRIEND`
+              : `ROOM ${event.code ?? ''} — CONNECTED; WAITING FOR HOST`,
           );
         } else if (this.session) {
           this.hooks.onLeave('CONNECTION CLOSED');
