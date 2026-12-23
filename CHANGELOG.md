@@ -6,6 +6,16 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.47.9] - 2026-12-23
+
+### Fixed
+
+- `interceptShots()` perf budget raised from 1 ms to 5 ms: shared
+  CI runners measure ~11× slower than local hardware (1.4 ms vs
+  0.13 ms baseline), so the old budget flaked since its introduction
+  in v0.47.6. The 5 ms budget still catches ~4× algorithmic
+  regressions.
+
 ## [0.47.8] - 2026-12-23
 
 ### Changed
