@@ -26,7 +26,7 @@ import { OnlineLobby } from '../ui/online';
 import { Screens } from '../ui/screens';
 import { ShopView } from '../ui/shop';
 import { InputManager } from './input';
-import { OnlineController } from './onlineController';
+import { OnlineController, type SessionFactory } from './onlineController';
 import {
   loadAccessibility,
   loadDifficulty,
@@ -56,6 +56,11 @@ const MAX_ACC = MAX_STEPS_PER_FRAME * STEP;
 const ONLINE_STALL_TIMEOUT = 10;
 /** Compare deterministic state periodically without sending a hash every tick. */
 const ONLINE_HASH_INTERVAL = 60;
+
+/** Test seam: inject a fake relay session factory instead of real sockets. */
+export interface GameDeps {
+  createSession?: SessionFactory;
+}
 
 export class Game {
   private world: World;
@@ -96,7 +101,7 @@ export class Game {
   /** Seed of the run in flight; replays are keyed to it. */
   private replaySeed = 0;
 
-  constructor(container: HTMLElement) {
+  constructor(container: HTMLElement, deps: GameDeps = {}) {
     this.world = createWorld();
     this.rig = new SceneRig(container);
     this.vfx = new Vfx(this.rig.scene);
@@ -118,24 +123,28 @@ export class Game {
       onJoin: (code) => this.controller.join(code),
       onBack: () => this.leaveOnline(),
     });
-    this.controller = new OnlineController({
-      onLobbyStatus: (text) => this.onlineLobby.setStatus(text),
-      onStart: (config) => this.startOnlineRun(config),
-      onDesync: () => this.leaveOnline('DESYNC — RETURNING TO TITLE'),
-      onLeave: (message) => this.leaveOnline(message),
-      onError: (message) => {
-        if (this.state === 'online') this.onlineLobby.setStatus(`ERROR — ${message}`);
-        else this.hud.showMessage(`ONLINE — ${message}`, 2);
+    this.controller = new OnlineController(
+      {
+        onLobbyStatus: (text) => this.onlineLobby.setStatus(text),
+        onStart: (config) => this.startOnlineRun(config),
+        onDesync: () => this.leaveOnline('DESYNC — RETURNING TO TITLE'),
+        onLeave: (message) => this.leaveOnline(message),
+        onError: (message) => {
+          if (this.state === 'online') this.onlineLobby.setStatus(`ERROR — ${message}`);
+          else this.hud.showMessage(`ONLINE — ${message}`, 2);
+        },
+        applyAction: (action) => this.applyOnlineAction(action),
+        getConfig: () => ({
+          difficultyId: this.difficultyId,
+          challengeId: this.challengeId,
+          shipId: this.hangarShip,
+          loadoutId: this.hangarLoadout,
+        }),
+        stateIsOnline: () => this.state === 'online',
       },
-      applyAction: (action) => this.applyOnlineAction(action),
-      getConfig: () => ({
-        difficultyId: this.difficultyId,
-        challengeId: this.challengeId,
-        shipId: this.hangarShip,
-        loadoutId: this.hangarLoadout,
-      }),
-      stateIsOnline: () => this.state === 'online',
-    });
+      undefined,
+      deps.createSession,
+    );
     this.shopDraft = {
       denied: () => this.audio.denied(),
       confirm: () => this.audio.ui(),
