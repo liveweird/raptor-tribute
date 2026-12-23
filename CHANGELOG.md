@@ -6,6 +6,22 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.47.3] - 2026-12-23
+
+### Changed
+
+- Deployment hardening: nginx now sends a strict
+  Content-Security-Policy (the base page style moved to `src/base.css`
+  so no inline styles are needed), `X-Content-Type-Options`,
+  `Referrer-Policy`, `X-Frame-Options`, and `Permissions-Policy`;
+  `server_tokens` is off and request bodies are capped at 1 MiB.
+  The `/ws` proxy read/send timeouts rise from 60 s to 3600 s — the
+  relay's 30 s heartbeat enforces liveness itself.
+- The relay gains a per-socket token-bucket rate limit (120 msg/s
+  refill, 240 burst; floods get `RATE_LIMITED`) and a 1000-client
+  cap (new connections close with 1013). Both limits are injectable
+  for tests, with coverage in `tests/relay.test.mjs`.
+
 ## [0.47.2] - 2026-12-23
 
 ### Fixed
