@@ -31,7 +31,7 @@ export function absorbShield(
   shieldPierce: number,
   targetKind: 'enemy' | 'boss',
 ): number {
-  if (damage <= 0 || world.rulesVersion === 0) return damage;
+  if (damage <= 0) return damage;
   if (target.maxShield <= 0) return damage;
 
   target.shieldDelay = Math.max(target.shieldDelay, target.def.shieldRegenDelay);

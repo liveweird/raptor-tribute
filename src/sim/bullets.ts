@@ -9,7 +9,7 @@ import { damageProp } from './damage';
 import { detonateProjectileBomb, flakArmed } from './detonations';
 import { steerHoming } from './weapons';
 import type { Bullet, PlayerEntity, PropEntity, World } from './world';
-import { INTERCEPT_CD, MISSILE_RULES_VERSION, PROJECTILE_BOMB_RULES_VERSION } from './world';
+import { INTERCEPT_CD } from './world';
 
 const ORBIT_RADIUS = 1.6;
 const ORBIT_RATE = 2.6;
@@ -20,14 +20,13 @@ export const behaviorOf = (b: Bullet): string =>
   content.weapons.get(b.weaponId)?.behavior ?? 'standard';
 
 /** The seat whose draft stats a hit should use: the bullet's recorded
- *  shooter (rules 8+), or — for legacy bullets with no shooter — the first
- *  living seat, as earlier rules did. The shooter need not still be alive:
- *  a round already in flight keeps its firing seat's stats. */
+ *  shooter, or — for a bullet with no shooter — the first living seat.
+ *  The shooter need not still be alive: a round already in flight keeps
+ *  its firing seat's stats. */
 export const shooterOf = (world: World, bullet: Bullet): PlayerEntity | undefined =>
   (bullet.shooterId ? world.players.find((pl) => pl.id === bullet.shooterId) : undefined) ??
   world.players.find((pl) => pl.alive);
-export const isProjectileBomb = (world: World, b: Bullet): boolean =>
-  behaviorOf(b) === 'bomb' && world.rulesVersion >= PROJECTILE_BOMB_RULES_VERSION;
+export const isProjectileBomb = (b: Bullet): boolean => behaviorOf(b) === 'bomb';
 
 export const bulletExpired = (world: World, bullet: Bullet): boolean => {
   const b = world.bounds;
@@ -100,7 +99,7 @@ export function stepBullets(world: World, dt: number): void {
       bullet.life -= dt;
       bullet.interceptCd = Math.max(0, bullet.interceptCd - dt);
       if (bulletExpired(world, bullet)) {
-        if (isProjectileBomb(world, bullet)) {
+        if (isProjectileBomb(bullet)) {
           detonateProjectileBomb(world, bullet);
         } else {
           // An armed flak shell must reach collision resolution so it can
@@ -133,7 +132,7 @@ export function hitPropWithBullet(world: World, bullet: Bullet, prop: PropEntity
     target: 'prop',
     dealt,
   });
-  if (isProjectileBomb(world, bullet)) {
+  if (isProjectileBomb(bullet)) {
     detonateProjectileBomb(world, bullet);
     return true;
   }
@@ -183,12 +182,11 @@ export function interceptShots(world: World): void {
       if (b.dead || b.interceptCd > 0) continue;
       if (!circlesOverlap(a, a.radius, b, b.radius)) continue;
       // Two energy rounds pass through one another without a fake deflection.
-      // Older rules retained their old interception-cooldown/event behavior.
-      if (world.rulesVersion >= MISSILE_RULES_VERSION && a.hp === 0 && b.hp === 0) continue;
+      if (a.hp === 0 && b.hp === 0) continue;
       if (b.hp > 0) {
         b.hp--;
         if (b.hp <= 0) {
-          if (isProjectileBomb(world, b)) {
+          if (isProjectileBomb(b)) {
             detonateProjectileBomb(world, b);
           } else {
             b.dead = true;
@@ -207,7 +205,7 @@ export function interceptShots(world: World): void {
       if (a.hp > 0) {
         a.hp--;
         if (a.hp <= 0) {
-          if (isProjectileBomb(world, a)) {
+          if (isProjectileBomb(a)) {
             detonateProjectileBomb(world, a);
           } else {
             a.dead = true;

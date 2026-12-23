@@ -20,15 +20,7 @@ import {
   type PlayerEntity,
   type RunState,
   type World,
-  BOSS_SLOW_RULES_VERSION,
-  DAMAGE_REDUCTION_RULES_VERSION,
-  HANGAR_RULES_VERSION,
-  MISSILE_RULES_VERSION,
-  PROJECTILE_BOMB_RULES_VERSION,
-  SEGMENTED_AOE_RULES_VERSION,
-  SHOOTER_RULES_VERSION,
   SIM_RULES_VERSION,
-  WEAPON_FIX_RULES_VERSION,
 } from './world';
 
 /** InputState → one bit per action (bit 0 = up … bit 6 = power). */
@@ -153,10 +145,10 @@ export interface ReplayTraceEvent {
 
 /** The full serialized trace of one mission. */
 export interface ReplayData {
-  /** 1 = legacy wall-clock/draft semantics; 2 = fixed-step/checkpoint semantics. */
-  version: 1 | 2;
-  /** Simulation rules version; 0 is legacy, and absent traces predate shield/beam rules. */
-  rulesVersion?: number;
+  /** Fixed-step/checkpoint semantics; only v2 traces are replayable. */
+  version: 2;
+  /** Simulation rules version; must be the current SIM_RULES_VERSION. */
+  rulesVersion: number;
   seed: number;
   difficultyId: string;
   /** Challenge mode the run flew (optional: older traces flew Standard). */
@@ -166,26 +158,24 @@ export interface ReplayData {
   /** Complete run state at mission start. */
   run: RunState;
   seats: ReplaySeat[];
-  /** World metadata not reset by startMission (optional for legacy traces). */
-  initial?: ReplayInitialState;
-  /** Hit-stop after any post-mission transition decay (v2 only). */
+  /** World metadata not reset by startMission. */
+  initial: ReplayInitialState;
+  /** Hit-stop after any post-mission transition decay. */
   finalHitStop?: number;
-  /** Frame-end draft-open checkpoints, keyed by cumulative simulated step (v2). */
-  draftFrames?: number[];
-  /** 1 = legacy summary hash; 2 = canonical simulation-state hash. */
-  hashVersion?: 1 | 2;
+  /** Frame-end draft-open checkpoints, keyed by cumulative simulated step. */
+  draftFrames: number[];
+  /** Canonical simulation-state hash (the only hash format). */
+  hashVersion: 2;
   /** Simulated steps recorded (identical across seats). */
   steps: number;
   drafts: ReplayDraft[];
   /** Enemies placed outside the director's waves (reproduced on replay). */
   spawns: ReplaySpawn[];
-  /** Ordered spawn/draft events; optional for traces written before v2.1. */
-  events?: ReplayTraceEvent[];
+  /** Ordered spawn/draft events; required to disambiguate same-tick work. */
+  events: ReplayTraceEvent[];
   /** FNV-1a hash of the final world; the verification target. */
   hash: string;
 }
-
-const sum = (xs: readonly number[]): number => xs.reduce((a, b) => a + b, 0);
 
 function fnv1a(text: string): string {
   let h = 0x811c9dc5;
@@ -194,72 +184,6 @@ function fnv1a(text: string): string {
     h = Math.imul(h, 0x01000193);
   }
   return (h >>> 0).toString(16).padStart(8, '0');
-}
-
-/** Hash used by traces recorded before hashVersion 2 was introduced. */
-function legacyWorldHash(world: World): string {
-  const r4 = (v: number) => v.toFixed(4);
-  const parts: string[] = [
-    world.over,
-    r4(world.time),
-    String(world.rng.state()),
-    String(world.nextId),
-    world.director.phase,
-    String(world.director.waveIndex),
-    r4(world.director.bossCountdown),
-    String(world.run.missionIndex),
-    String(world.run.sector),
-    String(world.run.score),
-    String(world.run.xp),
-    String(world.run.xpLevel),
-    String(world.run.draftPending),
-    Object.keys(world.run.upgradeLevels)
-      .sort()
-      .map((k) => `${k}:${world.run.upgradeLevels[k]}`)
-      .join(','),
-    Object.keys(world.run.draftLevels)
-      .sort()
-      .map((k) => `${k}:${world.run.draftLevels[k]}`)
-      .join(','),
-    [...world.run.unlockedWeapons].sort().join(','),
-  ];
-  for (const p of world.players) {
-    parts.push(
-      [
-        p.id,
-        p.alive ? 1 : 0,
-        r4(p.hull),
-        r4(p.x),
-        r4(p.z),
-        [...p.weapons].sort().join('+'),
-        r4(p.altCharge),
-        r4(p.shield),
-        Object.keys(p.powerups)
-          .sort()
-          .map((k) => `${k}:${p.powerups[k]}`)
-          .join(','),
-        String(p.credits),
-      ].join('|'),
-    );
-  }
-  for (const e of world.enemies) {
-    parts.push(
-      [
-        e.id,
-        r4(e.hp),
-        r4(e.x),
-        r4(e.z),
-        e.segments.map((s) => `${s.id}:${r4(s.hp)}`).join('+'),
-      ].join('|'),
-    );
-  }
-  const b = world.boss;
-  parts.push(b ? `boss|${b.id}|${r4(b.hp)}|${r4(b.x)}|${r4(b.z)}|${b.phaseIndex}` : 'boss|none');
-  parts.push(`bullets|${world.bullets.length}|${r4(sum(world.bullets.map((x) => x.x)))}`);
-  parts.push(`ebullets|${world.eBullets.length}|${r4(sum(world.eBullets.map((x) => x.x)))}`);
-  parts.push(`props|${world.props.length}`);
-  parts.push(`pickups|${world.pickups.length}|${world.pickups.map((k) => k.kind).join('+')}`);
-  return fnv1a(parts.join(';'));
 }
 
 /** Presentation-only state is excluded from simulation hashing. */
@@ -284,37 +208,8 @@ function hashNumber(value: number): string {
   return Object.is(value, -0) ? '0' : String(value);
 }
 
-/** Fields introduced after a particular simulation rules version. */
-function omitVersionedField(
-  parent: Record<string, unknown>,
-  key: string,
-  rulesVersion: number,
-): boolean {
-  if (key === 'damageReduction') return rulesVersion < DAMAGE_REDUCTION_RULES_VERSION;
-  if (key === 'shooterId') return rulesVersion < SHOOTER_RULES_VERSION;
-  if (rulesVersion >= HANGAR_RULES_VERSION) return false;
-  // The pending-launch queue is transient in normal traces, but it still had
-  // to be absent from the shield-era canonical field set.
-  if (key === 'pendingLaunches') return true;
-  if (rulesVersion > 0) return false; // shield/beam rules are already present in v1
-  if (
-    key === 'rulesVersion' ||
-    key === 'shieldPierce' ||
-    key === 'beamEnergy' ||
-    key === 'beamCooldowns' ||
-    key === 'maxShield'
-  ) {
-    return true;
-  }
-  // `shield`, `shieldRegen`, and `shieldDelay` also exist on players/stats.
-  // Only remove them from enemy/boss records, identified by their old shape.
-  const enemy = Array.isArray(parent.segments);
-  const boss = typeof parent.phaseIndex === 'number';
-  return (enemy || boss) && (key === 'shield' || key === 'shieldRegen' || key === 'shieldDelay');
-}
-
 /** Stable, JSON-friendly representation with sorted object keys. */
-function canonicalize(value: unknown, key = '', rulesVersion = SIM_RULES_VERSION): string {
+function canonicalize(value: unknown, key = ''): string {
   if (value === null) return 'null';
   switch (typeof value) {
     case 'number':
@@ -333,7 +228,7 @@ function canonicalize(value: unknown, key = '', rulesVersion = SIM_RULES_VERSION
       return `symbol:${value.toString()}`;
   }
   if (Array.isArray(value)) {
-    return `[${value.map((entry) => canonicalize(entry, '', rulesVersion)).join(',')}]`;
+    return `[${value.map((entry) => canonicalize(entry, '')).join(',')}]`;
   }
   if (key === 'rng') {
     return `rng:${hashNumber((value as { state(): number }).state())}`;
@@ -345,39 +240,19 @@ function canonicalize(value: unknown, key = '', rulesVersion = SIM_RULES_VERSION
   }
   const record = value as Record<string, unknown>;
   const entries = Object.keys(record)
-    .filter(
-      (entryKey) =>
-        !PRESENTATION_FIELDS.has(entryKey) &&
-        record[entryKey] !== undefined &&
-        !omitVersionedField(record, entryKey, rulesVersion),
-    )
+    .filter((entryKey) => !PRESENTATION_FIELDS.has(entryKey) && record[entryKey] !== undefined)
     .sort()
-    .map(
-      (entryKey) =>
-        `${JSON.stringify(entryKey)}:${canonicalize(record[entryKey], entryKey, rulesVersion)}`,
-    );
+    .map((entryKey) => `${JSON.stringify(entryKey)}:${canonicalize(record[entryKey], entryKey)}`);
   return `{${entries.join(',')}}`;
 }
 
 /**
  * FNV-1a over canonical simulation state. Numbers use their exact round-trip
  * representation so small state changes cannot be hidden by rounding.
- * Presentation fields and the drained event queue are excluded. Each rules
- * version uses its original canonical field set for trace verification.
+ * Presentation fields and the drained event queue are excluded.
  */
-export function worldHash(
-  world: World,
-  rulesVersion: number | boolean = world.rulesVersion,
-): string {
-  // Keep the pre-versioned boolean API: true meant legacy v0, while false
-  // meant the world's non-legacy canonical field set.
-  const version =
-    typeof rulesVersion === 'boolean'
-      ? rulesVersion
-        ? 0
-        : world.rulesVersion || SIM_RULES_VERSION
-      : rulesVersion;
-  return fnv1a(canonicalize(world, '', version));
+export function worldHash(world: World): string {
+  return fnv1a(canonicalize(world, ''));
 }
 
 type RecordedSeat = Omit<ReplaySeat, 'runs'>;
@@ -554,28 +429,19 @@ function validReplayBoundary(step: number, time: number | undefined, steps: numb
 
 /** Validate all untrusted sizes and metadata before doing replay work. */
 function validateReplayTrace(data: ReplayData): boolean {
-  if (!data || (data.version !== 1 && data.version !== 2)) return false;
-  // 0 predates shields/beams; 1 is the shield/beam ruleset; 2 adds hangar
-  // launches; 3 tunes missiles, rockets, and homing; 4 corrects segmented
-  // Vulcan effects and beam damage scaling; 5 slows rather than freezes bosses;
-  // 6 adds Reactive Armor; 7 adds timed projectile bombs; 8 records the
-  // shooter seat on player bullets; 9 makes AoE segment-aware and lets
-  // explosive blasts reach the boss; 10 filters weapon drops against
-  // every living seat. Keep every released ruleset replayable.
-  const supportedRules = new Set([
-    0,
-    1,
-    HANGAR_RULES_VERSION,
-    MISSILE_RULES_VERSION,
-    WEAPON_FIX_RULES_VERSION,
-    BOSS_SLOW_RULES_VERSION,
-    DAMAGE_REDUCTION_RULES_VERSION,
-    PROJECTILE_BOMB_RULES_VERSION,
-    SHOOTER_RULES_VERSION,
-    SEGMENTED_AOE_RULES_VERSION,
-    SIM_RULES_VERSION,
-  ]);
-  if (data.rulesVersion !== undefined && !supportedRules.has(data.rulesVersion)) return false;
+  // Current-only sunset: only traces recorded at the current rules
+  // version, in the v2 format with a canonical hash and an event journal,
+  // are replayable. Older traces are rejected rather than mis-replayed.
+  if (
+    !data ||
+    data.version !== 2 ||
+    data.hashVersion !== 2 ||
+    data.rulesVersion !== SIM_RULES_VERSION ||
+    !Array.isArray(data.draftFrames) ||
+    !Array.isArray(data.events) ||
+    !data.initial
+  )
+    return false;
   if (!Number.isSafeInteger(data.steps) || data.steps < 0 || data.steps > MAX_REPLAY_STEPS) {
     return false;
   }
@@ -590,88 +456,74 @@ function validateReplayTrace(data: ReplayData): boolean {
   ) {
     return false;
   }
-  if (data.draftFrames !== undefined && !Array.isArray(data.draftFrames)) return false;
-  const frames = Array.isArray(data.draftFrames) ? data.draftFrames : [];
-  if (frames.length > MAX_REPLAY_EVENTS || (data.version === 2 && data.draftFrames === undefined)) {
-    return false;
-  }
+  const frames = data.draftFrames;
+  if (frames.length > MAX_REPLAY_EVENTS) return false;
   for (const seat of data.seats) {
-    if (!validReplayRuns(seat.runs, data.steps, data.version === 2)) return false;
+    if (!validReplayRuns(seat.runs, data.steps, true)) return false;
   }
   for (const spawn of data.spawns) {
     if (!validReplayBoundary(spawn.step, spawn.time, data.steps)) return false;
   }
   for (const draft of data.drafts) {
     if (!validReplayBoundary(draft.step, draft.time, data.steps)) return false;
-    if (data.version === 2 && !frames.includes(draft.step)) return false;
+    if (!frames.includes(draft.step)) return false;
   }
   for (const frame of frames) {
     if (!validReplayBoundary(frame, undefined, data.steps)) return false;
   }
 
-  if (data.version === 2 && data.events !== undefined) {
-    if (!Array.isArray(data.events) || data.events.length > MAX_REPLAY_EVENTS) return false;
-    const consumed = { spawn: 0, draftFrame: 0, draft: 0 };
-    let lastTime = -Infinity;
-    let lastStep = -1;
-    for (const event of data.events) {
-      if (
-        !event ||
-        !Number.isSafeInteger(event.index) ||
-        !Number.isSafeInteger(event.step) ||
-        !Number.isFinite(event.time) ||
-        !validReplayBoundary(event.step, event.time, data.steps) ||
-        event.time < lastTime ||
-        event.step < lastStep
-      ) {
-        return false;
-      }
-      lastTime = event.time;
-      lastStep = event.step;
-      if (event.type !== 'spawn' && event.type !== 'draftFrame' && event.type !== 'draft') {
-        return false;
-      }
-      const index = consumed[event.type];
-      consumed[event.type] = index + 1;
-      if (event.index !== index) return false;
-      if (event.type === 'spawn') {
-        const spawn = data.spawns[index];
-        if (!spawn || spawn.step !== event.step || spawn.time !== event.time) return false;
-      } else if (event.type === 'draftFrame') {
-        if (frames[index] !== event.step) return false;
-      } else {
-        const draft = data.drafts[index];
-        if (!draft || draft.step !== event.step || draft.time !== event.time) return false;
-      }
-    }
+  if (!Array.isArray(data.events) || data.events.length > MAX_REPLAY_EVENTS) return false;
+  const consumed = { spawn: 0, draftFrame: 0, draft: 0 };
+  let lastTime = -Infinity;
+  let lastStep = -1;
+  for (const event of data.events) {
     if (
-      consumed.spawn !== data.spawns.length ||
-      consumed.draftFrame !== frames.length ||
-      consumed.draft !== data.drafts.length
+      !event ||
+      !Number.isSafeInteger(event.index) ||
+      !Number.isSafeInteger(event.step) ||
+      !Number.isFinite(event.time) ||
+      !validReplayBoundary(event.step, event.time, data.steps) ||
+      event.time < lastTime ||
+      event.step < lastStep
     ) {
       return false;
     }
+    lastTime = event.time;
+    lastStep = event.step;
+    if (event.type !== 'spawn' && event.type !== 'draftFrame' && event.type !== 'draft') {
+      return false;
+    }
+    const index = consumed[event.type];
+    consumed[event.type] = index + 1;
+    if (event.index !== index) return false;
+    if (event.type === 'spawn') {
+      const spawn = data.spawns[index];
+      if (!spawn || spawn.step !== event.step || spawn.time !== event.time) return false;
+    } else if (event.type === 'draftFrame') {
+      if (frames[index] !== event.step) return false;
+    } else {
+      const draft = data.drafts[index];
+      if (!draft || draft.step !== event.step || draft.time !== event.time) return false;
+    }
+  }
+  if (
+    consumed.spawn !== data.spawns.length ||
+    consumed.draftFrame !== frames.length ||
+    consumed.draft !== data.drafts.length
+  ) {
+    return false;
   }
   return true;
 }
 
 /** Re-simulate a recorded mission from scratch and verify its hash. */
 export function replayMission(data: ReplayData): ReplayResult {
-  return replayMissionWithFallbackOrder(data, 'spawn-first');
-}
-
-function replayMissionWithFallbackOrder(
-  data: ReplayData,
-  fallbackOrder: 'spawn-first' | 'draft-first',
-): ReplayResult {
   if (!validateReplayTrace(data)) {
     const world = createWorld(data.seed, data.difficultyId, data.challengeId ?? 'standard');
     return { world, hash: '', ok: false };
   }
   const world = createWorld(data.seed, data.difficultyId, data.challengeId ?? 'standard');
-  // Missing rulesVersion means the trace predates entity shields and beam
-  // energy. Keep its original behavior and canonical hash field set.
-  world.rulesVersion = data.rulesVersion ?? 0;
+  world.rulesVersion = data.rulesVersion;
   applyRunSnapshot(world, data.run);
   for (const seat of data.seats) {
     const pl = addPlayer(world, seat.id, seat.ship);
@@ -683,24 +535,16 @@ function replayMissionWithFallbackOrder(
       delete restored.ship;
       Object.assign(pl, restored);
     } else {
-      pl.credits = seat.credits ?? 0; // older traces carried no wallets
+      pl.credits = seat.credits ?? 0;
     }
   }
-  if (data.initial) {
-    world.nextId = data.initial.nextId;
-    world.events = clone(data.initial.events);
-  }
+  world.nextId = data.initial.nextId;
+  world.events = clone(data.initial.events);
   world.rng.restore(data.rng);
   startMission(world);
   // startMission intentionally clears terminal hit-stop for live retries;
   // replay must restore the recorded launch freeze after that reset.
-  if (data.initial) world.hitStop = data.initial.hitStop;
-
-  const isV2 = data.version === 2;
-  if (isV2 && !data.initial) throw new Error('Replay v2 is missing its initial state');
-  if (isV2 && !Array.isArray(data.draftFrames)) {
-    throw new Error('Replay v2 is missing draft-frame checkpoints');
-  }
+  world.hitStop = data.initial.hitStop;
 
   let invalidMetadata = false;
   const stepsValid =
@@ -716,13 +560,13 @@ function replayMissionWithFallbackOrder(
     }
   }
   const inputMetadataOk =
-    stepsValid && runsValid && (!isV2 || streams.every((stream) => stream.length === data.steps));
+    stepsValid && runsValid && streams.every((stream) => stream.length === data.steps);
   if (!stepsValid || !runsValid) invalidMetadata = true;
-  if (isV2 && data.events !== undefined && !Array.isArray(data.events)) invalidMetadata = true;
+  if (!Array.isArray(data.events)) invalidMetadata = true;
 
-  // Validate referenced metadata even when an ordered journal will consume
+  // Validate referenced metadata even when the ordered journal will consume
   // it. This keeps tampered step/time fields from looking like valid traces.
-  for (const spawn of data.spawns ?? []) {
+  for (const spawn of data.spawns) {
     if (
       !Number.isSafeInteger(spawn.step) ||
       spawn.step < 0 ||
@@ -732,7 +576,7 @@ function replayMissionWithFallbackOrder(
       invalidMetadata = true;
     }
   }
-  for (const draft of data.drafts ?? []) {
+  for (const draft of data.drafts) {
     if (
       !Number.isSafeInteger(draft.step) ||
       draft.step < 0 ||
@@ -742,7 +586,7 @@ function replayMissionWithFallbackOrder(
       invalidMetadata = true;
     }
   }
-  for (const frame of data.draftFrames ?? []) {
+  for (const frame of data.draftFrames) {
     if (!Number.isSafeInteger(frame) || frame < 0 || (stepsValid && frame > data.steps)) {
       invalidMetadata = true;
     }
@@ -752,116 +596,7 @@ function replayMissionWithFallbackOrder(
   let draftFrameIdx = 0;
   let spawnIdx = 0;
   let terminalStepExceeded = false;
-
-  /** Legacy traces have no frame checkpoints. Preserve their original
-   *  record-gated draft handling and never open a draft after termination. */
-  /**
-   * Apply the next recorded draft pick due at `stepsDone`, rolling a hand
-   * first if none is open and rolling the next hand when picks remain.
-   * Returns false when no pick is due, its time mismatches, or a roll
-   * came up empty (pending cleared); callers stop their loop then.
-   */
-  const applyNextDraftPick = (stepsDone: number, validateTime: boolean): boolean => {
-    const rec = data.drafts[draftIdx];
-    if (!rec || rec.step !== stepsDone) return false;
-    if (validateTime && rec.time !== undefined && Math.abs(rec.time - world.time) > TIME_EPSILON) {
-      invalidMetadata = true;
-      return false;
-    }
-    if (world.run.draftOptions.length === 0) {
-      world.run.draftOptions = rollDraftOptions(world);
-      if (world.run.draftOptions.length === 0) {
-        world.run.draftPending = 0;
-        return false;
-      }
-    }
-    applyDraft(world, rec.id);
-    draftIdx++;
-    if (world.run.draftPending > 0) {
-      world.run.draftOptions = rollDraftOptions(world);
-      if (world.run.draftOptions.length === 0) {
-        world.run.draftPending = 0;
-        world.run.draftOptions = [];
-      }
-    } else {
-      world.run.draftOptions = [];
-    }
-    return true;
-  };
-
-  const handleLegacyDrafts = (stepsDone: number): void => {
-    if (world.over !== 'none') return;
-    while (world.run.draftPending > 0) {
-      if (!applyNextDraftPick(stepsDone, false)) break;
-    }
-  };
-
-  /** Fallback for v2 traces written before the ordered event journal. */
-  const handleDraftFrame = (stepsDone: number): void => {
-    const frames = data.draftFrames ?? [];
-    while (draftFrameIdx < frames.length) {
-      const frameStep = frames[draftFrameIdx];
-      if (frameStep === undefined || frameStep > stepsDone) break;
-      draftFrameIdx++;
-      if (frameStep < 0 || frameStep > data.steps) {
-        invalidMetadata = true;
-        continue;
-      }
-      if (world.over !== 'none' || world.run.draftPending <= 0) {
-        invalidMetadata = true;
-        continue;
-      }
-      if (world.run.draftOptions.length === 0) {
-        world.run.draftOptions = rollDraftOptions(world);
-        if (world.run.draftOptions.length === 0) {
-          world.run.draftPending = 0;
-          continue;
-        }
-      }
-      // stepDraft rerolls another hand without advancing simulation.
-      while (world.run.draftPending > 0) {
-        if (!applyNextDraftPick(stepsDone, true)) break;
-      }
-    }
-  };
-
-  /** Reproduce out-of-band spawns at their recorded simulation boundary. */
-  const applySpawns = (stepsDone: number, timeDone = world.time): void => {
-    while (spawnIdx < data.spawns.length) {
-      const s = data.spawns[spawnIdx];
-      if (!s) break;
-      const due = s.time === undefined ? s.step <= stepsDone : s.time <= timeDone + 1e-9;
-      if (!due) break;
-      spawnIdx++;
-      if (
-        !Number.isInteger(s.step) ||
-        s.step < 0 ||
-        s.step > data.steps ||
-        (s.time !== undefined && (!Number.isFinite(s.time) || s.time < 0)) ||
-        (s.time !== undefined &&
-          (s.step < stepsDone ||
-            s.step > stepsDone + 1 ||
-            Math.abs(s.time - world.time) > TIME_EPSILON))
-      ) {
-        invalidMetadata = true;
-        continue;
-      }
-      if (world.over !== 'none') {
-        invalidMetadata = true;
-        continue;
-      }
-      const def = content.enemies.get(s.defId);
-      if (!def) {
-        invalidMetadata = true;
-        continue;
-      }
-      spawnEnemy(world, def, s.x, s.z, s.scale);
-    }
-  };
-
-  /** New v2 traces carry an ordered journal so same-time spawn and draft
-   *  events retain their live ordering. Older traces use the fallback above. */
-  const traceEvents = isV2 && Array.isArray(data.events) ? data.events : null;
+  const traceEvents = data.events;
   let traceEventIdx = 0;
   const seenSpawns = new Set<number>();
   const seenDrafts = new Set<number>();
@@ -916,7 +651,7 @@ function replayMissionWithFallbackOrder(
       return;
     }
     if (event.type === 'draftFrame') {
-      if (event.index < 0 || event.index >= (data.draftFrames?.length ?? 0)) {
+      if (event.index < 0 || event.index >= data.draftFrames.length) {
         invalidMetadata = true;
         return;
       }
@@ -924,7 +659,7 @@ function replayMissionWithFallbackOrder(
       if (
         seenDraftFrames.has(event.index) ||
         event.index !== seenDraftFrames.size ||
-        data.draftFrames?.[event.index] !== event.step ||
+        data.draftFrames[event.index] !== event.step ||
         world.over !== 'none' ||
         world.run.draftPending <= 0
       ) {
@@ -980,7 +715,6 @@ function replayMissionWithFallbackOrder(
     invalidMetadata = true;
   };
   const applyTraceEvents = (timeDone: number, stepsDone: number): void => {
-    if (!traceEvents) return;
     while (traceEventIdx < traceEvents.length) {
       const event = traceEvents[traceEventIdx];
       if (!event || event.time > timeDone + 1e-9 || event.step > stepsDone + 1) break;
@@ -989,83 +723,48 @@ function replayMissionWithFallbackOrder(
     }
   };
 
-  const handleV2Boundary = (stepsDone: number): void => {
-    if (fallbackOrder === 'draft-first') {
-      handleDraftFrame(stepsDone);
-      applySpawns(stepsDone, world.time);
-    } else {
-      applySpawns(stepsDone, world.time);
-      handleDraftFrame(stepsDone);
-    }
-  };
-
   if (stepsValid && runsValid) {
     let completedSteps = 0;
-    if (traceEvents) {
-      applyTraceEvents(world.time, completedSteps);
-    } else if (isV2) {
-      handleV2Boundary(0);
-    } else {
-      applySpawns(0, world.time);
-      handleLegacyDrafts(0); // a level-up may still be pending from a previous mission
-    }
+    applyTraceEvents(world.time, completedSteps);
     for (let step = 0; step < data.steps; step++) {
-      if (isV2 && world.over !== 'none') {
+      if (world.over !== 'none') {
         terminalStepExceeded = true;
         break;
       }
-      if (traceEvents) applyTraceEvents(world.time, completedSteps);
+      applyTraceEvents(world.time, completedSteps);
       const inputs: Record<string, InputState> = {};
       for (let i = 0; i < data.seats.length; i++) {
         const seat = data.seats[i];
         if (!seat) continue;
         inputs[seat.id] = decodeInput(streams[i]?.[step] ?? 0);
       }
-      stepSim(world, STEP, inputs, { consumeHitStop: isV2 });
+      stepSim(world, STEP, inputs, { consumeHitStop: true });
       completedSteps = step + 1;
-      if (traceEvents) {
-        applyTraceEvents(world.time, completedSteps);
-      } else if (isV2) {
-        handleV2Boundary(step + 1);
-      } else {
-        handleLegacyDrafts(step + 1);
-        applySpawns(step + 1, world.time);
-      }
+      applyTraceEvents(world.time, completedSteps);
     }
     applyTraceEvents(world.time, completedSteps);
   }
 
   // Post-mission frames may decay hit-stop without recording more inputs.
-  // Restore the recorded final value before hashing the complete v2 state.
-  if (isV2 && data.hashVersion === 2 && data.finalHitStop !== undefined) {
+  // Restore the recorded final value before hashing the complete state.
+  if (data.finalHitStop !== undefined) {
     world.hitStop = data.finalHitStop;
   }
-  const hash = data.hashVersion === 2 ? worldHash(world) : legacyWorldHash(world);
-  const journalMetadataOk = traceEvents
-    ? seenSpawns.size === data.spawns.length &&
-      seenDrafts.size === data.drafts.length &&
-      seenDraftFrames.size === (data.draftFrames?.length ?? 0)
-    : spawnIdx === data.spawns.length &&
-      draftIdx === data.drafts.length &&
-      draftFrameIdx === (data.draftFrames?.length ?? 0);
+  const hash = worldHash(world);
+  const journalMetadataOk =
+    seenSpawns.size === data.spawns.length &&
+    seenDrafts.size === data.drafts.length &&
+    seenDraftFrames.size === data.draftFrames.length &&
+    spawnIdx === data.spawns.length &&
+    draftIdx === data.drafts.length &&
+    draftFrameIdx === data.draftFrames.length;
   const metadataOk =
     inputMetadataOk &&
     !invalidMetadata &&
     !terminalStepExceeded &&
-    traceEventIdx === (traceEvents?.length ?? 0) &&
-    (!isV2 || journalMetadataOk);
-  const ok = metadataOk && hash === data.hash;
-  const ambiguousFallbackOrder =
-    isV2 &&
-    !traceEvents &&
-    data.spawns.some((spawn) => data.drafts.some((draft) => draft.step === spawn.step));
-  if (ambiguousFallbackOrder && fallbackOrder === 'spawn-first' && metadataOk && !ok) {
-    // Old traces have no cross-type event journal. Try the other canonical
-    // ordering instead of silently accepting a hash mismatch or rejecting a
-    // valid trace solely because its spawn/draft order was not serialized.
-    return replayMissionWithFallbackOrder(data, 'draft-first');
-  }
-  return { world, hash, ok };
+    traceEventIdx === traceEvents.length &&
+    journalMetadataOk;
+  return { world, hash, ok: metadataOk && hash === data.hash };
 }
 
 /** Copy a complete run snapshot into a fresh world (before adding players). */

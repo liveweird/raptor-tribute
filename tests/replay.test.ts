@@ -251,7 +251,7 @@ describe('replay verification', () => {
     expect(result.world.enemies[0]!.t).toBe(STEP);
   });
 
-  it('replays old same-step spawn/draft traces in either recorded order', () => {
+  it('rejects journal-less traces: same-step spawn/draft order is unrecoverable', () => {
     const makeTrace = (spawnBeforeDraft: boolean): ReplayData => {
       const world = createWorld(123);
       const player = addPlayer(world, 'p1', 'raptor');
@@ -274,19 +274,15 @@ describe('replay verification', () => {
       rec.capture(inputs);
       stepSim(world, STEP, inputs);
 
-      const data = rec.data();
+      const data = rec.data() as Partial<ReplayData>;
       delete data.events;
-      for (const spawn of data.spawns) delete spawn.time;
-      for (const draft of data.drafts) delete draft.time;
-      return data;
+      for (const spawn of data.spawns!) delete spawn.time;
+      for (const draft of data.drafts!) delete draft.time;
+      return data as ReplayData;
     };
 
     for (const spawnBeforeDraft of [false, true]!) {
-      const data = makeTrace(spawnBeforeDraft);
-      const result = replayMission(data);
-      expect(result.ok).toBe(true);
-      expect(Object.keys(result.world.run.draftLevels)).toHaveLength(1);
-      expect(result.world.enemies).toHaveLength(1);
+      expect(replayMission(makeTrace(spawnBeforeDraft)).ok).toBe(false);
     }
   });
 
@@ -309,10 +305,10 @@ describe('replay verification', () => {
     rec.capture(inputs);
     stepSim(world, STEP, inputs);
 
-    const data = rec.data();
+    const data = rec.data() as Partial<ReplayData>;
     delete data.events;
     data.draftFrames!.push(data.draftFrames![0]!);
-    expect(replayMission(data).ok).toBe(false);
+    expect(replayMission(data as ReplayData).ok).toBe(false);
   });
 
   it('rejects unconsumed spawns and steps after terminal state', () => {
@@ -370,10 +366,10 @@ describe('replay verification', () => {
     journalTampered.events![0]!.step = 0;
     expect(replayMission(journalTampered).ok).toBe(false);
 
-    const fallbackTampered = rec.data();
+    const fallbackTampered = rec.data() as Partial<ReplayData>;
     delete fallbackTampered.events;
-    fallbackTampered.spawns[0]!.step = 0;
-    expect(replayMission(fallbackTampered).ok).toBe(false);
+    fallbackTampered.spawns![0]!.step = 0;
+    expect(replayMission(fallbackTampered as ReplayData).ok).toBe(false);
   });
 
   it('does not mutate serialized seat snapshots during replay', () => {
@@ -477,75 +473,17 @@ describe('replay verification', () => {
     expect(worldHash(world)).not.toBe(before);
   });
 
-  it('keeps the boolean worldHash compatibility arguments', () => {
-    const world = createWorld(7);
-    world.rulesVersion = 0;
-    expect(worldHash(world, true)).toBe(worldHash(world, 0));
-
-    world.rulesVersion = 2;
-    expect(worldHash(world, false)).toBe(worldHash(world, 2));
-  });
-
-  it('verifies legacy traces without snapshot or hash-version fields', () => {
+  it('rejects legacy v1 traces without snapshot or hash-version fields', () => {
     const { data } = playSession(0);
-    const legacy = JSON.parse(JSON.stringify(data)) as ReplayData;
-    legacy.version = 1;
+    const legacy = { ...data } as Partial<ReplayData>;
+    legacy.version = 1 as unknown as 2;
     delete legacy.rulesVersion;
     delete legacy.hashVersion;
     delete legacy.initial;
     delete legacy.draftFrames;
-    for (const seat of legacy.seats) delete seat.state;
-    // Pre-v2 hash for this seed's zero-step mission after startMission.
-    legacy.hash = '0c9069db';
+    for (const seat of legacy.seats!) delete seat.state;
 
-    const result = replayMission(legacy);
-
-    expect(result.ok).toBe(true);
-    expect(result.hash).toBe(legacy.hash);
-  });
-
-  it('verifies legacy traces with wall-clock hit-stop gaps', () => {
-    const world = createWorld(31);
-    world.rulesVersion = 0;
-    const player = addPlayer(world, 'p1', 'raptor');
-    player.maxHull = 100000;
-    player.weapons.length = 0;
-    world.run.xpLevel = 1000000;
-    const rec = ReplayRecorder.begin(world, 31, 'pilot');
-    startMission(world);
-    const inputs = { p1: NO_INPUT };
-    let sawHitStop = false;
-    let steps = 0;
-
-    while (steps < 2500 && world.over === 'none') {
-      // Old live play expired hit-stop outside the recorded simulation steps.
-      if (world.hitStop > 0) {
-        world.hitStop = 0;
-        continue;
-      }
-      rec.capture(inputs);
-      stepSim(world, STEP, inputs);
-      steps++;
-      if (world.hitStop > 0) sawHitStop = true;
-    }
-    expect(sawHitStop).toBe(true);
-
-    const legacy = JSON.parse(JSON.stringify(rec.data())) as ReplayData;
-    legacy.version = 1;
-    delete legacy.rulesVersion;
-    delete legacy.hashVersion;
-    delete legacy.initial;
-    delete legacy.finalHitStop;
-    delete legacy.draftFrames;
-    legacy.hash = '00000000';
-
-    // Obtain the legacy summary hash from the compatibility path, then pin it
-    // and verify the complete trace again.
-    const probe = replayMission(legacy);
-    expect(probe.world.time).toBe(world.time);
-    expect(probe.world.rng.state()).toBe(world.rng.state());
-    legacy.hash = probe.hash;
-    expect(replayMission(legacy).ok).toBe(true);
+    expect(replayMission(legacy as ReplayData).ok).toBe(false);
   });
 
   it('replays fixed-step hit-stop ticks', () => {

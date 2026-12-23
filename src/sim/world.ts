@@ -105,26 +105,9 @@ export const ALT_BEAM_WIDEN = 1.5;
 /** On-screen ceilings, scaled by the difficulty's spawn knob. */
 export const MAX_ENEMIES = 32;
 export const MAX_PROPS = 16;
-/** Hangar launches were introduced after the shield/beam rules. */
-export const HANGAR_RULES_VERSION = 2;
-/** Tuned missiles, rockets, and acquisition were introduced after hangars. */
-export const MISSILE_RULES_VERSION = 3;
-/** Segmented Vulcan effects and beam damage scaling were corrected after missiles. */
-export const WEAPON_FIX_RULES_VERSION = 4;
-/** Boss Cryo slows movement and firing instead of stopping them. */
-export const BOSS_SLOW_RULES_VERSION = 5;
-/** Reactive Armor reduces incoming player damage. */
-export const DAMAGE_REDUCTION_RULES_VERSION = 6;
-/** Projectile bombs detonate on their fuse, contact, or opposing fire. */
-export const PROJECTILE_BOMB_RULES_VERSION = 7;
-/** Player bullets record their shooter seat; hit effects use that seat's stats. */
-export const SHOOTER_RULES_VERSION = 8;
-/** AoE arming/detonation is segment-aware, and explosive blasts reach the boss. */
-export const SEGMENTED_AOE_RULES_VERSION = 9;
-/** Weapon drops exclude weapons every living seat carries (co-op). */
-export const DROP_POOL_RULES_VERSION = 10;
-/** Bump when simulation rules change; old replay traces use an older version. */
-export const SIM_RULES_VERSION = DROP_POOL_RULES_VERSION;
+/** The only replayable simulation rules version. A bump drops the
+ *  previous ruleset: older traces are rejected, never mis-replayed. */
+export const SIM_RULES_VERSION = 10;
 
 export interface Bullet {
   x: number;

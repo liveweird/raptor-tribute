@@ -17,10 +17,8 @@ import type {
 import {
   COMBO_WINDOW,
   comboMult,
-  DAMAGE_REDUCTION_RULES_VERSION,
   FUEL_BLAST_DAMAGE,
   FUEL_BLAST_RADIUS,
-  HANGAR_RULES_VERSION,
   HP_BAR_DURATION,
   SHIELD_REGEN_DELAY,
 } from './world';
@@ -33,9 +31,7 @@ export function hurtPlayer(world: World, p: PlayerEntity, damage: number): void 
   // Everything that hurts a player is enemy- or hazard-sourced: the
   // difficulty knob scales it all.
   damage *= world.difficulty.damage;
-  if (world.rulesVersion >= DAMAGE_REDUCTION_RULES_VERSION) {
-    damage *= Math.max(0, 1 - (p.stats.damageReduction ?? 0));
-  }
+  damage *= Math.max(0, 1 - (p.stats.damageReduction ?? 0));
   if (p.shieldT > 0) {
     // Shield bubble: total absorption, the hull is untouched.
     world.events.push({ t: 'shieldHit', x: p.x, z: p.z });
@@ -75,7 +71,7 @@ export function damageEnemy(
 ): number {
   if (e.dead) return 0;
   // Keep aggregate hull and segment hull in sync for every damage source.
-  if (world.rulesVersion > 0 && e.segments.length > 0) {
+  if (e.segments.length > 0) {
     return damageEnemyPart(world, e, damage, shieldPierce);
   }
   // Armor soaks the hit whole: zero damage, the caller renders a ricochet.
@@ -125,7 +121,7 @@ export function damageSegment(
   damage: number,
   shieldPierce = 0,
 ): number {
-  if (e.dead || s.dead || (world.rulesVersion > 0 && e.armor > 0)) return 0;
+  if (e.dead || s.dead || e.armor > 0) return 0;
   const remaining = absorbShield(world, e, damage, shieldPierce, 'enemy');
   s.hp -= remaining;
   s.flash = 0.12;
@@ -133,9 +129,9 @@ export function damageSegment(
   e.hp = e.segments.reduce((n, seg) => n + Math.max(0, seg.hp), 0);
   // A fully absorbed hit still returns the original damage for presentation,
   // but cannot destroy a segment or trigger its destruction effects.
-  if ((world.rulesVersion > 0 && remaining <= 0) || s.hp > 0) return damage;
+  if (remaining <= 0 || s.hp > 0) return damage;
   s.dead = true;
-  if (world.rulesVersion >= HANGAR_RULES_VERSION && s.def.role === 'hangar' && s.def.launchEnemy) {
+  if (s.def.role === 'hangar' && s.def.launchEnemy) {
     world.pendingLaunches.push({
       enemy: s.def.launchEnemy,
       x: s.x,
@@ -187,8 +183,8 @@ export function damageEnemyPart(
 }
 
 /**
- * True when a blast trigger radius reaches an enemy. Rules 9+ test each
- * living segment (as projectile bombs do); older rules test the head only.
+ * True when a blast trigger radius reaches an enemy: each living
+ * segment is tested (as projectile bombs do).
  */
 
 export function damageProp(world: World, p: PropEntity, damage: number): number {

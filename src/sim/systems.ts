@@ -16,7 +16,6 @@ import {
   ALT_BEAM_WIDEN,
   ALT_FIRE_RATE,
   BOSS_SLOW_MULT,
-  BOSS_SLOW_RULES_VERSION,
   BOMB_BOSS_DAMAGE,
   BOMB_CD,
   BOMB_DAMAGE,
@@ -27,7 +26,6 @@ import {
   PHASE_INVULN,
   POISON_TICK,
   SPEED_MULT,
-  WEAPON_FIX_RULES_VERSION,
 } from './world';
 
 /** Poison tick colour (Venom Rounds draft). */
@@ -150,11 +148,7 @@ export function stepPlayers(world: World, dt: number, inputs: Record<string, Inp
     // Do not drain or damage twice when the same beam is already equipped.
     if (p.rayT > 0) {
       const ray = content.weapons.get('ray');
-      if (
-        ray &&
-        (world.rulesVersion === 0 || !activeBeams.has(ray.id)) &&
-        stepBeam(world, p, ray, dt, ray.size)
-      ) {
+      if (ray && !activeBeams.has(ray.id) && stepBeam(world, p, ray, dt, ray.size)) {
         activeBeams.add(ray.id);
         p.beam ??= { color: ray.color, halfWidth: ray.size };
       }
@@ -162,14 +156,12 @@ export function stepPlayers(world: World, dt: number, inputs: Record<string, Inp
 
     // Energy recharges only while a beam is not cutting. This also refills
     // beams carried by a seat but not currently equipped.
-    if (world.rulesVersion > 0) {
-      for (const weapon of content.weapons.values()) {
-        if (weapon.kind !== 'beam' || activeBeams.has(weapon.id) || weapon.energy <= 0) continue;
-        const current = p.beamEnergy[weapon.id] ?? weapon.energy;
-        p.beamEnergy[weapon.id] = Math.min(weapon.energy, current + weapon.energyRegen * dt);
-      }
-      if (activeBeams.size === 0) p.beamTick = 0;
+    for (const weapon of content.weapons.values()) {
+      if (weapon.kind !== 'beam' || activeBeams.has(weapon.id) || weapon.energy <= 0) continue;
+      const current = p.beamEnergy[weapon.id] ?? weapon.energy;
+      p.beamEnergy[weapon.id] = Math.min(weapon.energy, current + weapon.energyRegen * dt);
     }
+    if (activeBeams.size === 0) p.beamTick = 0;
 
     // Companion drones: periodic homing salvos from orbit.
     if (p.stats.companions > 0) {
@@ -237,29 +229,23 @@ function stepBeam(
   dt: number,
   halfWidth = weapon.size,
 ): boolean {
-  const legacy = world.rulesVersion === 0;
-  if (!legacy && (p.beamCooldowns[weapon.id] ?? 0) > 0) return false;
-  if (!legacy) {
-    const energy = p.beamEnergy[weapon.id] ?? weapon.energy;
-    if (weapon.energy > 0 && energy <= 0) {
-      p.beamCooldowns[weapon.id] = weapon.cooldown;
-      return false;
-    }
-    if (weapon.energy > 0) {
-      p.beamEnergy[weapon.id] = Math.max(0, energy - weapon.energyDrain * dt);
-      if (p.beamEnergy[weapon.id] === 0) p.beamCooldowns[weapon.id] = weapon.cooldown;
-    }
+  if ((p.beamCooldowns[weapon.id] ?? 0) > 0) return false;
+  const energy = p.beamEnergy[weapon.id] ?? weapon.energy;
+  if (weapon.energy > 0 && energy <= 0) {
+    p.beamCooldowns[weapon.id] = weapon.cooldown;
+    return false;
+  }
+  if (weapon.energy > 0) {
+    p.beamEnergy[weapon.id] = Math.max(0, energy - weapon.energyDrain * dt);
+    if (p.beamEnergy[weapon.id] === 0) p.beamCooldowns[weapon.id] = weapon.cooldown;
   }
 
   p.beamTick += dt;
   if (p.beamTick < BEAM_TICK) return true;
   p.beamTick -= BEAM_TICK;
-  // Projectile damage upgrades also scale sustained beams in the corrected
-  // ruleset; older traces keep their original unscaled damage chunks.
-  const damageMult = world.rulesVersion >= WEAPON_FIX_RULES_VERSION ? p.stats.damageMult : 1;
-  const chunk = weapon.damage * BEAM_TICK * damageMult;
-  const shieldPierce = legacy ? 0 : weapon.shieldPierce + p.stats.shieldPierce;
-  const half = legacy ? weapon.size : halfWidth;
+  const chunk = weapon.damage * BEAM_TICK * p.stats.damageMult;
+  const shieldPierce = weapon.shieldPierce + p.stats.shieldPierce;
+  const half = halfWidth;
   for (const e of world.enemies) {
     if (e.dead || e.z > p.z) continue; // the beam only cuts up-field
     if (Math.abs(e.x - p.x) > half + e.def.radius) continue;
@@ -405,7 +391,7 @@ export function stepEnemies(world: World, dt: number): void {
     e.flash = Math.max(0, e.flash - dt);
     e.armor = Math.max(0, e.armor - dt);
     e.hpBar = Math.max(0, e.hpBar - dt);
-    if (world.rulesVersion > 0) rechargeShield(e, dt);
+    rechargeShield(e, dt);
     // Venom Rounds: poison ticks in chunks so kills/loot stay routable.
     if (e.poisonT > 0) {
       e.poisonT -= dt;
@@ -512,16 +498,16 @@ export function stepCombo(world: World, dt: number): void {
 export function stepBoss(world: World, dt: number): void {
   const boss = world.boss;
   if (!boss || boss.dead) return;
-  // Rules 0–4 preserve the old full-stop boss freeze. Rules 5+ keep the
-  // boss active but slow its pattern clock and firing cadence.
-  const cryoSlow = world.rulesVersion >= BOSS_SLOW_RULES_VERSION && boss.freezeT > 0;
+  // A frozen boss stays active but slows its pattern clock and firing
+  // cadence instead of stopping outright.
+  const cryoSlow = boss.freezeT > 0;
   const frozen = boss.freezeT > 0 && !cryoSlow;
   if (boss.freezeT > 0) boss.freezeT = Math.max(0, boss.freezeT - dt);
   const bossDt = cryoSlow ? dt * BOSS_SLOW_MULT : dt;
   boss.t += bossDt;
   boss.flash = Math.max(0, boss.flash - dt);
   boss.armor = Math.max(0, boss.armor - dt);
-  if (world.rulesVersion > 0) rechargeShield(boss, dt);
+  rechargeShield(boss, dt);
 
   // Resolve phase transitions before movement and firing so this tick uses
   // one consistent phase for both.

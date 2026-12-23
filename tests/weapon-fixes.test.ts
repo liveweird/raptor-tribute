@@ -3,15 +3,7 @@ import { content } from '../src/content/registry';
 import { collide } from '../src/sim/collision';
 import { spawnEnemy } from '../src/sim/director';
 import { stepPlayers } from '../src/sim/systems';
-import {
-  addPlayer,
-  createWorld,
-  MISSILE_RULES_VERSION,
-  SIM_RULES_VERSION,
-  type Bullet,
-  type InputState,
-  type World,
-} from '../src/sim/world';
+import { addPlayer, createWorld, type Bullet, type InputState, type World } from '../src/sim/world';
 
 const NO_INPUT: InputState = {
   up: false,
@@ -23,9 +15,8 @@ const NO_INPUT: InputState = {
   power: false,
 };
 
-function freshWorld(rulesVersion: number): World {
+function freshWorld(): World {
   const world = createWorld(991);
-  world.rulesVersion = rulesVersion;
   const player = addPlayer(world, 'p1', 'raptor');
   player.weapons.length = 0;
   return world;
@@ -64,8 +55,8 @@ function parkedVulcan(world: World, x: number, z: number, damage: number): void 
   world.bullets.push(bullet);
 }
 
-function segmentedPoisonT(rulesVersion: number): number {
-  const world = freshWorld(rulesVersion);
+function segmentedPoisonT(): number {
+  const world = freshWorld();
   const shooter = world.players[0]!;
   shooter.stats.poisonDps = 10;
   shooter.stats.poisonChance = 1;
@@ -75,13 +66,13 @@ function segmentedPoisonT(rulesVersion: number): number {
   return enemy.poisonT;
 }
 
-function finalSegmentBlast(rulesVersion: number): {
+function finalSegmentBlast(): {
   dead: boolean;
   bystanderHp: number;
   before: number;
   blast: boolean;
 } {
-  const world = freshWorld(rulesVersion);
+  const world = freshWorld();
   world.players[0]!.stats.explosive = 16;
   const enemy = spawnSegmented(world);
   const bystander = spawnEnemy(world, content.enemies.get('wasp')!, 1, -8);
@@ -101,8 +92,8 @@ function finalSegmentBlast(rulesVersion: number): {
   };
 }
 
-function beamDamage(rulesVersion: number, damageMult: number, prism = false): number {
-  const world = freshWorld(rulesVersion);
+function beamDamage(damageMult: number, prism = false): number {
+  const world = freshWorld();
   const player = world.players[0]!;
   player.weapons = prism ? [] : ['ray'];
   player.stats.damageMult = damageMult;
@@ -121,40 +112,24 @@ function beamDamage(rulesVersion: number, damageMult: number, prism = false): nu
 
 describe('segmented Vulcan hit effects', () => {
   it('applies poison to a segmented target in the corrected rules', () => {
-    expect(segmentedPoisonT(SIM_RULES_VERSION)).toBeGreaterThan(0);
-  });
-
-  it('retains the legacy segmented poison behavior for older replays', () => {
-    expect(segmentedPoisonT(MISSILE_RULES_VERSION)).toBe(0);
+    expect(segmentedPoisonT()).toBeGreaterThan(0);
   });
 
   it('detonates an explosive Vulcan kill of the final segment', () => {
-    const result = finalSegmentBlast(SIM_RULES_VERSION);
+    const result = finalSegmentBlast();
 
     expect(result.dead).toBe(true);
     expect(result.bystanderHp).toBeLessThan(result.before);
     expect(result.blast).toBe(true);
   });
-
-  it('retains the legacy final-segment blast behavior for older replays', () => {
-    const result = finalSegmentBlast(MISSILE_RULES_VERSION);
-
-    expect(result.dead).toBe(true);
-    expect(result.bystanderHp).toBe(result.before);
-    expect(result.blast).toBe(false);
-  });
 });
 
 describe('beam damage scaling', () => {
   it('applies player damage upgrades to an equipped beam in the corrected rules', () => {
-    expect(beamDamage(SIM_RULES_VERSION, 2)).toBeCloseTo(12.4, 6);
+    expect(beamDamage(2)).toBeCloseTo(12.4, 6);
   });
 
   it('applies player damage upgrades to the Prism Lance power-up beam', () => {
-    expect(beamDamage(SIM_RULES_VERSION, 2, true)).toBeCloseTo(12.4, 6);
-  });
-
-  it('retains unscaled beam damage for older replays', () => {
-    expect(beamDamage(MISSILE_RULES_VERSION, 2)).toBeCloseTo(6.2, 6);
+    expect(beamDamage(2, true)).toBeCloseTo(12.4, 6);
   });
 });

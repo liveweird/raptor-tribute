@@ -3,19 +3,10 @@ import { content } from '../src/content/registry';
 import { collide } from '../src/sim/collision';
 import { spawnEnemy } from '../src/sim/director';
 import { spawnVolley, steerHoming } from '../src/sim/weapons';
-import {
-  addPlayer,
-  createWorld,
-  HANGAR_RULES_VERSION,
-  SIM_RULES_VERSION,
-  type Bullet,
-  type World,
-} from '../src/sim/world';
+import { addPlayer, createWorld, type Bullet, type World } from '../src/sim/world';
 
-function worldAt(rulesVersion = SIM_RULES_VERSION): World {
-  const world = createWorld(9182);
-  world.rulesVersion = rulesVersion;
-  return world;
+function worldAt(): World {
+  return createWorld(9182);
 }
 
 function volley(
@@ -62,31 +53,15 @@ describe('missile and rocket tuning', () => {
     expect(content.weapons.get('rocket')!.spread).toBe(0.85);
   });
 
-  it('retains pre-tuning projectile stats for older replay rules', () => {
-    const world = worldAt(HANGAR_RULES_VERSION);
-
-    expect(volley(world, 'swarm')[0]!).toMatchObject({ hp: 1, homing: 3.4 });
-    expect(volley(world, 'hunter')[0]!).toMatchObject({ hp: 1, homing: 4.5 });
-    expect(volley(world, 'companion')[0]!).toMatchObject({ hp: 1, homing: 4.2 });
-    expect(volley(world, 'stinger', 'enemy')[0]!).toMatchObject({ hp: 1, homing: 2 });
-    expect(volley(world, 'rocket').every((rocket) => rocket.life === 1.8)).toBe(true);
+  it('does not acquire targets behind a missile', () => {
+    const world = worldAt();
+    spawnEnemy(world, content.enemies.get('wasp')!, -5, 0);
+    const bullet = volley(world, 'hunter')[0]!;
+    steerHoming(bullet, world, 1);
+    expect(bullet.vx).toBeGreaterThan(0);
   });
 
-  it('does not acquire targets behind tuned missiles but preserves legacy homing', () => {
-    const current = worldAt();
-    spawnEnemy(current, content.enemies.get('wasp')!, -5, 0);
-    const currentBullet = volley(current, 'hunter')[0]!;
-    steerHoming(currentBullet, current, 1);
-    expect(currentBullet.vx).toBeGreaterThan(0);
-
-    const legacy = worldAt(HANGAR_RULES_VERSION);
-    spawnEnemy(legacy, content.enemies.get('wasp')!, -5, 0);
-    const legacyBullet = volley(legacy, 'hunter')[0]!;
-    steerHoming(legacyBullet, legacy, 1);
-    expect(legacyBullet.vx).toBeLessThan(0);
-  });
-
-  it('applies difficulty homing only to enemy missiles in tuned rules', () => {
+  it('applies difficulty homing only to enemy missiles', () => {
     const playerWorld = worldAt();
     playerWorld.difficulty = { ...playerWorld.difficulty, homing: 0.5 };
     spawnEnemy(playerWorld, content.enemies.get('wasp')!, 5, 5);
@@ -104,25 +79,16 @@ describe('missile and rocket tuning', () => {
     expect(Math.atan2(enemyBullet.vz, enemyBullet.vx)).toBeCloseTo(0.09, 6);
   });
 
-  it('skips energy-versus-energy interception only in tuned rules', () => {
-    const current = worldAt();
-    const currentEnergy = volley(current, 'vulcan')[0]!;
-    const currentEnemyEnergy = volley(current, 'pulse', 'enemy')[0]!;
-    parkTogether(currentEnergy, currentEnemyEnergy);
-    collide(current);
-    expect(currentEnergy.dead).toBe(false);
-    expect(currentEnemyEnergy.dead).toBe(false);
-    expect(currentEnergy.interceptCd).toBe(0);
-    expect(currentEnemyEnergy.interceptCd).toBe(0);
-    expect(current.events.some((event) => event.t === 'deflect')).toBe(false);
-
-    const legacy = worldAt(HANGAR_RULES_VERSION);
-    const legacyEnergy = volley(legacy, 'vulcan')[0]!;
-    const legacyEnemyEnergy = volley(legacy, 'pulse', 'enemy')[0]!;
-    parkTogether(legacyEnergy, legacyEnemyEnergy);
-    collide(legacy);
-    expect(legacyEnergy.interceptCd).toBeGreaterThan(0);
-    expect(legacyEnemyEnergy.interceptCd).toBeGreaterThan(0);
-    expect(legacy.events.some((event) => event.t === 'deflect')).toBe(true);
+  it('skips energy-versus-energy interception', () => {
+    const world = worldAt();
+    const energy = volley(world, 'vulcan')[0]!;
+    const enemyEnergy = volley(world, 'pulse', 'enemy')[0]!;
+    parkTogether(energy, enemyEnergy);
+    collide(world);
+    expect(energy.dead).toBe(false);
+    expect(enemyEnergy.dead).toBe(false);
+    expect(energy.interceptCd).toBe(0);
+    expect(enemyEnergy.interceptCd).toBe(0);
+    expect(world.events.some((event) => event.t === 'deflect')).toBe(false);
   });
 });

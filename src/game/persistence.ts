@@ -99,7 +99,7 @@ export function saveAccessibility(
 /** The last finished mission's replay trace, or null if none/on record. */
 export function loadReplay(store: KeyValueStore): ReplayData | null {
   const data = parseJson<ReplayData>(read(store, REPLAY_KEY));
-  if (!data || (data.version !== 1 && data.version !== 2)) return null;
+  if (!data || data.version !== 2) return null;
   return data;
 }
 

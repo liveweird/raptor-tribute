@@ -173,19 +173,4 @@ describe('beam energy', () => {
     expect(first.beamCooldowns.ray).toBeLessThan(1);
     expect(second.beamCooldowns.ray).toBe(0);
   });
-
-  it('uses legacy unlimited beams when replaying an old trace', () => {
-    const world = freshWorld();
-    world.rulesVersion = 0;
-    const player = world.players[0]!;
-    player.weapons = ['ray'];
-    player.beamEnergy.ray = 0.1;
-    player.beamCooldowns.ray = 0;
-
-    stepPlayers(world, STEP, { p1: NO_INPUT });
-
-    expect(player.beamEnergy.ray).toBe(0.1);
-    expect(player.beamCooldowns.ray).toBe(0);
-    expect(player.beam).not.toBeNull();
-  });
 });

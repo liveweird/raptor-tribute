@@ -9,9 +9,7 @@ import {
   refreshPlayerStats,
   COMBO_WINDOW,
   COMPANION_RATE,
-  SIM_RULES_VERSION,
   SHIELD_REGEN_DELAY,
-  WEAPON_FIX_RULES_VERSION,
   comboMult,
 } from '../src/sim/world';
 import { tick, freshWorld, bulletAt, disarm } from './helpers';
@@ -50,14 +48,11 @@ describe('rogue-lite drafts', () => {
     expect(rollDraftOptions(world).length).toBe(0);
   });
 
-  it('locks Reactive Armor out of legacy draft rolls', () => {
+  it('offers Reactive Armor when it is the only unmaxed draft', () => {
     const world = freshWorld();
     for (const d of content.allDrafts) {
       if (d.stat !== 'damageReduction') world.run.draftLevels[d.id] = d.maxTier;
     }
-    world.rulesVersion = WEAPON_FIX_RULES_VERSION;
-    expect(rollDraftOptions(world)).toEqual([]);
-    world.rulesVersion = SIM_RULES_VERSION;
     expect(rollDraftOptions(world)).toEqual(['reactive_armor']);
   });
 

@@ -5,15 +5,7 @@ import { STEP, stepSim } from '../src/sim/sim';
 import {
   addPlayer,
   createWorld,
-  BOSS_SLOW_RULES_VERSION,
-  DAMAGE_REDUCTION_RULES_VERSION,
-  HANGAR_RULES_VERSION,
-  MISSILE_RULES_VERSION,
-  PROJECTILE_BOMB_RULES_VERSION,
-  SEGMENTED_AOE_RULES_VERSION,
-  SHOOTER_RULES_VERSION,
   SIM_RULES_VERSION,
-  WEAPON_FIX_RULES_VERSION,
   type InputState,
   type World,
 } from '../src/sim/world';
@@ -28,9 +20,8 @@ const NO_INPUT: InputState = {
   power: false,
 };
 
-function recordBeamMission(rulesVersion: number): { world: World; data: ReplayData } {
+function recordBeamMission(): { world: World; data: ReplayData } {
   const world = createWorld(4242);
-  world.rulesVersion = rulesVersion;
   const player = addPlayer(world, 'p1', 'raptor');
   player.weapons = ['ray'];
   player.cooldowns.ray = 0;
@@ -45,9 +36,8 @@ function recordBeamMission(rulesVersion: number): { world: World; data: ReplayDa
   return { world, data: recorder.data() };
 }
 
-function recordMissileMission(rulesVersion: number): ReplayData {
+function recordMissileMission(): ReplayData {
   const world = createWorld(8129);
-  world.rulesVersion = rulesVersion;
   const player = addPlayer(world, 'p1', 'raptor');
   player.weapons = ['swarm', 'hunter', 'rocket'];
   player.cooldowns.swarm = 0;
@@ -68,59 +58,16 @@ function recordMissileMission(rulesVersion: number): ReplayData {
   return recorder.data();
 }
 
-function makeLegacyTrace(data: ReplayData): ReplayData {
-  const legacy = JSON.parse(JSON.stringify(data)) as ReplayData;
-  delete legacy.rulesVersion;
-  for (const seat of legacy.seats) {
-    if (!seat.state) continue;
-    const state = seat.state as unknown as Record<string, unknown>;
-    delete state.beamEnergy;
-    delete state.beamCooldowns;
-    const stats = state.stats as Record<string, unknown>;
-    delete stats.shieldPierce;
-  }
-  return legacy;
-}
-
-describe('replay rules compatibility', () => {
-  it('round-trips new shield and beam state with an explicit rules version', () => {
-    const { data } = recordBeamMission(SIM_RULES_VERSION);
+describe('replay rules compatibility (current-only sunset)', () => {
+  it('round-trips shield and beam state at the current rules version', () => {
+    const { data } = recordBeamMission();
     expect(data.rulesVersion).toBe(SIM_RULES_VERSION);
 
     const result = replayMission(data);
 
     expect(result.ok).toBe(true);
     expect(result.hash).toBe(data.hash);
-  });
-
-  it('round-trips shield-era rules version 1 without the hangar queue', () => {
-    const { data } = recordBeamMission(1);
-
-    const result = replayMission(data);
-
-    expect(result.ok).toBe(true);
-    expect(result.world.rulesVersion).toBe(1);
-    expect(result.world.pendingLaunches).toHaveLength(0);
-  });
-
-  it('replays an old v2 trace with legacy beam and shield behavior', () => {
-    const { data } = recordBeamMission(0);
-    const legacy = makeLegacyTrace(data);
-
-    const result = replayMission(legacy);
-
-    expect(result.ok).toBe(true);
-    expect(result.hash).toBe(legacy.hash);
-    expect(result.world.rulesVersion).toBe(0);
-  });
-
-  it('accepts an explicit legacy rules version', () => {
-    const { data } = recordBeamMission(0);
-
-    const result = replayMission(data);
-
-    expect(result.ok).toBe(true);
-    expect(result.world.rulesVersion).toBe(0);
+    expect(result.world.rulesVersion).toBe(SIM_RULES_VERSION);
   });
 
   it('round-trips hangar destruction and its launched fighters', () => {
@@ -152,31 +99,37 @@ describe('replay rules compatibility', () => {
     expect(result.world.enemies.some((enemy) => enemy.def.id === 'wasp')).toBe(true);
   });
 
-  it('round-trips every released simulation rules version', () => {
-    for (const rulesVersion of [
-      HANGAR_RULES_VERSION,
-      MISSILE_RULES_VERSION,
-      WEAPON_FIX_RULES_VERSION,
-      BOSS_SLOW_RULES_VERSION,
-      DAMAGE_REDUCTION_RULES_VERSION,
-      PROJECTILE_BOMB_RULES_VERSION,
-      SHOOTER_RULES_VERSION,
-      SEGMENTED_AOE_RULES_VERSION,
-      SIM_RULES_VERSION,
-    ]) {
-      const data = recordMissileMission(rulesVersion);
-      const result = replayMission(data);
+  it('round-trips a missile mission at the current rules version', () => {
+    const data = recordMissileMission();
+    const result = replayMission(data);
 
-      expect(result.ok).toBe(true);
-      expect(result.world.rulesVersion).toBe(rulesVersion);
-    }
+    expect(result.ok).toBe(true);
+    expect(result.world.rulesVersion).toBe(SIM_RULES_VERSION);
   });
 
-  it('rejects unknown future rules versions instead of silently mis replaying', () => {
-    const { data } = recordBeamMission(SIM_RULES_VERSION);
-    const future = JSON.parse(JSON.stringify(data)) as ReplayData;
-    future.rulesVersion = SIM_RULES_VERSION + 1;
+  it.each([0, 1, 2, 3, 4, 5, 6, 7, 8, 9])(
+    'rejects traces recorded at superseded rules version %i',
+    (rulesVersion) => {
+      const { data } = recordBeamMission();
+      const stale = { ...data, rulesVersion };
+      expect(replayMission(stale).ok).toBe(false);
+    },
+  );
 
-    expect(replayMission(future).ok).toBe(false);
+  it('rejects unknown future rules versions instead of silently mis-replaying', () => {
+    const { data } = recordBeamMission();
+    expect(replayMission({ ...data, rulesVersion: SIM_RULES_VERSION + 1 }).ok).toBe(false);
+  });
+
+  it('rejects traces with no rules version, no journal, or a v1 format', () => {
+    const { data } = recordBeamMission();
+    const withoutVersion = { ...data } as Partial<ReplayData>;
+    delete withoutVersion.rulesVersion;
+    expect(replayMission(withoutVersion as ReplayData).ok).toBe(false);
+    const withoutJournal = { ...data } as Partial<ReplayData>;
+    delete withoutJournal.events;
+    expect(replayMission(withoutJournal as ReplayData).ok).toBe(false);
+    const v1 = { ...data, version: 1 } as unknown as ReplayData;
+    expect(replayMission(v1).ok).toBe(false);
   });
 });

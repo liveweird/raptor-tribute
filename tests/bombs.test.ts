@@ -9,7 +9,6 @@ import { spawnVolley } from '../src/sim/weapons';
 import {
   addPlayer,
   createWorld,
-  DAMAGE_REDUCTION_RULES_VERSION,
   SIM_RULES_VERSION,
   type Bullet,
   type InputState,
@@ -26,9 +25,8 @@ const NO_INPUT: InputState = {
   power: false,
 };
 
-function makeWorld(rulesVersion = SIM_RULES_VERSION): World {
+function makeWorld(): World {
   const world = createWorld(4242);
-  world.rulesVersion = rulesVersion;
   const player = addPlayer(world, 'p1', 'raptor');
   startMission(world);
   world.props.length = 0;
@@ -272,19 +270,6 @@ describe('timed projectile bombs', () => {
     expect(bomb.dead).toBe(true);
     expect(rear.hp).toBeLessThan(rearHp);
     expect(blasts(world)).toHaveLength(1);
-  });
-
-  it('leaves bomb behavior disabled in older replay rules', () => {
-    const world = makeWorld(DAMAGE_REDUCTION_RULES_VERSION);
-    const target = makeTarget(world);
-    const bomb = fireBomb(world);
-    park(bomb);
-    bomb.life = STEP;
-    stepBullets(world, STEP);
-
-    expect(bomb.dead).toBe(true);
-    expect(target.hp).toBe(target.maxHp);
-    expect(blasts(world)).toHaveLength(0);
   });
 
   it('round-trips timed bomb fire through replay', () => {

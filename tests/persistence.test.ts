@@ -91,14 +91,14 @@ describe('accessibility persistence', () => {
 });
 
 describe('replay persistence', () => {
-  const trace = { version: 1, seed: 42, steps: 10 } as unknown as ReplayData;
+  const trace = { version: 2, seed: 42, steps: 10 } as unknown as ReplayData;
 
-  it('round-trips a v1 and v2 trace', () => {
+  it('round-trips a v2 trace and rejects legacy v1', () => {
     const store = fakeStore();
     saveReplay(store, trace);
     expect(loadReplay(store)).toEqual(trace);
-    saveReplay(store, { ...trace, version: 2 } as ReplayData);
-    expect(loadReplay(store)?.version).toBe(2);
+    saveReplay(store, { ...trace, version: 1 } as unknown as ReplayData);
+    expect(loadReplay(store)).toBeNull();
   });
 
   it('rejects unknown versions and corrupt JSON', () => {

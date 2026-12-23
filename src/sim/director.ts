@@ -9,7 +9,6 @@ import type { EnemyEntity, World } from './world';
 import {
   ALT_DURATION,
   FROST_TICK,
-  HANGAR_RULES_VERSION,
   MAX_ENEMIES,
   MAX_PROPS,
   PROP_DRIFT,
@@ -104,7 +103,7 @@ export function spawnEnemy(world: World, def: Enemy, x: number, z: number, scale
  */
 export function releasePendingLaunches(world: World): void {
   const launches = world.pendingLaunches.splice(0);
-  if (world.rulesVersion < HANGAR_RULES_VERSION || world.over !== 'none') return;
+  if (world.over !== 'none') return;
   const b = world.bounds;
   const cap = Math.round(MAX_ENEMIES * world.difficulty.spawns);
   // Match cullWorld's projected array size before calculating capacity. In
@@ -138,14 +137,6 @@ function spawnWave(world: World, wave: Wave, scale: number): void {
   for (const s of wave.spawns) {
     const def = content.enemies.get(s.enemy);
     if (!def) continue; // registry-validated; belt and braces
-    // Hangar content did not exist in earlier replay rules. Skipping before
-    // any formation RNG preserves the old director stream exactly.
-    if (
-      world.rulesVersion < HANGAR_RULES_VERSION &&
-      def.segments.some((segment) => segment.role === 'hangar')
-    ) {
-      continue;
-    }
     const slots = cap - world.enemies.length;
     if (slots <= 0) break; // the field is full
     // Difficulty thickens or thins the wave.

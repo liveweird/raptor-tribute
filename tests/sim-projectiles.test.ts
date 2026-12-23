@@ -10,8 +10,6 @@ import {
   MAX_ENEMIES,
   MAX_PROPS,
   SEGMENT_ROLE_COLOR,
-  SIM_RULES_VERSION,
-  WEAPON_FIX_RULES_VERSION,
   type World,
 } from '../src/sim/world';
 import { tick, freshWorld, hasEvent, bulletAt, disarm } from './helpers';
@@ -127,37 +125,8 @@ describe('cryo freeze', () => {
     expect(e.z).toBeGreaterThan(z0);
   });
 
-  it('legacy rules hold the boss for a beat, then its guns open up', () => {
+  it('slows boss movement and guns instead of freezing them', () => {
     const world = freshWorld();
-    world.rulesVersion = WEAPON_FIX_RULES_VERSION;
-    const mission = currentMission(world);
-    world.director.waveIndex = mission.waves.length;
-    tick(world, 3.5);
-    const boss = world.boss!;
-    const p = world.players[0]!;
-    world.run.draftLevels.cryo = 1;
-    refreshPlayerStats(world);
-    p.stats.freezeChance = 1; // force the roll
-    disarm(world);
-    boss.fireTimer = 0.05; // would fire inside the freeze window if unfrozen
-    world.props.length = 0; // isolate the boss hit from randomly seeded cover
-    bulletAt(world, boss.x, boss.z, 6, { hp: 0 });
-    tick(world, STEP);
-    expect(boss.freezeT).toBeGreaterThan(0);
-    expect(hasEvent(world, 'freeze')).toBe(true);
-    const x0 = boss.x;
-    const z0 = boss.z;
-    tick(world, 0.4); // frozen: movement and guns hold
-    expect(boss.x).toBe(x0);
-    expect(boss.z).toBe(z0);
-    expect(world.events.some((ev) => ev.t === 'shot' && ev.owner === 'enemy')).toBe(false);
-    tick(world, 0.5); // thawed: the guns open up again
-    expect(world.events.some((ev) => ev.t === 'shot' && ev.owner === 'enemy')).toBe(true);
-  });
-
-  it('slows boss movement and guns instead of freezing them in current rules', () => {
-    const world = freshWorld();
-    expect(world.rulesVersion).toBe(SIM_RULES_VERSION);
     const mission = currentMission(world);
     world.director.waveIndex = mission.waves.length;
     tick(world, 3.5);
@@ -195,23 +164,17 @@ describe('cryo freeze', () => {
   });
 });
 describe('damage reduction', () => {
-  it('reduces incoming damage only in current rules', () => {
-    const damageTaken = (rulesVersion: number): number => {
-      const world = freshWorld();
-      world.rulesVersion = rulesVersion;
-      const p = world.players[0]!;
-      p.invuln = 0;
-      p.shield = 0;
-      p.shieldT = 0;
-      p.stats.damageReduction = 0.25;
-      const before = p.hull;
-      hurtPlayer(world, p, 40);
-      return before - p.hull;
-    };
+  it('reduces incoming damage', () => {
+    const world = freshWorld();
+    const p = world.players[0]!;
+    p.invuln = 0;
+    p.shield = 0;
+    p.shieldT = 0;
+    p.stats.damageReduction = 0.25;
+    const before = p.hull;
+    hurtPlayer(world, p, 40);
     const difficultyDamage = content.difficulties.get('pilot')!.damage;
-
-    expect(damageTaken(WEAPON_FIX_RULES_VERSION)).toBeCloseTo(40 * difficultyDamage);
-    expect(damageTaken(SIM_RULES_VERSION)).toBeCloseTo(40 * difficultyDamage * 0.75);
+    expect(before - p.hull).toBeCloseTo(40 * difficultyDamage * 0.75);
   });
 
   it('applies Reactive Armor before Aegis shield absorption', () => {

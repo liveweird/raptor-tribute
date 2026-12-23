@@ -24,7 +24,7 @@ import {
   mineArmed,
 } from './detonations';
 import type { Bullet, SegmentState, World } from './world';
-import { BOSS_FREEZE, WEAPON_FIX_RULES_VERSION } from './world';
+import { BOSS_FREEZE } from './world';
 
 const CONTACT_DAMAGE = 14;
 const CONTACT_BOSS_DAMAGE = 24;
@@ -140,13 +140,7 @@ function collideStandard(world: World, bullet: Bullet): void {
       if (bullet.owner === 'player') {
         const shooter = shooterOf(world, bullet);
         if (shooter) {
-          applyPlayerHitEffects(
-            world,
-            shooter,
-            e,
-            bullet,
-            world.rulesVersion >= WEAPON_FIX_RULES_VERSION,
-          );
+          applyPlayerHitEffects(world, shooter, e, bullet, true);
         }
       }
       if (bullet.pierceLeft > 0) {
@@ -229,7 +223,7 @@ function collideEnemyBullet(world: World, bullet: Bullet): void {
     collideMine(world, bullet);
     return;
   }
-  if (isProjectileBomb(world, bullet)) {
+  if (isProjectileBomb(bullet)) {
     collideBomb(world, bullet);
     return;
   }
@@ -284,7 +278,7 @@ export function collide(world: World): void {
       collideOrbit(world, bullet);
       continue;
     }
-    if (isProjectileBomb(world, bullet)) {
+    if (isProjectileBomb(bullet)) {
       collideBomb(world, bullet);
       continue;
     }

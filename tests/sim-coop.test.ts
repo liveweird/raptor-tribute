@@ -78,17 +78,6 @@ describe('two-player co-op', () => {
       shooterId: 'p2',
     });
     expect(world.bullets[0]!.shooterId).toBe('p2');
-
-    world.rulesVersion = 7; // pre-shooter rules: legacy fallback must stay
-    spawnVolley(world, {
-      x: 0,
-      z: 0,
-      angle: -Math.PI / 2,
-      weapon,
-      owner: 'player',
-      shooterId: 'p2',
-    });
-    expect(world.bullets.at(-1)!.shooterId).toBeUndefined();
   });
 
   it('friendly fire is off: a fuel blast never scorches a co-op seat', () => {

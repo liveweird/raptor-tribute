@@ -7,7 +7,6 @@ import type { Drop } from '../content/schemas';
 import { grantXp } from './drafts';
 import type { PickupEntity, PlayerEntity, World } from './world';
 import {
-  DROP_POOL_RULES_VERSION,
   MAGNET_BASE,
   POWERUP_CAP,
   SHIELD_PICKUP,
@@ -83,10 +82,9 @@ function maybeDropWeapon(world: World, x: number, z: number): void {
   if (!world.rng.chance(WEAPON_DROP_CHANCE * world.difficulty.drops)) return;
   const alive = world.players.filter((pl) => pl.alive);
   if (alive.length === 0) return;
-  const pool =
-    world.rulesVersion >= DROP_POOL_RULES_VERSION
-      ? world.run.unlockedWeapons.filter((w) => !alive.every((pl) => pl.weapons.includes(w)))
-      : world.run.unlockedWeapons.filter((w) => !alive[0]!.weapons.includes(w));
+  const pool = world.run.unlockedWeapons.filter(
+    (w) => !alive.every((pl) => pl.weapons.includes(w)),
+  );
   if (pool.length === 0) return;
   const weaponId = pool[world.rng.int(0, pool.length - 1)];
   const a = world.rng.range(0, Math.PI * 2);

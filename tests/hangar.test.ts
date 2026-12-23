@@ -9,13 +9,7 @@ import {
 } from '../src/sim/director';
 import { STEP, stepSim } from '../src/sim/sim';
 import { stepEnemies } from '../src/sim/systems';
-import {
-  addPlayer,
-  createWorld,
-  SIM_RULES_VERSION,
-  type InputState,
-  type World,
-} from '../src/sim/world';
+import { addPlayer, createWorld, type InputState, type World } from '../src/sim/world';
 
 const NO_INPUT: InputState = {
   up: false,
@@ -27,9 +21,8 @@ const NO_INPUT: InputState = {
   power: false,
 };
 
-function freshWorld(rulesVersion = SIM_RULES_VERSION): World {
+function freshWorld(): World {
   const world = createWorld(7331);
-  world.rulesVersion = rulesVersion;
   const player = addPlayer(world, 'p1', 'raptor');
   player.weapons.length = 0;
   startMission(world);
@@ -125,17 +118,11 @@ describe('hangar bays', () => {
     expect(world.enemies.some((enemy) => enemy.def.id === 'wasp')).toBe(true);
   });
 
-  it('skips hangar spawns for older replay rules', () => {
-    const legacy = freshWorld(0);
-    legacy.director.waveIndex = 4;
-    legacy.director.clock = 40;
-    directorUpdate(legacy, 0);
-    expect(legacy.enemies.some((enemy) => enemy.def.id === 'hangar')).toBe(false);
-
-    const current = freshWorld();
-    current.director.waveIndex = 4;
-    current.director.clock = 40;
-    directorUpdate(current, 0);
-    expect(current.enemies.some((enemy) => enemy.def.id === 'hangar')).toBe(true);
+  it('spawns hangars in wave schedule', () => {
+    const world = freshWorld();
+    world.director.waveIndex = 4;
+    world.director.clock = 40;
+    directorUpdate(world, 0);
+    expect(world.enemies.some((enemy) => enemy.def.id === 'hangar')).toBe(true);
   });
 });

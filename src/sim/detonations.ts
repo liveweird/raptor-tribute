@@ -3,14 +3,9 @@
  * mine/flak/projectile-bomb/vulcan triggers and the hit effects
  * (cryo freeze, poison, explosive rounds) they feed.
  */
-import { damageBoss, damageEnemy, damageEnemyPart, damageSegment, hurtPlayer } from './damage';
+import { damageBoss, damageEnemyPart, damageSegment, hurtPlayer } from './damage';
 import type { Bullet, EnemyEntity, PlayerEntity, SegmentState, World } from './world';
-import {
-  EXPLOSIVE_RADIUS,
-  FREEZE_DURATION,
-  POISON_DURATION,
-  SEGMENTED_AOE_RULES_VERSION,
-} from './world';
+import { EXPLOSIVE_RADIUS, FREEZE_DURATION, POISON_DURATION } from './world';
 
 const MINE_TRIGGER = 1.7;
 const MINE_BLAST = 3.6;
@@ -18,14 +13,8 @@ const FLAK_TRIGGER = 2.2;
 const FLAK_BLAST = 3.0;
 const PROJECTILE_BOMB_BLAST = 3.4;
 
-export function aoeReachesEnemy(
-  world: World,
-  e: EnemyEntity,
-  x: number,
-  z: number,
-  trigger: number,
-): boolean {
-  if (e.segments.length === 0 || world.rulesVersion < SEGMENTED_AOE_RULES_VERSION) {
+export function aoeReachesEnemy(e: EnemyEntity, x: number, z: number, trigger: number): boolean {
+  if (e.segments.length === 0) {
     const r = trigger + e.def.radius;
     return (e.x - x) ** 2 + (e.z - z) ** 2 <= r * r;
   }
@@ -38,9 +27,8 @@ export function aoeReachesEnemy(
 
 /**
  * Damage the part of an enemy an AoE blast should land on, or `null` when
- * no part lies inside the blast radius. Rules 9+ pick the nearest living
- * segment in range; older rules keep the head check and first-living-
- * segment fallback of `damageEnemyPart`.
+ * no part lies inside the blast radius. Segmented enemies take the hit on
+ * their nearest living segment in range.
  */
 
 export function damageAoEEnemy(
@@ -52,7 +40,7 @@ export function damageAoEEnemy(
   damage: number,
   shieldPierce = 0,
 ): number | null {
-  if (e.segments.length === 0 || world.rulesVersion < SEGMENTED_AOE_RULES_VERSION) {
+  if (e.segments.length === 0) {
     const r = radius + e.def.radius;
     if ((e.x - x) ** 2 + (e.z - z) ** 2 > r * r) return null;
     return damageEnemyPart(world, e, damage, shieldPierce);
@@ -75,10 +63,9 @@ export function damageAoEEnemy(
  * One AoE detonation for mines, flak, projectile bombs and Explosive
  * Rounds. The blasts differ only in parameters: which side takes damage,
  * where the `hit` event is anchored, whether zero-damage hits are
- * reported, whether the boss is in scope, and how segmented enemies are
- * damaged (projectile bombs always take the nearest segment; the others
- * go through the rules-versioned `damageAoEEnemy`). Props are never
- * damaged by any AoE.
+ * reported, and whether the boss is in scope. All go through
+ * `damageAoEEnemy`, which takes the nearest living segment. Props are
+ * never damaged by any AoE.
  */
 
 export function detonateBlast(
@@ -97,8 +84,6 @@ export function detonateBlast(
     /** Report enemy hits only when they dealt damage (vulcan/flak). */
     positiveOnly: boolean;
     hitsBoss: boolean;
-    /** Damage segmented enemies by nearest segment regardless of rules version. */
-    bombDamage?: boolean;
   },
 ): void {
   const { x, z, radius, color, damage, shieldPierce = 0 } = opts;
@@ -114,9 +99,7 @@ export function detonateBlast(
   }
   for (const e of world.enemies) {
     if (e.dead) continue;
-    const dealt = opts.bombDamage
-      ? damageProjectileBombEnemy(world, e, x, z, radius, damage, shieldPierce)
-      : damageAoEEnemy(world, e, x, z, radius, damage, shieldPierce);
+    const dealt = damageAoEEnemy(world, e, x, z, radius, damage, shieldPierce);
     if (dealt === null || (opts.positiveOnly && dealt <= 0)) continue;
     world.events.push({
       t: 'hit',
@@ -143,7 +126,7 @@ export function vulcanBlast(
   damage: number,
   shieldPierce = 0,
 ): void {
-  // Rules 9+: explosive blasts reach the boss, like every other AoE.
+  // Explosive blasts reach the boss, like every other AoE.
   detonateBlast(world, {
     x,
     z,
@@ -154,7 +137,7 @@ export function vulcanBlast(
     side: 'player',
     hitAt: 'blast',
     positiveOnly: true,
-    hitsBoss: world.rulesVersion >= SEGMENTED_AOE_RULES_VERSION,
+    hitsBoss: true,
   });
 }
 
@@ -178,7 +161,6 @@ export function applyPlayerHitEffects(
   tryFreeze(world, shooter, e);
   if (!includeVulcan || bullet.weaponId !== 'vulcan') return;
   // Vulcan specializations (drafts): poison on hit, blasts on kill. Segmented
-  // hits used to skip these effects; rules 0–3 retain that legacy behavior.
   if (shooter.stats.poisonDps > 0 && !e.dead && world.rng.chance(shooter.stats.poisonChance)) {
     e.poisonDps = shooter.stats.poisonDps;
     e.poisonT = POISON_DURATION;
@@ -213,7 +195,7 @@ export function mineArmed(world: World, mine: Bullet): boolean {
   }
   for (const e of world.enemies) {
     if (e.dead) continue;
-    if (aoeReachesEnemy(world, e, mine.x, mine.z, MINE_TRIGGER)) return true;
+    if (aoeReachesEnemy(e, mine.x, mine.z, MINE_TRIGGER)) return true;
   }
   const boss = world.boss;
   if (boss && !boss.dead) {
@@ -241,41 +223,6 @@ export function detonateMine(world: World, mine: Bullet): void {
   });
 }
 
-/**
- * Damage the body or the living segment nearest a projectile bomb's blast.
- * Unlike `damageAoEEnemy`, this always takes the nearest segment, at any
- * rules version — projectile bombs were segment-aware before rules 9.
- */
-
-export function damageProjectileBombEnemy(
-  world: World,
-  enemy: EnemyEntity,
-  x: number,
-  z: number,
-  radius: number,
-  damage: number,
-  shieldPierce = 0,
-): number | null {
-  if (enemy.segments.length === 0) {
-    const r = radius + enemy.def.radius;
-    if ((enemy.x - x) ** 2 + (enemy.z - z) ** 2 > r * r) return null;
-    return damageEnemy(world, enemy, damage, shieldPierce);
-  }
-
-  let target: SegmentState | null = null;
-  let nearest = Number.POSITIVE_INFINITY;
-  for (const segment of enemy.segments) {
-    if (segment.dead) continue;
-    const r = radius + segment.def.radius;
-    const distance = (segment.x - x) ** 2 + (segment.z - z) ** 2;
-    if (distance > r * r || distance >= nearest) continue;
-    nearest = distance;
-    target = segment;
-  }
-  if (!target) return null;
-  return damageSegment(world, enemy, target, damage, shieldPierce);
-}
-
 /** Detonate a timed bomb exactly once, with the same full blast for every trigger. */
 
 export function detonateProjectileBomb(world: World, bomb: Bullet): void {
@@ -292,7 +239,6 @@ export function detonateProjectileBomb(world: World, bomb: Bullet): void {
     hitAt: 'enemy',
     positiveOnly: false,
     hitsBoss: true,
-    bombDamage: true,
   });
 }
 
@@ -303,7 +249,7 @@ export function detonateProjectileBomb(world: World, bomb: Bullet): void {
 export function flakArmed(world: World, flak: Bullet): boolean {
   for (const e of world.enemies) {
     if (e.dead) continue;
-    if (aoeReachesEnemy(world, e, flak.x, flak.z, FLAK_TRIGGER)) return true;
+    if (aoeReachesEnemy(e, flak.x, flak.z, FLAK_TRIGGER)) return true;
   }
   const boss = world.boss;
   if (boss && !boss.dead) {

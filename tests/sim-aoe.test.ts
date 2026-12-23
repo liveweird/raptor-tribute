@@ -3,17 +3,10 @@ import { content } from '../src/content/registry';
 import { collide } from '../src/sim/collision';
 import { spawnBoss, spawnEnemy, startMission } from '../src/sim/director';
 import { STEP } from '../src/sim/sim';
-import {
-  addPlayer,
-  createWorld,
-  refreshPlayerStats,
-  SEGMENTED_AOE_RULES_VERSION,
-  SHOOTER_RULES_VERSION,
-  type World,
-} from '../src/sim/world';
+import { addPlayer, createWorld, refreshPlayerStats, type World } from '../src/sim/world';
 import { tick, freshWorld, hasEvent, bulletAt, disarm } from './helpers';
 
-describe('segment-aware AoE (rules 9+)', () => {
+describe('segment-aware AoE', () => {
   /** A centipede parked head-up-field, tail at z = -dist, shields off. */
   function parkedCentipede(world: World) {
     const e = spawnEnemy(world, content.enemies.get('centipede')!, 0, 0, 1);
@@ -45,22 +38,6 @@ describe('segment-aware AoE (rules 9+)', () => {
     expect(e.segments[0]!.hp).toBe(before[0]!); // head was 4.25 away: untouched
   });
 
-  it('mines keep head-only arming under rules 8', () => {
-    const world = freshWorld();
-    disarm(world);
-    world.enemies.length = 0;
-    const e = parkedCentipede(world);
-    const before = e.segments.map((s) => s.hp);
-    world.rulesVersion = SHOOTER_RULES_VERSION;
-    bulletAt(world, 0, -4.25, 10, { weaponId: 'mine', life: 5 });
-
-    collide(world);
-
-    expect(world.bullets[0]!.dead).toBe(false);
-    expect(hasEvent(world, 'blast')).toBe(false);
-    expect(e.segments.map((s) => s.hp)).toEqual(before);
-  });
-
   // Only the tail is alive: segments sit 0.85 apart, so a live train would
   // always put some piece inside direct-hit range of the shell.
   function tailOnly(e: ReturnType<typeof parkedCentipede>): void {
@@ -90,24 +67,6 @@ describe('segment-aware AoE (rules 9+)', () => {
     expect(rear.hp).toBeLessThan(rearHp);
   });
 
-  it('flak keeps head-only arming under rules 8', () => {
-    const world = freshWorld();
-    disarm(world);
-    world.enemies.length = 0;
-    const e = parkedCentipede(world);
-    tailOnly(e);
-    const rear = e.segments.at(-1)!;
-    const rearHp = rear.hp;
-    world.rulesVersion = SHOOTER_RULES_VERSION;
-    bulletAt(world, 0, -3.25, 10, { weaponId: 'flak' });
-
-    collide(world);
-
-    expect(world.bullets[0]!.dead).toBe(false);
-    expect(hasEvent(world, 'blast')).toBe(false);
-    expect(rear.hp).toBe(rearHp);
-  });
-
   it('explosive vulcan blasts damage the boss', () => {
     const world = freshWorld();
     disarm(world);
@@ -129,29 +88,6 @@ describe('segment-aware AoE (rules 9+)', () => {
 
     expect(kill.dead).toBe(true);
     expect(boss.hp).toBeLessThan(100_000);
-  });
-
-  it('explosive vulcan blasts spare the boss under rules 8', () => {
-    const world = freshWorld();
-    disarm(world);
-    world.run.draftLevels.explosive_rounds = 1;
-    refreshPlayerStats(world);
-    spawnBoss(world);
-    const boss = world.boss!;
-    boss.x = 0;
-    boss.z = -8;
-    boss.armor = 0;
-    boss.shield = 0;
-    boss.hp = boss.maxHp = 100_000;
-    const kill = spawnEnemy(world, content.enemies.get('wasp')!, 0, -8, 1);
-    kill.hp = 1;
-    world.rulesVersion = SHOOTER_RULES_VERSION;
-    bulletAt(world, kill.x, kill.z, 50);
-
-    collide(world);
-
-    expect(kill.dead).toBe(true);
-    expect(boss.hp).toBe(100_000);
   });
 
   it('explosive vulcan blasts damage the nearest segment, not the first living one', () => {
@@ -232,30 +168,6 @@ describe('weapon unlocks and drops', () => {
     const drop = world.pickups.find((pk) => pk.kind === 'weapon');
     // 'scatter' is in the pool: P1 carries it, but P2 does not.
     expect(drop?.weaponId).toBe('scatter');
-  });
-
-  it('the drop pool filters against the first seat only under rules 9', () => {
-    const world = createWorld(1234);
-    addPlayer(world, 'p1', 'raptor');
-    addPlayer(world, 'p2', 'raptor');
-    startMission(world);
-    const p1 = world.players[0]!;
-    const p2 = world.players[1]!;
-    p1.weapons = ['vulcan', 'scatter'];
-    p2.weapons = ['vulcan', 'railgun'];
-    world.run.unlockedWeapons = ['scatter', 'railgun', 'flak'];
-    world.rulesVersion = SEGMENTED_AOE_RULES_VERSION;
-    world.rng.chance = () => true;
-    world.rng.int = (min: number) => min;
-    const e = spawnEnemy(world, content.enemies.get('wasp')!, 0, -8, 1);
-    e.hp = 1;
-    bulletAt(world, e.x, e.z, 50);
-
-    collide(world);
-
-    const drop = world.pickups.find((pk) => pk.kind === 'weapon');
-    // Legacy: P1's scatter is excluded even though P2 could use it.
-    expect(drop?.weaponId).toBe('railgun');
   });
 
   it('unlocked weapons start dropping from kills', () => {
