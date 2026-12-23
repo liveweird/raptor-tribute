@@ -6,6 +6,33 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.51.0] - 2026-12-23
+
+### Added
+
+- Five distinct ships replace the Hornet/Talon/Bastion stat
+  variants, each with its own procedural model, primary weapon
+  and innate ability on the power key: **allrounder** (Venom
+  Cannon energy rounds; temporary shield), **engineering**
+  (Mining Laser beam that chews through debris; passive — ramming
+  props never damages the ship), **bomber** (decelerating mines;
+  timed bomb launched up-field), **interceptor** (incinerating
+  rockets that leave a burn; cloak that holds aimed fire and
+  breaks missile lock), and **prototype** (short-range seeker
+  missiles; freeze that stops nearby enemies shooting and
+  maneuvering).
+- Ship abilities (`abilityCd` per seat, reset between missions)
+  and weapon fields for incinerator burn (`burnDps` /
+  `burnDuration`) and seeker acquisition range (`homingRange`).
+  Frozen enemies now stop firing as well as maneuvering.
+
+### Changed
+
+- Power-ups fire on pickup instead of being carried as charges
+  and loosed with the power key; Space now triggers the ship
+  ability. The HUD charge pips are gone. Saved hangars naming a
+  retired hull fall back to the allrounder.
+
 ## [0.50.0] - 2026-12-23
 
 ### Changed
