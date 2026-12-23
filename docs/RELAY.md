@@ -16,6 +16,18 @@ and shared-command arbitration all live in the clients
   pong is terminated and treated as a disconnect (room cleanup runs).
 - At most **500 rooms** (`MAX_ROOMS`); creating beyond the cap fails
   with `ROOM_LIMIT`.
+- At most **1000 connected clients** (`MAX_CLIENTS`); a connection
+  past the cap is closed immediately with WebSocket code **1013**.
+- Per-socket rate limit: a token bucket refilling at **120 msg/s**
+  with a **240-message burst** (lockstep legitimately runs at 60/s).
+  Messages past the bucket are dropped with a `RATE_LIMITED` error
+  instead of being parsed or forwarded.
+- All limits are injectable in `createRelayServer` for tests
+  (`maxRooms`, `heartbeatMs`, `maxMessageBytes`, `maxClients`,
+  `maxMessagesPerSecond`, `rateBurst`); production uses the defaults.
+- The production nginx `/ws` proxy uses **3600 s** read/send timeouts:
+  the relay heartbeat enforces liveness, so the proxy should not be
+  the first to drop an idle-but-alive socket.
 - Run locally with `npm run relay` (`PORT`/`HOST` env, default
   `8080`/`0.0.0.0`); the dev server proxies `/ws` to it.
 

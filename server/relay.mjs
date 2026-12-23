@@ -9,7 +9,12 @@ const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const CODE_LENGTH = 5;
 const MAX_MESSAGE_BYTES = 16 * 1024;
 const MAX_ROOMS = 500;
+const MAX_CLIENTS = 1000; // two seats per room, plus lobby/overflow headroom
 const HEARTBEAT_MS = 30_000;
+// Lockstep legitimately runs at 60 messages/s per client; double that as
+// the refill rate and allow a burst for reconnect/catch-up traffic.
+const MAX_MESSAGES_PER_SECOND = 120;
+const RATE_BURST = 240;
 
 function send(socket, message) {
   if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
@@ -40,6 +45,9 @@ export function createRelayServer({
   maxRooms = MAX_ROOMS,
   heartbeatMs = HEARTBEAT_MS,
   maxMessageBytes = MAX_MESSAGE_BYTES,
+  maxClients = MAX_CLIENTS,
+  maxMessagesPerSecond = MAX_MESSAGES_PER_SECOND,
+  rateBurst = RATE_BURST,
 } = {}) {
   const rooms = new Map();
   const clients = new Set();
@@ -100,8 +108,12 @@ export function createRelayServer({
   }
 
   wss.on('connection', (socket) => {
+    if (clients.size >= maxClients) {
+      socket.close(1013, 'SERVER_FULL');
+      return;
+    }
     clients.add(socket);
-    states.set(socket, { room: null, role: null });
+    states.set(socket, { room: null, role: null, tokens: rateBurst, lastRefill: Date.now() });
     socket.isAlive = true;
     socket.on('pong', () => {
       socket.isAlive = true;
@@ -114,6 +126,22 @@ export function createRelayServer({
       leaveRoom(socket);
     });
     socket.on('message', (data) => {
+      // Per-socket token bucket: floods are dropped with RATE_LIMITED
+      // instead of being parsed and forwarded.
+      const state = states.get(socket);
+      if (state) {
+        const now = Date.now();
+        state.tokens = Math.min(
+          rateBurst,
+          state.tokens + ((now - state.lastRefill) / 1000) * maxMessagesPerSecond,
+        );
+        state.lastRefill = now;
+        if (state.tokens < 1) {
+          sendError(socket, 'RATE_LIMITED');
+          return;
+        }
+        state.tokens -= 1;
+      }
       const text = data.toString();
       if (Buffer.byteLength(text) > maxMessageBytes) {
         sendError(socket, 'MESSAGE_TOO_LARGE');
@@ -132,7 +160,6 @@ export function createRelayServer({
         return;
       }
 
-      const state = states.get(socket);
       if (!state) return;
 
       if (message.type === 'create') {

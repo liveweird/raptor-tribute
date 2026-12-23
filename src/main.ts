@@ -1,6 +1,7 @@
 /**
  * Entry point: boot the game into #app.
  */
+import './base.css';
 import './ui/ui.css';
 import { Game } from './game/game';
 

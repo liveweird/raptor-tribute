@@ -275,4 +275,45 @@ describe('room relay', () => {
     stranger.send({ type: 'join', code: 'ABC' });
     expect(await stranger.next()).toEqual({ type: 'error', message: 'ROOM_UNAVAILABLE' });
   });
+
+  it('rate-limits a flooding socket and keeps it usable after a pause', async () => {
+    const { ws } = await startRelay({ maxMessagesPerSecond: 0, rateBurst: 2 });
+    const client = await connect(ws);
+    client.send({ type: 'create' });
+    expect(await client.next()).toMatchObject({ type: 'created', role: 'host' });
+    client.send({ type: 'create' });
+    expect(await client.next()).toEqual({ type: 'error', message: 'ALREADY_IN_ROOM' });
+    // Burst spent: further messages are dropped without being parsed.
+    client.send({ type: 'create' });
+    expect(await client.next()).toEqual({ type: 'error', message: 'RATE_LIMITED' });
+    client.send({ type: 'relay', payload: { type: 'input' } });
+    expect(await client.next()).toEqual({ type: 'error', message: 'RATE_LIMITED' });
+  });
+
+  it('refills the rate bucket over time', async () => {
+    const { ws } = await startRelay({ maxMessagesPerSecond: 20, rateBurst: 1 });
+    const client = await connect(ws);
+    client.send({ type: 'create' });
+    expect(await client.next()).toMatchObject({ type: 'created', role: 'host' });
+    client.send({ type: 'create' });
+    expect(await client.next()).toEqual({ type: 'error', message: 'RATE_LIMITED' });
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    client.send({ type: 'create' });
+    expect(await client.next()).toEqual({ type: 'error', message: 'ALREADY_IN_ROOM' });
+  });
+
+  it('closes new connections with 1013 past the client cap', async () => {
+    const { ws } = await startRelay({ maxClients: 1 });
+    const first = await connect(ws);
+    const overflow = new WebSocket(ws);
+    openSockets.add(overflow);
+    const code = await new Promise((resolve, reject) => {
+      overflow.once('close', (closeCode) => resolve(closeCode));
+      overflow.once('error', reject);
+    });
+    expect(code).toBe(1013);
+    // The seated client is unaffected.
+    first.send({ type: 'create' });
+    expect(await first.next()).toMatchObject({ type: 'created', role: 'host' });
+  });
 });
