@@ -18,8 +18,6 @@ Done items get removed (history lives in CHANGELOG / git tags).
 
 - [new] Evaluate type-aware ESLint (`typescript-eslint` strict-type-checked) and complexity/max-lines rules; today only `recommended` runs.
 
-- [new] Code-split the production bundle (827 kB, Vite >500 kB warning) or set a justified `chunkSizeWarningLimit`.
-
 ## Docs
 
 - [new] Release process doc: version bump, CHANGELOG entry, git tag — and who does it.

@@ -6,6 +6,17 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.47.4] - 2026-12-23
+
+### Changed
+
+- Production bundle code-split: three.js now ships as its own
+  `three-*.js` chunk (574 kB, 141 kB gzip) instead of being fused
+  into the 832 kB entry bundle (now 258 kB, 75 kB gzip), so the
+  rarely-changing engine can be cached independently of app code.
+  `chunkSizeWarningLimit` is raised to 1000 kB for the vendor chunk
+  — its size is three.js itself, not bloat.
+
 ## [0.47.3] - 2026-12-23
 
 ### Changed
