@@ -755,30 +755,44 @@ function replayMissionWithFallbackOrder(
 
   /** Legacy traces have no frame checkpoints. Preserve their original
    *  record-gated draft handling and never open a draft after termination. */
+  /**
+   * Apply the next recorded draft pick due at `stepsDone`, rolling a hand
+   * first if none is open and rolling the next hand when picks remain.
+   * Returns false when no pick is due, its time mismatches, or a roll
+   * came up empty (pending cleared); callers stop their loop then.
+   */
+  const applyNextDraftPick = (stepsDone: number, validateTime: boolean): boolean => {
+    const rec = data.drafts[draftIdx];
+    if (!rec || rec.step !== stepsDone) return false;
+    if (validateTime && rec.time !== undefined && Math.abs(rec.time - world.time) > TIME_EPSILON) {
+      invalidMetadata = true;
+      return false;
+    }
+    if (world.run.draftOptions.length === 0) {
+      world.run.draftOptions = rollDraftOptions(world);
+      if (world.run.draftOptions.length === 0) {
+        world.run.draftPending = 0;
+        return false;
+      }
+    }
+    applyDraft(world, rec.id);
+    draftIdx++;
+    if (world.run.draftPending > 0) {
+      world.run.draftOptions = rollDraftOptions(world);
+      if (world.run.draftOptions.length === 0) {
+        world.run.draftPending = 0;
+        world.run.draftOptions = [];
+      }
+    } else {
+      world.run.draftOptions = [];
+    }
+    return true;
+  };
+
   const handleLegacyDrafts = (stepsDone: number): void => {
     if (world.over !== 'none') return;
     while (world.run.draftPending > 0) {
-      const rec = data.drafts[draftIdx];
-      if (!rec || rec.step !== stepsDone) break;
-      if (world.run.draftOptions.length === 0) {
-        world.run.draftOptions = rollDraftOptions(world);
-        if (world.run.draftOptions.length === 0) {
-          world.run.draftPending = 0;
-          break;
-        }
-      }
-      applyDraft(world, rec.id);
-      draftIdx++;
-      if (world.run.draftPending > 0) {
-        world.run.draftOptions = rollDraftOptions(world);
-        if (world.run.draftOptions.length === 0) {
-          world.run.draftPending = 0;
-          world.run.draftOptions = [];
-          break;
-        }
-      } else {
-        world.run.draftOptions = [];
-      }
+      if (!applyNextDraftPick(stepsDone, false)) break;
     }
   };
 
@@ -804,26 +818,9 @@ function replayMissionWithFallbackOrder(
           continue;
         }
       }
+      // stepDraft rerolls another hand without advancing simulation.
       while (world.run.draftPending > 0) {
-        const rec = data.drafts[draftIdx];
-        if (!rec || rec.step !== stepsDone) break;
-        if (rec.time !== undefined && Math.abs(rec.time - world.time) > TIME_EPSILON) {
-          invalidMetadata = true;
-          break;
-        }
-        applyDraft(world, rec.id);
-        draftIdx++;
-        if (world.run.draftPending > 0) {
-          // stepDraft rerolls another hand without advancing simulation.
-          world.run.draftOptions = rollDraftOptions(world);
-          if (world.run.draftOptions.length === 0) {
-            world.run.draftPending = 0;
-            world.run.draftOptions = [];
-            break;
-          }
-        } else {
-          world.run.draftOptions = [];
-        }
+        if (!applyNextDraftPick(stepsDone, true)) break;
       }
     }
   };
