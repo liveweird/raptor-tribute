@@ -11,8 +11,8 @@ describe('two-player co-op', () => {
   /** Two raptors, side by side: the co-op field setup. */
   const coopWorld = (): World => {
     const world = createWorld(1234);
-    addPlayer(world, 'p1', 'raptor');
-    addPlayer(world, 'p2', 'raptor');
+    addPlayer(world, 'p1', 'allrounder');
+    addPlayer(world, 'p2', 'allrounder');
     startMission(world);
     return world;
   };

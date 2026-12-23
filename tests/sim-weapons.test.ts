@@ -354,9 +354,12 @@ describe('alt fire', () => {
   });
 
   it('alt fire overruns every gun in its own flavour — vulcan and the bonus weapon', () => {
-    const world = freshWorld(); // guns stay equipped: both must overrun
+    const world = freshWorld();
     const p = world.players[0]!;
     equipBonusWeapon(p, 'scatter');
+    // Overrun vulcan + the bonus weapon, not the ship's own default.
+    p.weapons = ['vulcan', 'scatter'];
+    p.cooldowns = { vulcan: 0, scatter: 0 };
     const vulcan = content.weapons.get('vulcan')!;
     const scatter = content.weapons.get('scatter')!;
     tick(world, STEP, { p1: { ...NO_INPUT, alt: true } });
@@ -405,10 +408,12 @@ describe('alt fire', () => {
   });
 
   it('vulcan alt shreds: markedly more rounds per second than baseline', () => {
-    const plain = freshWorld(); // vulcan stays equipped: the baseline gun
+    const plain = freshWorld();
+    plain.players[0]!.weapons = ['vulcan']; // the baseline gun under test
     tick(plain, 1);
     const base = plain.events.filter((e) => e.t === 'shot' && e.weaponId === 'vulcan').length;
     const over = freshWorld();
+    over.players[0]!.weapons = ['vulcan'];
     tick(over, 1, { p1: { ...NO_INPUT, alt: true } });
     const shred = over.events.filter((e) => e.t === 'shot' && e.weaponId === 'vulcan').length;
     expect(shred).toBeGreaterThan(base * 1.5); // rate 5 → 11 per second

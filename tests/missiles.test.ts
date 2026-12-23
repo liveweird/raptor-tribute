@@ -71,7 +71,7 @@ describe('missile and rocket tuning', () => {
 
     const enemyWorld = worldAt();
     enemyWorld.difficulty = { ...enemyWorld.difficulty, homing: 0.5 };
-    const player = addPlayer(enemyWorld, 'p1', 'raptor');
+    const player = addPlayer(enemyWorld, 'p1', 'allrounder');
     player.x = 5;
     player.z = 5;
     const enemyBullet = volley(enemyWorld, 'stinger', 'enemy')[0]!;

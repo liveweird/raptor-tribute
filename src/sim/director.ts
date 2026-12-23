@@ -87,6 +87,9 @@ export function spawnEnemy(world: World, def: Enemy, x: number, z: number, scale
     poisonDps: 0,
     poisonT: 0,
     poisonTick: 0,
+    burnDps: 0,
+    burnT: 0,
+    burnTick: 0,
     freezeT: 0,
     frostTick: FROST_TICK,
     segments,
@@ -316,6 +319,7 @@ export function startMission(world: World): void {
     p.speedT = 0;
     p.rayT = 0;
     p.cloakT = 0;
+    p.abilityCd = 0;
     p.bombCd = 0; // carried power-up charges survive the sortie break
     p.altCharge = ALT_DURATION; // the alt-fire tank refills between missions
     p.altCd = 0;

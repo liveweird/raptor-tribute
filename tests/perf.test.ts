@@ -26,7 +26,7 @@ const BUDGETS = {
 
 function denseWorld(): World {
   const world = createWorld(99);
-  addPlayer(world, 'p1', 'raptor');
+  addPlayer(world, 'p1', 'allrounder');
   startMission(world);
   const defs = [...content.enemies.values()];
   // 32 enemies (the MAX_ENEMIES ceiling), spread across the field.

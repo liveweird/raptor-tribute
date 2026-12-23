@@ -16,7 +16,7 @@ describe('difficulty levels', () => {
   it('waves spawn thicker on Ace and thinner on Recruit', () => {
     const countEnemies = (id: string): number => {
       const world = createWorld(9, id);
-      addPlayer(world, 'p1', 'raptor');
+      addPlayer(world, 'p1', 'allrounder');
       startMission(world);
       tick(world, 3); // wave one lands at t=2
       return world.enemies.length;
@@ -28,7 +28,7 @@ describe('difficulty levels', () => {
   it('difficulty scales the damage enemies deal', () => {
     const hullLost = (id: string): number => {
       const world = createWorld(9, id);
-      addPlayer(world, 'p1', 'raptor');
+      addPlayer(world, 'p1', 'allrounder');
       const p = world.players[0]!;
       p.invuln = 0;
       hurtPlayer(world, p, 10);
@@ -42,7 +42,7 @@ describe('difficulty levels', () => {
   it('difficulty scales enemy and boss hulls', () => {
     const hullOf = (id: string): number => {
       const world = createWorld(9, id);
-      addPlayer(world, 'p1', 'raptor');
+      addPlayer(world, 'p1', 'allrounder');
       const def = content.enemies.get('wasp')!;
       return spawnEnemy(world, def, 0, 0, 1).maxHp;
     };
@@ -54,7 +54,7 @@ describe('difficulty levels', () => {
 
   it('segmented mobs scale piece by piece with difficulty', () => {
     const world = createWorld(9, 'ace');
-    addPlayer(world, 'p1', 'raptor');
+    addPlayer(world, 'p1', 'allrounder');
     const def = content.enemies.get('centipede')!;
     const mob = spawnEnemy(world, def, 0, 0, 1);
     for (const s of mob.segments) {
@@ -65,7 +65,7 @@ describe('difficulty levels', () => {
   it('the boss hull scales with difficulty too', () => {
     const bossHp = (id: string): number => {
       const world = createWorld(9, id);
-      addPlayer(world, 'p1', 'raptor');
+      addPlayer(world, 'p1', 'allrounder');
       startMission(world);
       spawnBoss(world);
       return world.boss!.maxHp;
@@ -78,7 +78,7 @@ describe('difficulty levels', () => {
 describe('hangar loadouts', () => {
   it('the Ironhide plating rides on the hull and survives a refresh', () => {
     const world = createWorld(1234);
-    const p = addPlayer(world, 'p1', 'raptor', 30);
+    const p = addPlayer(world, 'p1', 'allrounder', 30);
     expect(p.maxHull).toBe(p.stats.maxHull + 30);
     expect(p.hull).toBe(p.maxHull);
     // A shop purchase re-derives stats: the plating must not evaporate.
@@ -90,7 +90,7 @@ describe('hangar loadouts', () => {
 
   it('a plain launch carries no plating', () => {
     const world = createWorld(1234);
-    const p = addPlayer(world, 'p1', 'raptor');
+    const p = addPlayer(world, 'p1', 'allrounder');
     expect(p.metaHull).toBe(0);
     expect(p.maxHull).toBe(p.stats.maxHull);
   });
@@ -98,7 +98,7 @@ describe('hangar loadouts', () => {
 describe('challenge modes', () => {
   it('Iron Wing toughens hulls and fattens the purse', () => {
     const world = createWorld(1234, 'pilot', 'iron_wing');
-    addPlayer(world, 'p1', 'raptor');
+    addPlayer(world, 'p1', 'allrounder');
     startMission(world);
     const def = content.enemies.get('wasp')!;
     const e = spawnEnemy(world, def, -4, -14, 1);
@@ -112,7 +112,7 @@ describe('challenge modes', () => {
 
   it('Standard flies by the book', () => {
     const world = createWorld(1234);
-    addPlayer(world, 'p1', 'raptor');
+    addPlayer(world, 'p1', 'allrounder');
     startMission(world);
     const def = content.enemies.get('wasp')!;
     const e = spawnEnemy(world, def, -4, -14, 1);

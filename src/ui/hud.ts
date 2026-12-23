@@ -21,7 +21,6 @@ export class Hud {
   private buffCloak: HTMLElement;
   private buffRay: HTMLElement;
   private buffSpeed: HTMLElement;
-  private powerUps: HTMLElement;
   private altBar: HTMLElement;
   private altFill: HTMLElement;
   private xpLevel: HTMLElement;
@@ -52,7 +51,6 @@ export class Hud {
           <span class="buff ray" title="Prism Lance"></span>
           <span class="buff speed" title="Overdrive"></span>
         </div>
-        <div class="hud-powerups" title="Power-up charges — SPACE looses the highest priority"></div>
         <div class="hud-alt" title="Alt fire — hold K: every gun overruns, on a budget">
           <span class="hud-alt-label">ALT</span>
           <div class="bar alt-bar"><div class="fill"></div></div>
@@ -93,7 +91,6 @@ export class Hud {
     this.buffCloak = this.root.querySelector('.buff.cloak')!;
     this.buffRay = this.root.querySelector('.buff.ray')!;
     this.buffSpeed = this.root.querySelector('.buff.speed')!;
-    this.powerUps = this.root.querySelector('.hud-powerups')!;
     this.altBar = this.root.querySelector('.alt-bar')!;
     this.altFill = this.root.querySelector('.alt-bar .fill')!;
     this.xpLevel = this.root.querySelector('.hud-xp-level')!;
@@ -138,14 +135,6 @@ export class Hud {
       this.buffCloak.classList.toggle('on', p.cloakT > 0);
       this.buffRay.classList.toggle('on', p.rayT > 0);
       this.buffSpeed.classList.toggle('on', p.speedT > 0);
-      // Carried power-up charges, in activation-priority order.
-      const pips = content.allPowerUps
-        .map((pu) => {
-          const n = p.powerups[pu.id] ?? 0;
-          return `<span class="pu${n > 0 ? '' : ' empty'}" title="${pu.name}">${pu.abbr}${n}</span>`;
-        })
-        .join('');
-      if (this.powerUps.innerHTML !== pips) this.powerUps.innerHTML = pips;
       // Alt fire: tank level while ready, recharge progress while cooling.
       if (p.altCd > 0) {
         this.altBar.classList.add('cooling');

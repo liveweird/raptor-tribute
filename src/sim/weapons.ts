@@ -2,6 +2,7 @@
  * Weapons runtime: turning a weapon definition into projectiles.
  * Player and enemy guns share this code path — only `owner` differs.
  */
+import { content } from '../content/registry';
 import type { Weapon } from '../content/schemas';
 import type { Bullet, World } from './world';
 
@@ -94,11 +95,12 @@ const HOMING_ACQUIRE_CONE = Math.PI / 2;
 /** Nearest homing target for a bullet, or null. Only a target in the
  * forward acquisition cone and within range qualifies. */
 function homingTarget(world: World, b: Bullet): { x: number; z: number } | null {
+  const range = content.weapons.get(b.weaponId)?.homingRange ?? HOMING_ACQUIRE_RANGE;
   let best: { x: number; z: number } | null = null;
   let bestD = Infinity;
   const consider = (target: { x: number; z: number }): void => {
     const d = (target.x - b.x) ** 2 + (target.z - b.z) ** 2;
-    if (d > HOMING_ACQUIRE_RANGE * HOMING_ACQUIRE_RANGE) return;
+    if (d > range * range) return;
     const dx = target.x - b.x;
     const dz = target.z - b.z;
     const want = Math.atan2(dz, dx);

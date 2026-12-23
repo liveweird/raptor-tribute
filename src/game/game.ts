@@ -89,7 +89,7 @@ export class Game {
   /** Local co-op: two seats on one keyboard/pads, toggled on the title. */
   private coop = false;
   /** The hangar: hull and loadout carried between sessions. */
-  private hangarShip = 'raptor';
+  private hangarShip = 'allrounder';
   private hangarLoadout = 'standard';
   /** Title-screen challenge pick; Standard until changed. */
   private challengeId = 'standard';

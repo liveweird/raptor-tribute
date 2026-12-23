@@ -296,22 +296,22 @@ describe('multi-segment mobs', () => {
   });
 });
 describe('fire rate rebalance', () => {
-  it('the vulcan baseline is modest — Overdrive is the ramp', () => {
+  it('the venom cannon baseline is modest — Overdrive is the ramp', () => {
     const bare = freshWorld();
     tick(bare, STEP);
-    expect(bare.players[0]!.cooldowns.vulcan).toBeCloseTo(1 / 5);
+    expect(bare.players[0]!.cooldowns.venom_cannon).toBeCloseTo(1 / 6);
 
     const amped = freshWorld();
     amped.run.draftLevels.overdrive = 1;
     refreshPlayerStats(amped);
     tick(amped, STEP);
-    expect(amped.players[0]!.cooldowns.vulcan).toBeCloseTo(1 / (5 * 1.15));
+    expect(amped.players[0]!.cooldowns.venom_cannon).toBeCloseTo(1 / (6 * 1.15));
   });
 });
 describe('field caps', () => {
   it('waves stop spawning once the difficulty-scaled ceiling is hit', () => {
     const world = createWorld(9, 'recruit');
-    addPlayer(world, 'p1', 'raptor');
+    addPlayer(world, 'p1', 'allrounder');
     startMission(world);
     const cap = Math.round(MAX_ENEMIES * world.difficulty.spawns);
     // Fill the field to the brim with stand-ins, then try to land a wave.
@@ -324,7 +324,7 @@ describe('field caps', () => {
   it('cover seeding respects the difficulty-scaled prop ceiling', () => {
     const count = (id: string): number => {
       const world = createWorld(9, id);
-      addPlayer(world, 'p1', 'raptor');
+      addPlayer(world, 'p1', 'allrounder');
       startMission(world);
       return world.props.length;
     };

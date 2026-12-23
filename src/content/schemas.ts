@@ -71,6 +71,12 @@ export const WeaponSchema = z
     shieldPierce: z.number().min(0).default(0),
     /** Missile turn rate in rad/s; 0 = dumbfire. */
     homing: z.number().min(0).default(0),
+    /** Missile seeker acquisition range; defaults to the global 16. */
+    homingRange: z.number().positive().optional(),
+    /** Damage-over-time applied on hit (incinerating rounds). */
+    burnDps: z.number().min(0).default(0),
+    /** Seconds a weapon-applied burn ticks for. */
+    burnDuration: z.number().min(0).default(0),
     /** Projectile lifetime in seconds; bomb behavior uses this as its fuse. */
     life: z.number().positive().default(2.5),
     /**
@@ -101,9 +107,17 @@ export type Weapon = z.infer<typeof WeaponSchema>;
 
 // ------------------------------------------------------------------ ships
 
+/** Innate ship ability: fired with the power key, or passive. */
+export const ShipAbility = z.enum(['shield', 'debris', 'bomb', 'cloak', 'freeze']);
+
 export const ShipSchema = z.object({
   id: Id,
   name: z.string().min(1),
+  /** One-line role description for the hangar picker. */
+  desc: z.string().min(1),
+  /** Innate ability: shield / bomb / cloak / freeze on the power key,
+   *  debris = passive (ramming props never damages the ship). */
+  ability: ShipAbility,
   hull: z.number().int().positive(),
   /** Top movement speed, units/second. */
   speed: z.number().positive(),

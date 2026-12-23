@@ -20,7 +20,7 @@ const NO_INPUT: InputState = {
 
 function freshWorld(): World {
   const world = createWorld(991);
-  addPlayer(world, 'p1', 'raptor');
+  addPlayer(world, 'p1', 'allrounder');
   startMission(world);
   world.props.length = 0;
   return world;
@@ -157,7 +157,7 @@ describe('beam energy', () => {
 
   it('keeps energy state independent per seat', () => {
     const world = freshWorld();
-    const second = addPlayer(world, 'p2', 'raptor');
+    const second = addPlayer(world, 'p2', 'allrounder');
     const first = world.players[0]!;
     first.weapons = ['ray'];
     second.weapons = ['ray'];

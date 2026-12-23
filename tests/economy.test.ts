@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { content } from '../src/content/registry';
 import { computeStats, tryPurchase, upgradeCost } from '../src/sim/economy';
 
-const ship = content.ships.get('raptor')!;
+const ship = content.ships.get('allrounder')!;
 const armor = content.upgrades.get('armor')!;
 const coolant = content.upgrades.get('coolant')!;
 const wScatter = content.upgrades.get('w_scatter')!;

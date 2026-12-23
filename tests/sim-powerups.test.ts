@@ -5,7 +5,7 @@ import { spawnEnemy } from '../src/sim/director';
 import { STEP } from '../src/sim/sim';
 import { spawnVolley } from '../src/sim/weapons';
 import { refreshPlayerStats, SHIELD_PICKUP, XP_PICKUP } from '../src/sim/world';
-import { NO_INPUT, tick, freshWorld, hasEvent, disarm, pickupAt } from './helpers';
+import { tick, freshWorld, hasEvent, disarm, pickupAt } from './helpers';
 
 describe('power-ups', () => {
   it('the shield cell tops up the Aegis pool, capped at the drafted max', () => {
@@ -46,11 +46,10 @@ describe('power-ups', () => {
     expect(p.speedT).toBeGreaterThan(0);
   });
 
-  it('a bomb clears the field, sweeps enemy fire and is consumed', () => {
+  it('a bomb pickup clears the field and sweeps enemy fire immediately', () => {
     const world = freshWorld();
     disarm(world);
     const p = world.players[0]!;
-    p.powerups.bomb = 1;
     const def = content.enemies.get('wasp')!;
     spawnEnemy(world, def, -4, -6, 1);
     spawnEnemy(world, def, 4, -6, 1);
@@ -74,59 +73,20 @@ describe('power-ups', () => {
       size: 0.16,
       dead: false,
     });
-    tick(world, STEP, { p1: { ...NO_INPUT, power: true } });
-    expect(p.powerups.bomb).toBe(0); // one-time use
+    pickupAt(world, 'powerup', p.x, p.z, { powerUpId: 'bomb' });
+    tick(world, STEP);
     expect(world.enemies.length).toBe(0); // 150 damage erased the wasps
     expect(world.eBullets.length).toBe(0); // enemy fire swept
     expect(world.run.score).toBeGreaterThanOrEqual(200);
     expect(hasEvent(world, 'bomb')).toBe(true);
   });
 
-  it('power-up charges cap at three per type', () => {
+  it('the field pickup raises the force field', () => {
     const world = freshWorld();
     disarm(world);
     const p = world.players[0]!;
-    for (let i = 0; i < 5; i++) {
-      pickupAt(world, 'powerup', p.x + i * 0.01, p.z, { powerUpId: 'bomb' });
-    }
+    pickupAt(world, 'powerup', p.x, p.z, { powerUpId: 'field' });
     tick(world, STEP);
-    expect(p.powerups.bomb).toBe(3);
-  });
-
-  it('a held power key triggers once per press, not every tick', () => {
-    const world = freshWorld();
-    disarm(world);
-    const p = world.players[0]!;
-    p.powerups.bomb = 2;
-    const held = { ...NO_INPUT, power: true };
-    tick(world, STEP, { p1: held });
-    expect(p.powerups.bomb).toBe(1); // edge-triggered: one charge spent
-    expect(p.bombCd).toBeGreaterThan(0);
-    tick(world, STEP, { p1: held }); // still held: nothing more fires
-    expect(p.powerups.bomb).toBe(1);
-  });
-
-  it('a bomb on cooldown lets the press fall through to the next charge', () => {
-    const world = freshWorld();
-    disarm(world);
-    const p = world.players[0]!;
-    p.powerups.bomb = 1;
-    p.powerups.field = 1;
-    p.bombCd = 1; // mid-cooldown
-    tick(world, STEP, { p1: { ...NO_INPUT, power: true } });
-    // Priority is field → bomb → cloak → ray: the field goes first…
-    expect(p.powerups.field).toBe(0);
-    expect(p.shieldT).toBeGreaterThan(0);
-    // …and the bomb charge is untouched while the cooldown runs.
-    expect(p.powerups.bomb).toBe(1);
-  });
-
-  it('the field power-up raises the force field', () => {
-    const world = freshWorld();
-    disarm(world);
-    const p = world.players[0]!;
-    p.powerups.field = 1;
-    tick(world, STEP, { p1: { ...NO_INPUT, power: true } });
     expect(p.shieldT).toBeGreaterThan(0);
     expect(hasEvent(world, 'powerUp')).toBe(true);
     // Total absorption while the field burns: the hull is untouched.
@@ -135,25 +95,25 @@ describe('power-ups', () => {
     expect(p.hull).toBe(hullBefore);
   });
 
-  it('the ray power-up cuts a temporary laser corridor', () => {
+  it('the ray pickup cuts a temporary laser corridor', () => {
     const world = freshWorld();
     disarm(world);
     const p = world.players[0]!;
-    p.powerups.ray = 1;
     const def = content.enemies.get('wasp')!;
     const e = spawnEnemy(world, def, p.x, p.z - 6, 1); // straight up-field
-    tick(world, STEP, { p1: { ...NO_INPUT, power: true } });
+    pickupAt(world, 'powerup', p.x, p.z, { powerUpId: 'ray' });
+    tick(world, STEP);
     expect(p.rayT).toBeGreaterThan(0);
     tick(world, 0.5); // the corridor chunks the wasp
     expect(e.hp).toBeLessThan(e.maxHp);
   });
 
-  it('the cloak power-up holds aimed fire and loses missile lock', () => {
+  it('the cloak pickup holds aimed fire and loses missile lock', () => {
     const world = freshWorld();
     disarm(world);
     const p = world.players[0]!;
-    p.powerups.cloak = 1;
-    tick(world, STEP, { p1: { ...NO_INPUT, power: true } });
+    pickupAt(world, 'powerup', p.x, p.z, { powerUpId: 'cloak' });
+    tick(world, STEP);
     expect(p.cloakT).toBeGreaterThan(0);
     // An aimed enemy right next to the player holds its volley…
     const def = content.enemies.get('sidewinder')!;

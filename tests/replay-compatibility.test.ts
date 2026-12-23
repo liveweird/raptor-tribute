@@ -22,7 +22,7 @@ const NO_INPUT: InputState = {
 
 function recordBeamMission(): { world: World; data: ReplayData } {
   const world = createWorld(4242);
-  const player = addPlayer(world, 'p1', 'raptor');
+  const player = addPlayer(world, 'p1', 'allrounder');
   player.weapons = ['ray'];
   player.cooldowns.ray = 0;
   const recorder = ReplayRecorder.begin(world, 4242, 'pilot');
@@ -38,7 +38,7 @@ function recordBeamMission(): { world: World; data: ReplayData } {
 
 function recordMissileMission(): ReplayData {
   const world = createWorld(8129);
-  const player = addPlayer(world, 'p1', 'raptor');
+  const player = addPlayer(world, 'p1', 'allrounder');
   player.weapons = ['swarm', 'hunter', 'rocket'];
   player.cooldowns.swarm = 0;
   player.cooldowns.hunter = 0;
@@ -72,7 +72,7 @@ describe('replay rules compatibility (current-only sunset)', () => {
 
   it('round-trips hangar destruction and its launched fighters', () => {
     const world = createWorld(2024);
-    const player = addPlayer(world, 'p1', 'raptor');
+    const player = addPlayer(world, 'p1', 'allrounder');
     player.weapons = ['vulcan'];
     player.stats.damageMult = 1000;
     player.stats.fireRateMult = 50;

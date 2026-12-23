@@ -5,10 +5,10 @@
 import { circlesOverlap } from '../core/math';
 import type { Drop } from '../content/schemas';
 import { grantXp } from './drafts';
+import { applyPowerUpOnPickup } from './systems';
 import type { PickupEntity, PlayerEntity, World } from './world';
 import {
   MAGNET_BASE,
-  POWERUP_CAP,
   SHIELD_PICKUP,
   SPEED_DURATION,
   WEAPON_DROP_CHANCE,
@@ -162,11 +162,8 @@ export function stepPickups(world: World, dt: number): void {
           p.speedT = SPEED_DURATION;
           break;
         case 'powerup':
-          // One charge of the carried power-up type.
-          if (pk.powerUpId) {
-            const carried = p.powerups[pk.powerUpId] ?? 0;
-            p.powerups[pk.powerUpId] = Math.min(POWERUP_CAP, carried + 1);
-          }
+          // Power-ups fire on pickup: no charges are carried.
+          if (pk.powerUpId) applyPowerUpOnPickup(world, p, pk.powerUpId);
           break;
         case 'weapon':
           // One bonus slot: the drop replaces any previous bonus weapon.

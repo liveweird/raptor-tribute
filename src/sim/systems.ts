@@ -11,11 +11,20 @@ import { spawnRing, spawnVolley } from './weapons';
 import type { BossPhase, Weapon } from '../content/schemas';
 import type { BossEntity, EnemyEntity, InputState, PlayerEntity, World } from './world';
 import {
+  ABILITY_BOMB_CD,
+  ABILITY_CLOAK_CD,
+  ABILITY_CLOAK_DURATION,
+  ABILITY_FREEZE_CD,
+  ABILITY_FREEZE_DURATION,
+  ABILITY_FREEZE_RADIUS,
+  ABILITY_SHIELD_CD,
+  ABILITY_SHIELD_DURATION,
   ALT_COOLDOWN,
   ALT_DURATION,
   ALT_BEAM_WIDEN,
   ALT_FIRE_RATE,
   BOSS_SLOW_MULT,
+  BURN_TICK,
   BOMB_BOSS_DAMAGE,
   BOMB_CD,
   BOMB_DAMAGE,
@@ -73,6 +82,7 @@ export function stepPlayers(world: World, dt: number, inputs: Record<string, Inp
     p.rayT = Math.max(0, p.rayT - dt);
     p.cloakT = Math.max(0, p.cloakT - dt);
     p.bombCd = Math.max(0, p.bombCd - dt);
+    p.abilityCd = Math.max(0, p.abilityCd - dt);
 
     // Beam lockouts tick even while a corridor is not cutting.
     for (const weapon of content.weapons.values()) {
@@ -81,9 +91,9 @@ export function stepPlayers(world: World, dt: number, inputs: Record<string, Inp
       p.beamCooldowns[weapon.id] = Math.max(0, (p.beamCooldowns[weapon.id] ?? 0) - dt);
     }
 
-    // Power key (edge-triggered per seat): looses the highest-priority
-    // charge the ship carries — field → bomb → cloak → ray.
-    if (inp.power && !p.powerHeld) activatePowerUp(world, p);
+    // Power key (edge-triggered per seat): fires the ship's innate
+    // ability when off cooldown. Power-ups fire on pickup instead.
+    if (inp.power && !p.powerHeld) activateShipAbility(world, p);
     p.powerHeld = inp.power;
 
     // Alt fire: hold the alt key to overrun every gun at once. The tank
@@ -207,7 +217,7 @@ export function stepPropCollisions(world: World): void {
       if (prop.dead) continue;
       const r = p.ship.radius + prop.def.radius;
       if ((p.x - prop.x) ** 2 + (p.z - prop.z) ** 2 > r * r) continue;
-      if (prop.def.ramDamage > 0) {
+      if (prop.def.ramDamage > 0 && p.ship.ability !== 'debris') {
         hurtPlayer(world, p, prop.def.ramDamage);
         // A short grace window so one ram cannot chain into the next.
         p.invuln = Math.max(p.invuln, 0.6);
@@ -261,35 +271,107 @@ function stepBeam(
       dealt,
     });
   }
+  // The mining laser chews through debris and cover in its lane.
+  if (weapon.id === 'mining_laser') {
+    for (const prop of world.props) {
+      if (prop.dead || prop.z > p.z) continue;
+      if (Math.abs(prop.x - p.x) > half + prop.def.radius) continue;
+      const dealt = damageProp(world, prop, chunk);
+      if (dealt > 0) {
+        world.events.push({
+          t: 'hit',
+          x: prop.x,
+          z: prop.z,
+          color: weapon.color,
+          target: 'prop',
+          dealt,
+        });
+      }
+    }
+  }
   return true;
 }
 
 /**
- * Power key: spend the highest-priority charge the ship carries (registry
- * order: field → bomb → cloak → ray). A bomb on cooldown is skipped, not
- * wasted — the next charge gets the press.
+ * Power-up pickup: the effect fires immediately on collection (field,
+ * bomb, cloak, ray — see content/data/powerups.ts). Returns false for
+ * unknown ids.
  */
-export function activatePowerUp(world: World, p: PlayerEntity): boolean {
-  for (const pu of content.allPowerUps) {
-    const carried = p.powerups[pu.id] ?? 0;
-    if (carried <= 0) continue;
-    if (pu.id === 'bomb' && p.bombCd > 0) continue;
-    p.powerups[pu.id] = carried - 1;
-    if (pu.id === 'bomb') {
-      detonateBomb(world, p);
-    } else {
-      if (pu.id === 'ray') p.rayT = pu.duration;
-      else if (pu.id === 'field') p.shieldT = pu.duration;
-      else if (pu.id === 'cloak') p.cloakT = pu.duration;
-      world.events.push({ t: 'powerUp', x: p.x, z: p.z, powerUpId: pu.id });
-    }
-    return true;
+export function applyPowerUpOnPickup(world: World, p: PlayerEntity, id: string): boolean {
+  const pu = content.powerUps.get(id);
+  if (!pu) return false;
+  if (pu.id === 'bomb') {
+    detonateBomb(world, p);
+  } else {
+    if (pu.id === 'ray') p.rayT = pu.duration;
+    else if (pu.id === 'field') p.shieldT = pu.duration;
+    else if (pu.id === 'cloak') p.cloakT = pu.duration;
+    world.events.push({ t: 'powerUp', x: p.x, z: p.z, powerUpId: pu.id });
   }
-  return false;
+  return true;
 }
 
-/** Detonate a carried bomb: heavy damage everywhere, enemy fire swept.
- *  The charge itself is spent by activatePowerUp. */
+/**
+ * Ship ability: the power key fires the hull's innate ability when its
+ * cooldown has run out. Engineering's ability is passive (debris-proof),
+ * so the key does nothing for it. Returns false while on cooldown.
+ */
+export function activateShipAbility(world: World, p: PlayerEntity): boolean {
+  if (p.abilityCd > 0) return false;
+  switch (p.ship.ability) {
+    case 'shield':
+      p.shieldT = ABILITY_SHIELD_DURATION;
+      p.abilityCd = ABILITY_SHIELD_CD;
+      world.events.push({ t: 'powerUp', x: p.x, z: p.z, powerUpId: 'field' });
+      break;
+    case 'bomb': {
+      p.abilityCd = ABILITY_BOMB_CD;
+      const bomb = content.weapons.get('bomb_missile');
+      if (bomb) {
+        spawnVolley(world, {
+          x: p.x,
+          z: p.z - 0.6,
+          angle: -Math.PI / 2,
+          weapon: bomb,
+          owner: 'player',
+          shooterId: p.id,
+          damageMult: p.stats.damageMult,
+          rangeMult: p.stats.rangeMult,
+        });
+      }
+      break;
+    }
+    case 'cloak':
+      p.cloakT = ABILITY_CLOAK_DURATION;
+      p.abilityCd = ABILITY_CLOAK_CD;
+      world.events.push({ t: 'powerUp', x: p.x, z: p.z, powerUpId: 'cloak' });
+      break;
+    case 'freeze': {
+      p.abilityCd = ABILITY_FREEZE_CD;
+      for (const e of world.enemies) {
+        if (e.dead) continue;
+        const r = ABILITY_FREEZE_RADIUS + e.def.radius;
+        if ((e.x - p.x) ** 2 + (e.z - p.z) ** 2 > r * r) continue;
+        e.freezeT = ABILITY_FREEZE_DURATION;
+        world.events.push({ t: 'freeze', x: e.x, z: e.z });
+      }
+      const boss = world.boss;
+      if (boss && !boss.dead) {
+        const r = ABILITY_FREEZE_RADIUS + boss.def.radius;
+        if ((boss.x - p.x) ** 2 + (boss.z - p.z) ** 2 <= r * r) {
+          boss.freezeT = ABILITY_FREEZE_DURATION;
+          world.events.push({ t: 'freeze', x: boss.x, z: boss.z });
+        }
+      }
+      break;
+    }
+    case 'debris':
+      return false;
+  }
+  return true;
+}
+
+/** Detonate a bomb: heavy damage everywhere, enemy fire swept. */
 function detonateBomb(world: World, p: PlayerEntity): void {
   p.bombCd = BOMB_CD;
   world.events.push({ t: 'bomb', x: p.x, z: p.z });
@@ -408,6 +490,25 @@ export function stepEnemies(world: World, dt: number): void {
         }
       }
     }
+    // Incinerating rockets: burn ticks in chunks like poison.
+    if (e.burnT > 0) {
+      e.burnT -= dt;
+      e.burnTick += dt;
+      while (e.burnTick >= BURN_TICK) {
+        e.burnTick -= BURN_TICK;
+        const dealt = damageEnemyPart(world, e, e.burnDps * BURN_TICK);
+        if (dealt > 0) {
+          world.events.push({
+            t: 'hit',
+            x: e.x,
+            z: e.z,
+            color: '#ffa502',
+            target: 'enemy',
+            dealt,
+          });
+        }
+      }
+    }
     // Movement: cryo freeze holds it — pattern clock and all — dead
     // engines slow the mob, a dead radar makes it wander erratically.
     if (e.freezeT > 0) {
@@ -425,6 +526,11 @@ export function stepEnemies(world: World, dt: number): void {
         e.x += world.rng.range(-1, 1) * ERRATIC_JITTER * dt;
         e.z += world.rng.range(-1, 1) * ERRATIC_JITTER * dt;
       }
+    }
+    if (e.freezeT > 0) {
+      // Frozen: no movement (above) and no firing, segmented or not.
+      if (e.z > b.maxZ + 6) e.dead = true;
+      continue;
     }
     stepSegments(world, e, dt);
 

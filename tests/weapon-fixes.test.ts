@@ -17,7 +17,7 @@ const NO_INPUT: InputState = {
 
 function freshWorld(): World {
   const world = createWorld(991);
-  const player = addPlayer(world, 'p1', 'raptor');
+  const player = addPlayer(world, 'p1', 'allrounder');
   player.weapons.length = 0;
   return world;
 }

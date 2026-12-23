@@ -49,7 +49,7 @@ describe('stress: saturated sim field', () => {
   it('integrates 1k bullets deterministically for 300 ticks', () => {
     const run = (): { hash: string; bullets: number } => {
       const world = createWorld(4242);
-      addPlayer(world, 'p1', 'raptor');
+      addPlayer(world, 'p1', 'allrounder');
       startMission(world);
       for (let i = 0; i < 1000; i++) {
         world.bullets.push(bulletAt((i % 40) - 20, -20 + (i % 25), i));

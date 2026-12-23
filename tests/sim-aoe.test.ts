@@ -114,15 +114,15 @@ describe('weapon unlocks and drops', () => {
   it('unlocked weapons never auto-equip at launch', () => {
     const world = createWorld(7);
     world.run.unlockedWeapons.push('scatter');
-    addPlayer(world, 'p1', 'raptor');
-    expect(world.players[0]!.weapons).toEqual(['vulcan']);
+    addPlayer(world, 'p1', 'allrounder');
+    expect(world.players[0]!.weapons).toEqual(['venom_cannon']);
   });
 
   it('a weapon pickup swaps the single bonus slot', () => {
     const world = freshWorld();
     disarm(world);
     const p = world.players[0]!;
-    p.weapons = ['vulcan']; // disarm stripped the guns; keep the default
+    p.weapons = ['venom_cannon']; // disarm stripped the guns; keep the default
     const drop = (weaponId: string): void => {
       world.pickups.push({
         id: world.nextId++,
@@ -139,17 +139,17 @@ describe('weapon unlocks and drops', () => {
     };
     drop('scatter');
     tick(world, 0.5);
-    expect(p.weapons).toEqual(['vulcan', 'scatter']);
+    expect(p.weapons).toEqual(['venom_cannon', 'scatter']);
     drop('lance');
     tick(world, 0.5);
     // One bonus slot: the new gun replaced the old one.
-    expect(p.weapons).toEqual(['vulcan', 'lance']);
+    expect(p.weapons).toEqual(['venom_cannon', 'lance']);
   });
 
   it('the co-op drop pool skips only weapons every seat carries (rules 10+)', () => {
     const world = createWorld(1234);
-    addPlayer(world, 'p1', 'raptor');
-    addPlayer(world, 'p2', 'raptor');
+    addPlayer(world, 'p1', 'allrounder');
+    addPlayer(world, 'p2', 'allrounder');
     startMission(world);
     const p1 = world.players[0]!;
     const p2 = world.players[1]!;

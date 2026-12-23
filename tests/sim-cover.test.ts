@@ -284,7 +284,7 @@ describe('rock collisions', () => {
   it('rock damage scales with the difficulty knob', () => {
     const lost = (id: string): number => {
       const world = createWorld(9, id);
-      addPlayer(world, 'p1', 'raptor');
+      addPlayer(world, 'p1', 'allrounder');
       const p = world.players[0]!;
       p.invuln = 0;
       const rock = content.props.get('rock')!;

@@ -42,8 +42,6 @@ export const PHASE_INVULN = 0.9;
 /** Speed boost: seconds and multiplier. */
 export const SPEED_DURATION = 6;
 export const SPEED_MULT = 1.45;
-/** Power-ups: carried cap per charge type. */
-export const POWERUP_CAP = 3;
 /** Bombs: inter-detonation cooldown, damage dealt. */
 export const BOMB_CD = 0.6;
 export const BOMB_DAMAGE = 150;
@@ -66,6 +64,16 @@ export const PROP_DRIFT = 1.1;
 /** Vulcan poison: damage window and tick chunk. */
 export const POISON_DURATION = 3;
 export const POISON_TICK = 0.5;
+export const BURN_TICK = 0.5;
+/** Ship ability durations and cooldowns (seconds). */
+export const ABILITY_SHIELD_DURATION = 4;
+export const ABILITY_SHIELD_CD = 14;
+export const ABILITY_BOMB_CD = 8;
+export const ABILITY_CLOAK_DURATION = 4;
+export const ABILITY_CLOAK_CD = 12;
+export const ABILITY_FREEZE_DURATION = 2.5;
+export const ABILITY_FREEZE_CD = 12;
+export const ABILITY_FREEZE_RADIUS = 9;
 /** Explosive rounds: blast radius on a vulcan kill. */
 export const EXPLOSIVE_RADIUS = 2.6;
 /** Cryo Rounds: seconds a frozen target's movement is held. */
@@ -227,6 +235,11 @@ export interface EnemyEntity {
   poisonT: number;
   /** Accumulator for poison damage chunks. */
   poisonTick: number;
+  /** Active burn (incinerating rockets): dps and seconds remaining. */
+  burnDps: number;
+  burnT: number;
+  /** Accumulator for burn damage chunks. */
+  burnTick: number;
   /** Seconds of remaining cryo freeze: >0 ⇒ movement is held. */
   freezeT: number;
   /** Accumulator for frost puffs shed while frozen. */
@@ -329,6 +342,8 @@ export interface PlayerEntity {
   bank: number;
   /** Active sustained-beam weapon, or null. Renderer draws the corridor. */
   beam: { color: string; halfWidth: number } | null;
+  /** Seconds until the ship ability may fire again (0 = ready). */
+  abilityCd: number;
   /** Accumulator for beam damage ticks (beams chunk, not per-frame). */
   beamTick: number;
   /** Per-seat beam energy and lockout, keyed by weapon id. */
@@ -342,8 +357,6 @@ export interface PlayerEntity {
   rayT: number;
   /** Seconds of remaining Cloaking Suite (enemies hold aimed fire). */
   cloakT: number;
-  /** Carried power-up charges, keyed by power-up id. */
-  powerups: Record<string, number>;
   /** Power key held state, for per-seat edge detection. */
   powerHeld: boolean;
   /** Inter-detonation cooldown. */
@@ -564,7 +577,7 @@ export function addPlayer(
     speedT: 0,
     rayT: 0,
     cloakT: 0,
-    powerups: {},
+    abilityCd: 0,
     powerHeld: false,
     bombCd: 0,
     altCharge: ALT_DURATION,

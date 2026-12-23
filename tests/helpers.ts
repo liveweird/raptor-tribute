@@ -28,7 +28,7 @@ export function tick(world: World, seconds: number, inputs: Record<string, Input
 
 export function freshWorld(): World {
   const world = createWorld(1234);
-  addPlayer(world, 'p1', 'raptor');
+  addPlayer(world, 'p1', 'allrounder');
   startMission(world);
   return world;
 }

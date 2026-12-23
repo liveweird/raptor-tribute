@@ -27,7 +27,7 @@ const NO_INPUT: InputState = {
 
 function makeWorld(): World {
   const world = createWorld(4242);
-  const player = addPlayer(world, 'p1', 'raptor');
+  const player = addPlayer(world, 'p1', 'allrounder');
   startMission(world);
   world.props.length = 0;
   world.enemies.length = 0;
@@ -169,7 +169,7 @@ describe('timed projectile bombs', () => {
 
   it('keeps player bomb blasts friendly-fire safe in co-op', () => {
     const world = makeWorld();
-    const second = addPlayer(world, 'p2', 'raptor');
+    const second = addPlayer(world, 'p2', 'allrounder');
     for (const player of world.players) {
       player.x = 0;
       player.z = 0;
@@ -274,7 +274,7 @@ describe('timed projectile bombs', () => {
 
   it('round-trips timed bomb fire through replay', () => {
     const world = createWorld(712);
-    const player = addPlayer(world, 'p1', 'raptor');
+    const player = addPlayer(world, 'p1', 'allrounder');
     player.weapons = ['bomb_missile'];
     player.cooldowns = { bomb_missile: 0 };
     player.maxHull = player.hull = 100000;

@@ -61,13 +61,15 @@ describe('difficulty persistence', () => {
 describe('hangar persistence', () => {
   it('round-trips ship and loadout', () => {
     const store = fakeStore();
-    saveHangar(store, 'raptor', 'standard');
-    expect(loadHangar(store)).toEqual({ ship: 'raptor', loadout: 'standard' });
+    saveHangar(store, 'allrounder', 'standard');
+    expect(loadHangar(store)).toEqual({ ship: 'allrounder', loadout: 'standard' });
   });
 
   it('keeps valid picks and drops invalid ones independently', () => {
-    const store = fakeStore({ [HANGAR_KEY]: JSON.stringify({ ship: 'raptor', loadout: 'nope' }) });
-    expect(loadHangar(store)).toEqual({ ship: 'raptor' });
+    const store = fakeStore({
+      [HANGAR_KEY]: JSON.stringify({ ship: 'allrounder', loadout: 'nope' }),
+    });
+    expect(loadHangar(store)).toEqual({ ship: 'allrounder' });
     const bad = fakeStore({ [HANGAR_KEY]: '{not json' });
     expect(loadHangar(bad)).toEqual({});
   });

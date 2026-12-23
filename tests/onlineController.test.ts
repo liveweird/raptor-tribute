@@ -11,7 +11,7 @@ const CONFIG: OnlineConfig = {
   seed: 42,
   difficultyId: 'pilot',
   challengeId: 'standard',
-  shipId: 'raptor',
+  shipId: 'allrounder',
   loadoutId: 'standard',
 };
 
@@ -114,7 +114,7 @@ describe('OnlineController session lifecycle', () => {
     controller.hostOrLaunch();
     expect(session.sent.some((s) => s.kind === 'start')).toBe(true);
     expect(hooks.onStart).toHaveBeenCalledWith(
-      expect.objectContaining({ difficultyId: 'pilot', shipId: 'raptor' }),
+      expect.objectContaining({ difficultyId: 'pilot', shipId: 'allrounder' }),
     );
   });
 

@@ -44,7 +44,7 @@ export class Screens {
       <div class="controls">
         <span>MOVE — WASD / arrows / stick</span>
         <span>GUNS — AUTOFIRE</span>
-        <span>POWER-UPS — SPACE / X</span>
+        <span>ABILITY — SPACE / X</span>
         <span>ALT FIRE — K (hold) / LB</span>
         <span>DIFFICULTY — ← → / 1-3</span>
         <span>HULL — V</span>
@@ -143,19 +143,29 @@ export class Screens {
 
   /** Highlight the chosen hull and loadout kit on the title hangar rows. */
   setHangar(shipId: string, loadoutId: string): void {
-    const chips = (ids: readonly string[], sel: string, label: (id: string) => string) =>
+    const chips = (
+      ids: readonly string[],
+      sel: string,
+      label: (id: string) => string,
+      title: (id: string) => string | undefined,
+    ) =>
       ids
-        .map((id) => `<span class="diff-chip${id === sel ? ' selected' : ''}">${label(id)}</span>`)
+        .map(
+          (id) =>
+            `<span class="diff-chip${id === sel ? ' selected' : ''}" title="${title(id) ?? ''}">${label(id)}</span>`,
+        )
         .join('');
     this.shipRow.innerHTML = chips(
       content.allShips.map((s) => s.id),
       shipId,
       (id) => id.toUpperCase(),
+      (id) => content.ships.get(id)?.desc,
     );
     this.loadoutRow.innerHTML = chips(
       content.allLoadouts.map((l) => l.id),
       loadoutId,
       (id) => id.toUpperCase(),
+      (id) => content.allLoadouts.find((l) => l.id === id)?.desc,
     );
   }
 

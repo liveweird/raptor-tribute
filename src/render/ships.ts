@@ -258,6 +258,136 @@ export function buildActorVisual(kind: string, color: string): ActorVisual {
       addEnginePair(g, '#ff9d4d', 0.35, 0.08, 0.85, 1.15);
       break;
     }
+    case 'allrounder': {
+      // AR-1: balanced twin-wing wedge with a green venom-cannon nose and
+      // shield generator domes on the wing roots.
+      const hull = std('#c9d6c0', { metalness: 0.6, roughness: 0.34 });
+      const nose = mesh(new THREE.ConeGeometry(0.26, 1.7, 6), hull, 0, 0.1, -0.4);
+      nose.rotation.x = -Math.PI / 2;
+      const wing = mesh(new THREE.BoxGeometry(2.0, 0.07, 0.55), hull, 0, 0.05, 0.25);
+      const domeL = mesh(
+        new THREE.SphereGeometry(0.16, 10, 8),
+        glow('#7cfc00', 1.4),
+        -0.55,
+        0.16,
+        0.25,
+      );
+      const domeR = domeL.clone();
+      domeR.position.x = 0.55;
+      const cockpit = mesh(
+        new THREE.SphereGeometry(0.12, 10, 8),
+        glow('#7cfc00', 1.8),
+        0,
+        0.2,
+        -0.3,
+      );
+      g.add(nose, wing, domeL, domeR, cockpit);
+      addCanopyFrame(g, 0, 0.2, -0.3, 0.9);
+      addArmorPanels(g, '#c9d6c0', 2.0, 0.25);
+      addWingtipGuns(g, '#7cfc00', 0.95, 0.2, 0.9);
+      addEnginePair(g, '#ffb020', 0.4, 0.06, 0.6, 1.0);
+      break;
+    }
+    case 'engineering': {
+      // EN-4: bulky surveyor with a drill nose, cargo pods and a big
+      // amber mining array on top.
+      const hull = std('#d8b98a', { metalness: 0.55, roughness: 0.5 });
+      const body = mesh(new THREE.BoxGeometry(0.95, 0.4, 1.6), hull, 0, 0.14, 0);
+      const drill = mesh(new THREE.ConeGeometry(0.16, 0.8, 8), std('#5a5348'), 0, 0.12, -1.05);
+      drill.rotation.x = -Math.PI / 2;
+      const podL = mesh(new THREE.BoxGeometry(0.3, 0.3, 1.1), hull, -0.68, 0.12, 0.1);
+      const podR = podL.clone();
+      podR.position.x = 0.68;
+      const array = mesh(new THREE.OctahedronGeometry(0.2, 0), glow('#ffb020', 2.2), 0, 0.42, -0.2);
+      const cockpit = mesh(
+        new THREE.SphereGeometry(0.13, 10, 8),
+        glow('#ffb020', 1.6),
+        0,
+        0.32,
+        -0.55,
+      );
+      g.add(body, drill, podL, podR, array, cockpit);
+      addCanopyFrame(g, 0, 0.32, -0.55, 0.95);
+      addArmorPanels(g, '#d8b98a', 1.35, 0.2);
+      addWingtipGuns(g, '#ffb020', 0.68, -0.35, 1.0);
+      addEnginePair(g, '#ff9d4d', 0.3, 0.1, 0.9, 1.1);
+      break;
+    }
+    case 'bomber': {
+      // BM-2: wide heavy hull with stub wings, an open bomb bay and big
+      // rear pods — built to carry mines, not to turn.
+      const hull = std('#b08a6e', { metalness: 0.65, roughness: 0.42 });
+      const body = mesh(new THREE.BoxGeometry(1.25, 0.42, 1.9), hull, 0, 0.14, 0);
+      const nose = mesh(new THREE.ConeGeometry(0.32, 0.8, 6), hull, 0, 0.12, -1.2);
+      nose.rotation.x = -Math.PI / 2;
+      const stubL = mesh(new THREE.BoxGeometry(0.85, 0.06, 0.5), hull, -0.95, 0.08, 0.35);
+      const stubR = stubL.clone();
+      stubR.position.x = 0.95;
+      const bay = mesh(
+        new THREE.BoxGeometry(0.5, 0.14, 0.7),
+        std('#2e2620', { metalness: 0.4, roughness: 0.7 }),
+        0,
+        0.02,
+        0.1,
+      );
+      const podL = mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.9, 10), hull, -0.6, 0.14, 0.7);
+      podL.rotation.x = Math.PI / 2;
+      const podR = podL.clone();
+      podR.position.x = 0.6;
+      const cockpit = mesh(
+        new THREE.SphereGeometry(0.14, 10, 8),
+        glow('#f6b93b', 1.8),
+        0,
+        0.34,
+        -0.6,
+      );
+      g.add(body, nose, stubL, stubR, bay, podL, podR, cockpit);
+      addCanopyFrame(g, 0, 0.34, -0.6, 1.0);
+      addArmorPanels(g, '#b08a6e', 1.25, 0.35);
+      addWingtipGuns(g, '#f6b93b', 0.95, 0.3, 0.95);
+      addEnginePair(g, '#ff7a3d', 0.6, 0.14, 0.95, 1.2);
+      break;
+    }
+    case 'prototype': {
+      // PX-0: sleek lab frame — needle hull, antenna array, sensor ring
+      // and a violet seeker tube under the fuselage.
+      const hull = std('#a8b8d8', { metalness: 0.7, roughness: 0.28 });
+      const needle = mesh(new THREE.ConeGeometry(0.16, 2.0, 5), hull, 0, 0.1, -0.5);
+      needle.rotation.x = -Math.PI / 2;
+      const wingGeo = new THREE.BoxGeometry(1.3, 0.05, 0.3);
+      const wingL = mesh(wingGeo, hull, -0.38, 0.06, 0.3);
+      wingL.rotation.y = -0.65;
+      const wingR = mesh(wingGeo, hull, 0.38, 0.06, 0.3);
+      wingR.rotation.y = 0.65;
+      const ring = mesh(
+        new THREE.TorusGeometry(0.3, 0.04, 6, 18),
+        glow('#e879f9', 2.0),
+        0,
+        0.12,
+        0.1,
+      );
+      const tube = mesh(
+        new THREE.CylinderGeometry(0.09, 0.09, 0.55, 8),
+        glow('#e879f9', 1.8),
+        0,
+        -0.08,
+        -0.2,
+      );
+      tube.rotation.x = Math.PI / 2;
+      const canopy = mesh(
+        new THREE.SphereGeometry(0.1, 10, 8),
+        glow('#e879f9', 1.8),
+        0,
+        0.18,
+        -0.35,
+      );
+      g.add(needle, wingL, wingR, ring, tube, canopy);
+      addCanopyFrame(g, 0, 0.18, -0.35, 0.75);
+      addArmorPanels(g, '#a8b8d8', 1.3, 0.3);
+      addWingtipGuns(g, '#e879f9', 0.65, 0.25, 0.7);
+      addEnginePair(g, '#c084fc', 0.18, 0.06, 0.68, 0.8);
+      break;
+    }
     case 'drone': {
       // Attack drone: angular core, four rotor pods, hot sensor eye.
       const hull = std(color, { metalness: 0.55, roughness: 0.35 });

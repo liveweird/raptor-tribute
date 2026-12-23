@@ -13,14 +13,14 @@ describe('render contracts', () => {
     const scene = new THREE.Scene();
     const view = new ActorView(scene);
     const world = createWorld(1);
-    addPlayer(world, 'p1', 'bastion');
+    addPlayer(world, 'p1', 'bomber');
 
     view.sync(world, 0);
 
     const playerGroup = scene.children.find(
       (child): child is THREE.Group => child instanceof THREE.Group,
     );
-    const expected = buildActorVisual('gunship', '#aebfd0');
+    const expected = buildActorVisual('bomber', '#aebfd0');
     expect(playerGroup).toBeDefined();
     expect(playerGroup!.children).toHaveLength(expected.group.children.length);
     view.reset();

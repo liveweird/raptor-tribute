@@ -3,6 +3,7 @@
  * mine/flak/projectile-bomb/vulcan triggers and the hit effects
  * (cryo freeze, poison, explosive rounds) they feed.
  */
+import { content } from '../content/registry';
 import { damageBoss, damageEnemyPart, damageSegment, hurtPlayer } from './damage';
 import type { Bullet, EnemyEntity, PlayerEntity, SegmentState, World } from './world';
 import { EXPLOSIVE_RADIUS, FREEZE_DURATION, POISON_DURATION } from './world';
@@ -159,6 +160,13 @@ export function applyPlayerHitEffects(
 ): void {
   // Cryo Rounds: any hit may freeze the target's movement.
   tryFreeze(world, shooter, e);
+  // Weapon burns (incinerating rockets): apply from the weapon itself.
+  const weapon = content.weapons.get(bullet.weaponId);
+  if (weapon && weapon.burnDps > 0 && !e.dead) {
+    e.burnDps = weapon.burnDps * shooter.stats.damageMult;
+    e.burnT = weapon.burnDuration;
+    e.burnTick = 0;
+  }
   if (!includeVulcan || bullet.weaponId !== 'vulcan') return;
   // Vulcan specializations (drafts): poison on hit, blasts on kill. Segmented
   if (shooter.stats.poisonDps > 0 && !e.dead && world.rng.chance(shooter.stats.poisonChance)) {

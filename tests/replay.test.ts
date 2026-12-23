@@ -39,7 +39,7 @@ function scriptedInput(step: number): InputState {
 
 function playSession(steps: number): { world: World; data: ReplayData } {
   const world = createWorld(77);
-  addPlayer(world, 'p1', 'raptor');
+  addPlayer(world, 'p1', 'allrounder');
   const rec = ReplayRecorder.begin(world, 77, 'pilot');
   startMission(world);
   for (let i = 0; i < steps; i++) {
@@ -134,7 +134,7 @@ describe('replay verification', () => {
 
   it('replays a mid-mission draft pick in lockstep', () => {
     const world = createWorld(99);
-    addPlayer(world, 'p1', 'raptor');
+    addPlayer(world, 'p1', 'allrounder');
     const rec = ReplayRecorder.begin(world, 99, 'pilot');
     startMission(world);
     // Park a staggered stream of wasps in the autofire lane: each is
@@ -177,7 +177,7 @@ describe('replay verification', () => {
 
   it('rolls drafts at frame end rather than inside a multi-step frame', () => {
     const world = createWorld(123);
-    const player = addPlayer(world, 'p1', 'raptor');
+    const player = addPlayer(world, 'p1', 'allrounder');
     player.weapons.length = 0;
     world.run.draftPending = 1;
     const rec = ReplayRecorder.begin(world, 123, 'pilot');
@@ -214,7 +214,7 @@ describe('replay verification', () => {
 
   it('replays a spawn recorded after capture but before its step', () => {
     const world = createWorld(7);
-    addPlayer(world, 'p1', 'raptor');
+    addPlayer(world, 'p1', 'allrounder');
     const rec = ReplayRecorder.begin(world, 7, 'pilot');
     startMission(world);
     const inputs = { p1: NO_INPUT };
@@ -230,7 +230,7 @@ describe('replay verification', () => {
 
   it('preserves spawn and draft order at the same simulation time', () => {
     const world = createWorld(123);
-    const player = addPlayer(world, 'p1', 'raptor');
+    const player = addPlayer(world, 'p1', 'allrounder');
     player.weapons.length = 0;
     world.run.draftPending = 1;
     const rec = ReplayRecorder.begin(world, 123, 'pilot');
@@ -260,7 +260,7 @@ describe('replay verification', () => {
   it('rejects journal-less traces: same-step spawn/draft order is unrecoverable', () => {
     const makeTrace = (spawnBeforeDraft: boolean): ReplayData => {
       const world = createWorld(123);
-      const player = addPlayer(world, 'p1', 'raptor');
+      const player = addPlayer(world, 'p1', 'allrounder');
       player.weapons.length = 0;
       world.run.draftPending = 1;
       const rec = ReplayRecorder.begin(world, 123, 'pilot');
@@ -294,7 +294,7 @@ describe('replay verification', () => {
 
   it('rejects duplicate draft-frame checkpoints without a journal', () => {
     const world = createWorld(123);
-    const player = addPlayer(world, 'p1', 'raptor');
+    const player = addPlayer(world, 'p1', 'allrounder');
     player.weapons.length = 0;
     world.run.draftPending = 1;
     const rec = ReplayRecorder.begin(world, 123, 'pilot');
@@ -331,7 +331,7 @@ describe('replay verification', () => {
     expect(replayMission(spawnTampered).ok).toBe(false);
 
     const world = createWorld(1);
-    addPlayer(world, 'p1', 'raptor');
+    addPlayer(world, 'p1', 'allrounder');
     const rec = ReplayRecorder.begin(world, 1, 'pilot');
     startMission(world);
     playUntilTerminal(world, rec, 2500);
@@ -358,7 +358,7 @@ describe('replay verification', () => {
     expect(replayMission(fractionalRuns).ok).toBe(false);
 
     const world = createWorld(7);
-    addPlayer(world, 'p1', 'raptor');
+    addPlayer(world, 'p1', 'allrounder');
     const rec = ReplayRecorder.begin(world, 7, 'pilot');
     startMission(world);
     const inputs = { p1: NO_INPUT };
@@ -408,8 +408,8 @@ describe('replay verification', () => {
 
   it('carries each seat wallet into the replay', () => {
     const world = createWorld(77);
-    addPlayer(world, 'p1', 'raptor');
-    addPlayer(world, 'p2', 'raptor');
+    addPlayer(world, 'p1', 'allrounder');
+    addPlayer(world, 'p2', 'allrounder');
     world.players[0]!.credits = 250;
     world.players[1]!.credits = 40;
     const rec = ReplayRecorder.begin(world, 77, 'pilot');
@@ -427,7 +427,7 @@ describe('replay verification', () => {
 
   it('the trace carries its challenge mode', () => {
     const world = createWorld(55, 'pilot', 'bounty');
-    addPlayer(world, 'p1', 'raptor');
+    addPlayer(world, 'p1', 'allrounder');
     const rec = ReplayRecorder.begin(world, 55, 'pilot');
     startMission(world);
     for (let i = 0; i < 20; i++) {
@@ -442,10 +442,9 @@ describe('replay verification', () => {
 
   it('carries complete player launch state into replay', () => {
     const world = createWorld(7);
-    const player = addPlayer(world, 'p1', 'raptor', 30);
+    const player = addPlayer(world, 'p1', 'allrounder', 30);
     player.weapons.push('railgun');
-    player.powerups = { field: 2 };
-    player.cooldowns.vulcan = 1.25;
+    player.cooldowns.venom_cannon = 1.25;
     const rec = ReplayRecorder.begin(world, 7, 'pilot');
     startMission(world);
 
@@ -453,14 +452,13 @@ describe('replay verification', () => {
 
     expect(result.ok).toBe(true);
     expect(result.world.players[0]!.maxHull).toBe(130);
-    expect(result.world.players[0]!.weapons).toEqual(['vulcan', 'railgun']);
-    expect(result.world.players[0]!.powerups).toEqual({ field: 2 });
-    expect(result.world.players[0]!.cooldowns.vulcan).toBe(1.25);
+    expect(result.world.players[0]!.weapons).toEqual(['venom_cannon', 'railgun']);
+    expect(result.world.players[0]!.cooldowns.venom_cannon).toBe(1.25);
   });
 
   it('includes simulation state omitted by the legacy hash', () => {
     const world = createWorld(7);
-    const player = addPlayer(world, 'p1', 'raptor');
+    const player = addPlayer(world, 'p1', 'allrounder');
     const before = worldHash(world);
 
     const tinyBefore = worldHash(world);
@@ -494,7 +492,7 @@ describe('replay verification', () => {
 
   it('replays fixed-step hit-stop ticks', () => {
     const world = createWorld(7);
-    addPlayer(world, 'p1', 'raptor');
+    addPlayer(world, 'p1', 'allrounder');
     world.hitStop = 2 * STEP;
     const rec = ReplayRecorder.begin(world, 7, 'pilot');
     startMission(world);
@@ -524,7 +522,7 @@ describe('replay verification', () => {
 
   it('clears pending drafts when every upgrade is maxed', () => {
     const world = createWorld(99);
-    addPlayer(world, 'p1', 'raptor');
+    addPlayer(world, 'p1', 'allrounder');
     for (const draft of content.allDrafts) world.run.draftLevels[draft.id] = draft.maxTier;
     world.run.draftPending = 1;
     const rec = ReplayRecorder.begin(world, 99, 'pilot');
@@ -546,7 +544,7 @@ describe('replay verification', () => {
 
   it('does not roll a pending draft on a terminal step', () => {
     const world = createWorld(1);
-    const player = addPlayer(world, 'p1', 'raptor');
+    const player = addPlayer(world, 'p1', 'allrounder');
     player.maxHull = 1;
     player.weapons.length = 0;
     world.run.draftPending = 1;
@@ -565,7 +563,7 @@ describe('replay verification', () => {
 
   it('records and replays the terminal game-over step', () => {
     const world = createWorld(1);
-    addPlayer(world, 'p1', 'raptor');
+    addPlayer(world, 'p1', 'allrounder');
     const rec = ReplayRecorder.begin(world, 1, 'pilot');
     startMission(world);
 
@@ -584,7 +582,7 @@ describe('replay verification', () => {
 
   it('records and replays the terminal mission-complete step', () => {
     const world = createWorld(1);
-    const player = addPlayer(world, 'p1', 'raptor');
+    const player = addPlayer(world, 'p1', 'allrounder');
     // Avoid depending on random spline anchors crossing the Vulcan's x=0 lane.
     // Keep the artificial fire rate modest so coverage instrumentation stays fast.
     player.weapons = ['scatter'];

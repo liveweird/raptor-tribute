@@ -18,7 +18,7 @@ afterEach(() => {
 
 function freshWorld(): World {
   const world = createWorld(1234);
-  addPlayer(world, 'p1', 'raptor');
+  addPlayer(world, 'p1', 'allrounder');
   startMission(world);
   return world;
 }
@@ -84,7 +84,7 @@ describe('Hud', () => {
     const hud = mount((p) => new Hud(p));
     hud.update(world, 0.016);
     expect(document.querySelector('.hud-seat2')!.classList.contains('hidden')).toBe(true);
-    addPlayer(world, 'p2', 'raptor');
+    addPlayer(world, 'p2', 'allrounder');
     hud.update(world, 0.016);
     expect(document.querySelector('.hud-seat2')!.classList.contains('hidden')).toBe(false);
   });
@@ -180,9 +180,9 @@ describe('Screens', () => {
     expect(chips.filter((c) => c.classList.contains('selected'))).toHaveLength(1);
     expect(chips.find((c) => c.classList.contains('selected'))!.textContent).toContain('ACE');
 
-    screens.setHangar('raptor', 'standard');
+    screens.setHangar('allrounder', 'standard');
     expect(document.querySelector('.hangar-row.ships .diff-chip.selected')!.textContent).toBe(
-      'RAPTOR',
+      'ALLROUNDER',
     );
     const challenge = content.allChallenges[0]!;
     screens.setChallenge(challenge.id);

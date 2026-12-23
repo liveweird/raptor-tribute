@@ -110,7 +110,7 @@ describe('OnlineSession', () => {
       seed: 42,
       difficultyId: 'pilot',
       challengeId: 'standard',
-      shipId: 'raptor',
+      shipId: 'allrounder',
       loadoutId: 'standard',
     });
     expect(host.socket.sent.at(-1)).toMatchObject({
@@ -131,7 +131,7 @@ describe('OnlineSession', () => {
           seed: 42,
           difficultyId: 'pilot',
           challengeId: 'standard',
-          shipId: 'raptor',
+          shipId: 'allrounder',
           loadoutId: 'standard',
         },
       },
@@ -211,8 +211,8 @@ describe('LockstepInputs', () => {
   it('keeps two simulated seats identical with divergent input streams', () => {
     const makeWorld = () => {
       const world = createWorld(42);
-      addPlayer(world, 'p1', 'raptor');
-      addPlayer(world, 'p2', 'raptor');
+      addPlayer(world, 'p1', 'allrounder');
+      addPlayer(world, 'p2', 'allrounder');
       startMission(world);
       return world;
     };
