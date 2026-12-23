@@ -108,6 +108,7 @@ sim state + an event queue and never mutate the simulation.
 - `docs/RELAY.md` — the online co-op wire protocol and host arbitration
 - `docs/DETERMINISM.md` — the fixed-timestep determinism policy and
   `SIM_RULES_VERSION` rules
+- `docs/RELEASE.md` — how a batch becomes a tagged GitHub release
 
 ## Quality gates
 
