@@ -6,6 +6,20 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.47.1] - 2026-12-23
+
+### Changed
+
+- `src/sim/combat.ts` (1276 lines) split by responsibility:
+  `bullets.ts` (lifecycle, interception, compaction), `damage.ts`
+  (direct hits, kills, segments, props, boss), `detonations.ts`
+  (shared AoE resolver, mines, flak, projectile bombs, vulcan and
+  cryo hit effects), `loot.ts` (drop tables, weapon drops, pickup
+  magnetism), and `collision.ts`, where `collide()` now routes to
+  per-behavior handlers (mine, orbit, bomb, flak, standard,
+  enemy-bullet, contact). Pure reorganization: same tests, same
+  assertions, same coverage floors.
+
 ## [0.47.0] - 2026-12-23
 
 ### Changed

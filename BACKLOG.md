@@ -9,8 +9,6 @@ Done items get removed (history lives in CHANGELOG / git tags).
 
 ## Tech
 
-- [new] Split `combat.ts` (1185 lines) by responsibility (bullets / damage / loot / detonations) and `collide()` by bullet behavior instead of one long function.
-
 - [new] Consolidate the three replay draft handlers and the `fallbackOrder` retry in `replayMissionWithFallbackOrder` (1064 lines); decide a legacy-replay sunset (47 `rulesVersion` branches today) — needs an owner decision on dropping old rulesets.
 
 - [new] Test online arbitration end-to-end at the `Game` level (host-arbitrated pause/draft/buy/continue/retry) and lockstep hash-desync handling, beyond the fake-socket `OnlineSession` tests.
