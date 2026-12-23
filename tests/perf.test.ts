@@ -15,11 +15,13 @@ import { addPlayer, createWorld, type World } from '../src/sim/world';
  * 10% noise.
  */
 // Local baselines (M-series, min of 20): collide ≈ 0.05 ms,
-// interceptShots ≈ 0.13 ms. Budgets allow ~40× / ~8× for slower CI
-// runners while still catching algorithmic blowups.
+// interceptShots ≈ 0.13 ms. Shared CI runners measure ~11× slower
+// (interceptShots ≈ 1.4 ms), so budgets are set from CI, not local:
+// ~40× over the CI baseline still catches algorithmic blowups
+// (a 4× regression would already fail).
 const BUDGETS = {
   collideMs: 2,
-  interceptMs: 1,
+  interceptMs: 5,
 };
 
 function denseWorld(): World {
