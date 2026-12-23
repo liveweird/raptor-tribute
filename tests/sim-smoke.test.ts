@@ -16,7 +16,7 @@ describe('simulation smoke', () => {
       expect(Number.isFinite(e.x)).toBe(true);
       expect(Number.isFinite(e.z)).toBe(true);
     }
-    const p = world.players[0];
+    const p = world.players[0]!;
     expect(Number.isFinite(p.x)).toBe(true);
     expect(p.x).toBeGreaterThan(0); // moved right under input
   });
@@ -134,7 +134,7 @@ describe('simulation smoke', () => {
 
   it('ends the run when the last player dies', () => {
     const world = freshWorld();
-    const p = world.players[0];
+    const p = world.players[0]!;
     p.invuln = 0;
     hurtPlayer(world, p, 1e9);
     expect(p.alive).toBe(false);
@@ -154,7 +154,7 @@ describe('simulation smoke', () => {
     const run = () => {
       const world = freshWorld();
       tick(world, 8, { p1: FIRING });
-      const p = world.players[0];
+      const p = world.players[0]!;
       return [
         p.x,
         p.z,
@@ -187,7 +187,7 @@ describe('armor & health bars', () => {
     expect(world.bullets.length).toBe(0); // the round was deflected
     const hits = world.events.filter((ev) => ev.t === 'hit');
     expect(hits.length).toBe(1);
-    expect(hits[0]).toMatchObject({ t: 'hit', target: 'enemy', dealt: 0 });
+    expect(hits[0]!).toMatchObject({ t: 'hit', target: 'enemy', dealt: 0 });
   });
 
   it('damages the enemy once its spawn armor expires', () => {

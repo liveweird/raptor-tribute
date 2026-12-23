@@ -19,7 +19,7 @@ describe('destructible cover', () => {
     }
     // Push one piece off the bottom edge: it is culled and replaced.
     const count = world.props.length;
-    world.props[0].z = world.bounds.maxZ + 5;
+    world.props[0]!.z = world.bounds.maxZ + 5;
     tick(world, 1);
     expect(world.props.length).toBe(count);
     expect(world.props.some((p) => p.z < world.bounds.minZ)).toBe(true);
@@ -28,7 +28,7 @@ describe('destructible cover', () => {
   it('cover lights an energy bar when hit and lets it fade', () => {
     const world = freshWorld();
     disarm(world);
-    const prop = world.props[0];
+    const prop = world.props[0]!;
     bulletAt(world, prop.x, prop.z, 10);
     tick(world, STEP);
     expect(prop.hp).toBe(prop.maxHp - 10);
@@ -45,12 +45,12 @@ describe('destructible cover', () => {
       world.boss = null;
       world.bullets.length = 0;
       world.eBullets.length = 0;
-      const prop = world.props[0];
+      const prop = world.props[0]!;
       world.props.splice(1);
       prop.def = { ...prop.def, blocksBullets: false };
       prop.x = 0;
       prop.z = 0;
-      const player = world.players[0];
+      const player = world.players[0]!;
       player.x = 10;
       player.z = 10;
       player.invuln = 999;
@@ -60,7 +60,7 @@ describe('destructible cover', () => {
 
       const bullets = owner === 'player' ? world.bullets : world.eBullets;
       expect(prop.hp, owner).toBe(prop.maxHp);
-      expect(bullets[0].dead, owner).toBe(false);
+      expect(bullets[0]!.dead, owner).toBe(false);
     }
   });
 
@@ -71,7 +71,7 @@ describe('destructible cover', () => {
     world.boss = null;
     world.bullets.length = 0;
     world.eBullets.length = 0;
-    const prop = world.props[0];
+    const prop = world.props[0]!;
     world.props.splice(1);
     prop.x = 0;
     prop.z = 0;
@@ -79,7 +79,7 @@ describe('destructible cover', () => {
     bulletAt(world, 0, 0, 10, { pierceLeft: Number.POSITIVE_INFINITY });
     collide(world);
 
-    const bullet = world.bullets[0];
+    const bullet = world.bullets[0]!;
     expect(prop.hp).toBe(prop.maxHp - 10);
     expect(bullet.hit).toContain(prop.id);
     const hpAfterFirstHit = prop.hp;
@@ -89,14 +89,14 @@ describe('destructible cover', () => {
   });
 
   it('applies cover blocking to mines and orbiting drones', () => {
-    for (const weaponId of ['mine', 'orbiters']) {
+    for (const weaponId of ['mine', 'orbiters']!) {
       const world = freshWorld();
       disarm(world);
       world.enemies.length = 0;
       world.boss = null;
       world.bullets.length = 0;
       world.eBullets.length = 0;
-      const prop = world.props[0];
+      const prop = world.props[0]!;
       world.props.splice(1);
       prop.x = 0;
       prop.z = 0;
@@ -105,7 +105,7 @@ describe('destructible cover', () => {
       collide(world);
 
       expect(prop.hp, weaponId).toBe(prop.maxHp - 10);
-      expect(world.bullets[0].dead, weaponId).toBe(true);
+      expect(world.bullets[0]!.dead, weaponId).toBe(true);
     }
   });
 
@@ -116,7 +116,7 @@ describe('destructible cover', () => {
     world.boss = null;
     world.bullets.length = 0;
     world.eBullets.length = 0;
-    const prop = world.props[0];
+    const prop = world.props[0]!;
     world.props.splice(1);
     prop.x = 0;
     prop.z = 0;
@@ -130,7 +130,7 @@ describe('destructible cover', () => {
 
     expect(prop.hp).toBe(prop.maxHp - 10);
     expect(enemy.hp).toBe(enemyHp);
-    expect(world.bullets[0].dead).toBe(true);
+    expect(world.bullets[0]!.dead).toBe(true);
     expect(hasEvent(world, 'blast')).toBe(false);
   });
 
@@ -163,7 +163,7 @@ describe('destructible cover', () => {
     world.boss = null;
     world.bullets.length = 0;
     world.eBullets.length = 0;
-    const prop = world.props[0];
+    const prop = world.props[0]!;
     world.props.splice(1);
     prop.x = 0;
     prop.z = 0;
@@ -174,7 +174,7 @@ describe('destructible cover', () => {
 
     expect(prop.hp).toBe(prop.maxHp - 10);
     expect(enemy.hp).toBe(enemy.maxHp);
-    expect(world.bullets[0].dead).toBe(true);
+    expect(world.bullets[0]!.dead).toBe(true);
   });
 
   it('airbursts an armed flak shell on its final lifetime tick', () => {
@@ -197,19 +197,19 @@ describe('destructible cover', () => {
   });
 
   it('enemy cover intercepts fire before player hits', () => {
-    for (const blocksBullets of [true, false]) {
+    for (const blocksBullets of [true, false]!) {
       const world = freshWorld();
       disarm(world);
       world.enemies.length = 0;
       world.boss = null;
       world.bullets.length = 0;
       world.eBullets.length = 0;
-      const prop = world.props[0];
+      const prop = world.props[0]!;
       world.props.splice(1);
       prop.x = 0;
       prop.z = 0;
       prop.def = { ...prop.def, blocksBullets };
-      const player = world.players[0];
+      const player = world.players[0]!;
       player.x = 0;
       player.z = 0;
       player.invuln = 0;
@@ -221,7 +221,7 @@ describe('destructible cover', () => {
       bulletAt(world, 0, 0, 10, { owner: 'enemy', weaponId: 'pulse' });
       collide(world);
 
-      expect(world.eBullets[0].dead).toBe(true);
+      expect(world.eBullets[0]!.dead).toBe(true);
       if (blocksBullets) {
         expect(prop.hp).toBe(prop.maxHp - 10);
         expect(player.hull).toBe(hull);
@@ -236,7 +236,7 @@ describe('rock collisions', () => {
   it('ramming a rock hurts the hull and shatters it', () => {
     const world = freshWorld();
     disarm(world);
-    const p = world.players[0];
+    const p = world.players[0]!;
     p.invuln = 0; // spawn protection would mask the collision
     const rock = content.props.get('rock')!;
     world.props.push({
@@ -260,7 +260,7 @@ describe('rock collisions', () => {
   it('a crate bursts harmlessly when rammed', () => {
     const world = freshWorld();
     disarm(world);
-    const p = world.players[0];
+    const p = world.players[0]!;
     p.invuln = 0;
     const crate = content.props.get('crate')!;
     world.props.push({
@@ -284,7 +284,7 @@ describe('rock collisions', () => {
     const lost = (id: string): number => {
       const world = createWorld(9, id);
       addPlayer(world, 'p1', 'raptor');
-      const p = world.players[0];
+      const p = world.players[0]!;
       p.invuln = 0;
       const rock = content.props.get('rock')!;
       world.props.push({
@@ -310,7 +310,7 @@ describe('rock collisions', () => {
   it('ram damage comes from the prop def, not its id', () => {
     const world = freshWorld();
     disarm(world);
-    const p = world.players[0];
+    const p = world.players[0]!;
     p.invuln = 0;
     // An id the game has never shipped, carrying ram damage purely in data.
     const spike = PropSchema.parse({

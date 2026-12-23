@@ -66,7 +66,7 @@ describe('rogue-lite drafts', () => {
     const level = applyDraft(world, 'overdrive');
     expect(level).toBe(1);
     expect(world.run.draftLevels.overdrive).toBe(1);
-    expect(world.players[0].stats.fireRateMult).toBeCloseTo(1.15);
+    expect(world.players[0]!.stats.fireRateMult).toBeCloseTo(1.15);
   });
 
   it('range drafts stretch projectile lifetime', () => {
@@ -81,13 +81,13 @@ describe('rogue-lite drafts', () => {
       owner: 'player',
       rangeMult: 1.3,
     });
-    expect(world.bullets[0].life).toBeCloseTo(vulcan.life * 1.3);
+    expect(world.bullets[0]!.life).toBeCloseTo(vulcan.life * 1.3);
   });
 
   it('the aegis pool soaks damage and regenerates after a quiet period', () => {
     const world = freshWorld();
     disarm(world);
-    const p = world.players[0];
+    const p = world.players[0]!;
     world.run.draftLevels.aegis = 1;
     refreshPlayerStats(world);
     expect(p.stats.shieldMax).toBe(15);
@@ -104,14 +104,14 @@ describe('rogue-lite drafts', () => {
   it('drafted drones loose homing missiles on a cadence', () => {
     const world = freshWorld();
     disarm(world);
-    const p = world.players[0];
+    const p = world.players[0]!;
     world.run.draftLevels.drone_pair = 1;
     refreshPlayerStats(world);
     expect(p.stats.companions).toBe(1);
     tick(world, COMPANION_RATE + 0.1);
     const missiles = world.bullets.filter((b) => b.weaponId === 'companion');
     expect(missiles.length).toBeGreaterThan(0);
-    expect(missiles[0].homing).toBeGreaterThan(0);
+    expect(missiles[0]!.homing).toBeGreaterThan(0);
   });
 });
 describe('kill chains', () => {

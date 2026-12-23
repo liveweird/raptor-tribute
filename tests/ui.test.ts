@@ -34,7 +34,7 @@ describe('Hud', () => {
     const world = freshWorld();
     const hud = mount((p) => new Hud(p));
     const root = document.querySelector('.hud')!;
-    const p = world.players[0];
+    const p = world.players[0]!;
 
     p.hull = p.maxHull / 2;
     world.run.score = 12345;
@@ -103,7 +103,7 @@ describe('Hud', () => {
   it('renders alt charge vs cooldown and xp progress', () => {
     const world = freshWorld();
     const hud = mount((p) => new Hud(p));
-    const p = world.players[0];
+    const p = world.players[0]!;
     p.altCd = ALT_COOLDOWN / 2;
     world.run.xpLevel = 2;
     world.run.xp = xpNeeded(2) / 2;
@@ -124,7 +124,7 @@ describe('Hud', () => {
 describe('ShopView', () => {
   it('renders one card per upgrade and reports credits', () => {
     const world = freshWorld();
-    world.players[0].credits = 1234;
+    world.players[0]!.credits = 1234;
     const shop = mount(
       (p) => new ShopView(p, { onBuy: () => undefined, onContinue: () => undefined }),
     );
@@ -145,14 +145,14 @@ describe('ShopView', () => {
     shop.open(world);
 
     const cards = Array.from(document.querySelectorAll<HTMLElement>('.shop-card'));
-    const statCard = cards[content.allUpgrades.indexOf(stat)];
+    const statCard = cards[content.allUpgrades.indexOf(stat)]!;
     expect(statCard.querySelector('.shop-cost')!.textContent).toBe('MAX');
     expect(statCard.classList.contains('maxed')).toBe(true);
-    const weaponCard = cards[content.allUpgrades.indexOf(weapon)];
+    const weaponCard = cards[content.allUpgrades.indexOf(weapon)]!;
     expect(weaponCard.querySelector('.shop-cost')!.textContent).toBe('UNLOCKED');
     expect(weaponCard.classList.contains('owned')).toBe(true);
 
-    cards[0].click();
+    cards[0]!.click();
     expect(onBuy).toHaveBeenCalledWith(0);
     document.querySelector('.shop-launch')!.dispatchEvent(new Event('click'));
     expect(onContinue).toHaveBeenCalled();
@@ -160,13 +160,13 @@ describe('ShopView', () => {
 
   it('flags affordable cards when credits cover the cost', () => {
     const world = freshWorld();
-    world.players[0].credits = 1_000_000;
+    world.players[0]!.credits = 1_000_000;
     const shop = mount(
       (p) => new ShopView(p, { onBuy: () => undefined, onContinue: () => undefined }),
     );
     shop.open(world);
-    const first = content.allUpgrades[0];
-    const card = document.querySelectorAll<HTMLElement>('.shop-card')[0];
+    const first = content.allUpgrades[0]!;
+    const card = document.querySelectorAll<HTMLElement>('.shop-card')[0]!;
     expect(first.kind === 'weapon' || card.classList.contains('afford')).toBe(true);
   });
 });
@@ -184,7 +184,7 @@ describe('Screens', () => {
     expect(document.querySelector('.hangar-row.ships .diff-chip.selected')!.textContent).toBe(
       'RAPTOR',
     );
-    const challenge = content.allChallenges[0];
+    const challenge = content.allChallenges[0]!;
     screens.setChallenge(challenge.id);
     expect(document.querySelector('.hangar-row.challenges .diff-chip.selected')).not.toBeNull();
 
@@ -210,7 +210,7 @@ describe('Screens', () => {
     expect(over.classList.contains('hidden')).toBe(false);
     expect(over.textContent).toContain('9,001');
     screens.hideAll();
-    for (const cls of ['title', 'pause', 'over', 'draft']) {
+    for (const cls of ['title', 'pause', 'over', 'draft']!) {
       expect(document.querySelector(`.screen.${cls}`)!.classList.contains('hidden')).toBe(true);
     }
   });
@@ -222,8 +222,8 @@ describe('Screens', () => {
     screens.showDraft(ids, {}, 1);
     const cards = Array.from(document.querySelectorAll<HTMLElement>('.draft-card'));
     expect(cards).toHaveLength(3);
-    cards[1].click();
-    expect(onDraft).toHaveBeenCalledWith(ids[1]);
+    cards[1]!.click();
+    expect(onDraft).toHaveBeenCalledWith(ids[1]!);
     screens.hideDraft();
     expect(document.querySelector('.screen.draft')!.classList.contains('hidden')).toBe(true);
   });

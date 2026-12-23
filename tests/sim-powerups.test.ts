@@ -11,7 +11,7 @@ describe('power-ups', () => {
   it('the shield cell tops up the Aegis pool, capped at the drafted max', () => {
     const world = freshWorld();
     disarm(world);
-    const p = world.players[0];
+    const p = world.players[0]!;
     // Without the draft the cell still grants a flat scrap allowance.
     pickupAt(world, 'shield', p.x, p.z);
     tick(world, STEP);
@@ -30,7 +30,7 @@ describe('power-ups', () => {
   it('an xp cell grants draft XP', () => {
     const world = freshWorld();
     disarm(world);
-    const p = world.players[0];
+    const p = world.players[0]!;
     const before = world.run.xp;
     pickupAt(world, 'xp', p.x, p.z);
     tick(world, STEP);
@@ -40,7 +40,7 @@ describe('power-ups', () => {
   it('the speed pickup lights the overdrive timer', () => {
     const world = freshWorld();
     disarm(world);
-    const p = world.players[0];
+    const p = world.players[0]!;
     pickupAt(world, 'speed', p.x, p.z);
     tick(world, STEP);
     expect(p.speedT).toBeGreaterThan(0);
@@ -49,7 +49,7 @@ describe('power-ups', () => {
   it('a bomb clears the field, sweeps enemy fire and is consumed', () => {
     const world = freshWorld();
     disarm(world);
-    const p = world.players[0];
+    const p = world.players[0]!;
     p.powerups.bomb = 1;
     const def = content.enemies.get('wasp')!;
     spawnEnemy(world, def, -4, -6, 1);
@@ -85,7 +85,7 @@ describe('power-ups', () => {
   it('power-up charges cap at three per type', () => {
     const world = freshWorld();
     disarm(world);
-    const p = world.players[0];
+    const p = world.players[0]!;
     for (let i = 0; i < 5; i++) {
       pickupAt(world, 'powerup', p.x + i * 0.01, p.z, { powerUpId: 'bomb' });
     }
@@ -96,7 +96,7 @@ describe('power-ups', () => {
   it('a held power key triggers once per press, not every tick', () => {
     const world = freshWorld();
     disarm(world);
-    const p = world.players[0];
+    const p = world.players[0]!;
     p.powerups.bomb = 2;
     const held = { ...NO_INPUT, power: true };
     tick(world, STEP, { p1: held });
@@ -109,7 +109,7 @@ describe('power-ups', () => {
   it('a bomb on cooldown lets the press fall through to the next charge', () => {
     const world = freshWorld();
     disarm(world);
-    const p = world.players[0];
+    const p = world.players[0]!;
     p.powerups.bomb = 1;
     p.powerups.field = 1;
     p.bombCd = 1; // mid-cooldown
@@ -124,7 +124,7 @@ describe('power-ups', () => {
   it('the field power-up raises the force field', () => {
     const world = freshWorld();
     disarm(world);
-    const p = world.players[0];
+    const p = world.players[0]!;
     p.powerups.field = 1;
     tick(world, STEP, { p1: { ...NO_INPUT, power: true } });
     expect(p.shieldT).toBeGreaterThan(0);
@@ -138,7 +138,7 @@ describe('power-ups', () => {
   it('the ray power-up cuts a temporary laser corridor', () => {
     const world = freshWorld();
     disarm(world);
-    const p = world.players[0];
+    const p = world.players[0]!;
     p.powerups.ray = 1;
     const def = content.enemies.get('wasp')!;
     const e = spawnEnemy(world, def, p.x, p.z - 6, 1); // straight up-field
@@ -151,7 +151,7 @@ describe('power-ups', () => {
   it('the cloak power-up holds aimed fire and loses missile lock', () => {
     const world = freshWorld();
     disarm(world);
-    const p = world.players[0];
+    const p = world.players[0]!;
     p.powerups.cloak = 1;
     tick(world, STEP, { p1: { ...NO_INPUT, power: true } });
     expect(p.cloakT).toBeGreaterThan(0);
@@ -179,7 +179,7 @@ describe('power-ups', () => {
   it('the tractor magnet pulls pickups from further away', () => {
     const world = freshWorld();
     disarm(world);
-    const p = world.players[0];
+    const p = world.players[0]!;
     // Just outside the base 5.5-unit radius: left alone…
     pickupAt(world, 'credit', p.x + 7, p.z);
     tick(world, 0.5);

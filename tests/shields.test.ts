@@ -66,7 +66,7 @@ describe('entity shields', () => {
     enemy.shield = 10;
     enemy.maxShield = 10;
     enemy.shieldRegen = 0;
-    const segment = enemy.segments[0];
+    const segment = enemy.segments[0]!;
     const segmentHp = segment.hp;
 
     damageSegment(world, enemy, segment, 20);
@@ -131,15 +131,15 @@ describe('entity shields', () => {
       shieldPierce: 3,
     });
 
-    expect(world.bullets[0].shieldPierce).toBe(railgun.shieldPierce + 3);
-    expect(world.eBullets[0].shieldPierce).toBe(railgun.shieldPierce);
+    expect(world.bullets[0]!.shieldPierce).toBe(railgun.shieldPierce + 3);
+    expect(world.eBullets[0]!.shieldPierce).toBe(railgun.shieldPierce);
   });
 });
 
 describe('beam energy', () => {
   it('drains energy, locks out, and recharges without using projectile cooldowns', () => {
     const world = freshWorld();
-    const player = world.players[0];
+    const player = world.players[0]!;
     player.weapons = ['ray'];
     player.beamEnergy.ray = 0.1;
     player.beamCooldowns.ray = 0;
@@ -158,7 +158,7 @@ describe('beam energy', () => {
   it('keeps energy state independent per seat', () => {
     const world = freshWorld();
     const second = addPlayer(world, 'p2', 'raptor');
-    const first = world.players[0];
+    const first = world.players[0]!;
     first.weapons = ['ray'];
     second.weapons = ['ray'];
     first.beamEnergy.ray = 10;
@@ -177,7 +177,7 @@ describe('beam energy', () => {
   it('uses legacy unlimited beams when replaying an old trace', () => {
     const world = freshWorld();
     world.rulesVersion = 0;
-    const player = world.players[0];
+    const player = world.players[0]!;
     player.weapons = ['ray'];
     player.beamEnergy.ray = 0.1;
     player.beamCooldowns.ray = 0;

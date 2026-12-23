@@ -68,7 +68,7 @@ export class HealthBars {
       radius: number,
     ): void => {
       if (hpBar <= 0 || used >= BAR_CAP) return;
-      const bar = this.bars[used++];
+      const bar = this.bars[used++]!;
       const frac = Math.max(0, Math.min(1, hp / maxHp));
       const w = 0.7 + radius * 0.9;
       // Backdrop spans the full width; the fill shrinks from the right.
@@ -118,6 +118,6 @@ export class HealthBars {
         pr.def.radius,
       );
     }
-    for (let i = used; i < this.bars.length; i++) this.bars[i].group.visible = false;
+    for (let i = used; i < this.bars.length; i++) this.bars[i]!.group.visible = false;
   }
 }

@@ -69,7 +69,9 @@ export class Vfx {
   private flashLight(x: number, z: number, color: string, power: number, ttl: number): void {
     if (this.flashReduced) power *= 0.25;
     // Reuse the dimmest slot so big moments always get a light.
-    let slot = this.lights[0];
+    const first = this.lights[0];
+    if (!first) return;
+    let slot = first;
     for (const l of this.lights) if (l.light.intensity < slot.light.intensity) slot = l;
     slot.light.color.set(color);
     slot.light.position.set(x, 1.4, z);
@@ -88,7 +90,9 @@ export class Vfx {
     alpha = 0.95,
   ): void {
     if (this.flashReduced) alpha *= 0.35;
-    let slot = this.rings[0];
+    const first = this.rings[0];
+    if (!first) return;
+    let slot = first;
     for (const r of this.rings) if (r.ttl < slot.ttl) slot = r;
     slot.mesh.visible = true;
     slot.mesh.position.set(x, 0.3, z);

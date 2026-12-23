@@ -565,7 +565,7 @@ function maybeDropWeapon(world: World, x: number, z: number): void {
   const pool =
     world.rulesVersion >= DROP_POOL_RULES_VERSION
       ? world.run.unlockedWeapons.filter((w) => !alive.every((pl) => pl.weapons.includes(w)))
-      : world.run.unlockedWeapons.filter((w) => !alive[0].weapons.includes(w));
+      : world.run.unlockedWeapons.filter((w) => !alive[0]!.weapons.includes(w));
   if (pool.length === 0) return;
   const weaponId = pool[world.rng.int(0, pool.length - 1)];
   const a = world.rng.range(0, Math.PI * 2);
@@ -1261,7 +1261,8 @@ function detonateFlak(world: World, flak: Bullet): void {
 export function cull<T extends { dead: boolean }>(arr: T[]): void {
   let w = 0;
   for (let i = 0; i < arr.length; i++) {
-    if (!arr[i].dead) arr[w++] = arr[i];
+    const entry = arr[i]!;
+    if (!entry.dead) arr[w++] = entry;
   }
   arr.length = w;
 }

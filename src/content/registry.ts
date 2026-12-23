@@ -228,7 +228,9 @@ function validateCrossReferences(): void {
     }
     // Waves should be scheduled in ascending order.
     for (let i = 1; i < m.waves.length; i++) {
-      if (m.waves[i].at < m.waves[i - 1].at)
+      const wave = m.waves[i];
+      const prev = m.waves[i - 1];
+      if (wave && prev && wave.at < prev.at)
         fail('mission', `${m.id}: waves must be time-ascending`);
     }
   }

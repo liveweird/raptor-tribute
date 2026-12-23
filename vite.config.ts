@@ -15,7 +15,7 @@ export default defineConfig({
         ws: true,
       },
     },
-    watch: polling ? { usePolling: true } : undefined,
+    ...(polling ? { watch: { usePolling: true } } : {}),
   },
   test: {
     include: ['tests/**/*.test.ts', 'tests/**/*.test.mjs'],

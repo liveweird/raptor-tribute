@@ -51,9 +51,9 @@ describe('render contracts', () => {
     // buildActorVisual; a typo would otherwise render as the fallback.
     const keys = new Set<string>([
       ...content.allShips.map((s) => s.mesh),
-      ...content.allEnemies.flatMap((e) => [e.mesh, ...e.segments.map((s) => s.mesh)]),
-      ...[...content.bosses.values()].map((b) => b.mesh),
-      ...[...content.props.values()].map((p) => p.mesh),
+      ...content.allEnemies.flatMap((e) => [e.mesh, ...e.segments.map((s) => s.mesh)]!),
+      ...[...content.bosses.values()]!.map((b) => b.mesh),
+      ...[...content.props.values()]!.map((p) => p.mesh),
       ...content.allPowerUps.map((p) => p.mesh),
       // PickupEntity.kind values (see src/sim/world.ts).
       'credit',
@@ -118,9 +118,9 @@ describe('render contracts', () => {
     const second = new SpaceBackground(secondScene, biome);
     const stars = (scene: THREE.Scene): THREE.Points =>
       scene.children.find((child): child is THREE.Points => child instanceof THREE.Points)!;
-    const initial = Array.from(stars(firstScene).geometry.attributes.position.array);
+    const initial = Array.from(stars(firstScene).geometry.attributes.position!.array);
 
-    expect(initial).toEqual(Array.from(stars(secondScene).geometry.attributes.position.array));
+    expect(initial).toEqual(Array.from(stars(secondScene).geometry.attributes.position!.array));
     expect(firstScene.children.length).toBeGreaterThan(1);
     const sprites: THREE.Sprite[] = [];
     firstScene.traverse((child) => {
@@ -131,10 +131,10 @@ describe('render contracts', () => {
     expect(firstScene.children.some((child) => child instanceof THREE.Mesh)).toBe(false);
     first.update(0.5, biome.scrollSpeed);
     second.update(0.5, biome.scrollSpeed);
-    expect(Array.from(stars(firstScene).geometry.attributes.position.array)).toEqual(
-      Array.from(stars(secondScene).geometry.attributes.position.array),
+    expect(Array.from(stars(firstScene).geometry.attributes.position!.array)).toEqual(
+      Array.from(stars(secondScene).geometry.attributes.position!.array),
     );
-    expect(Array.from(stars(firstScene).geometry.attributes.position.array)).not.toEqual(initial);
+    expect(Array.from(stars(firstScene).geometry.attributes.position!.array)).not.toEqual(initial);
 
     first.dispose(firstScene);
     second.dispose(secondScene);

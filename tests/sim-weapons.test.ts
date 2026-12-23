@@ -35,7 +35,7 @@ describe('weapons', () => {
   it('the prism laser cuts everything in its corridor', () => {
     const world = freshWorld();
     disarm(world);
-    const p = world.players[0];
+    const p = world.players[0]!;
     p.weapons.push('ray');
     p.cooldowns.ray = 0;
     const def = content.enemies.get('wasp')!;
@@ -56,18 +56,18 @@ describe('weapons', () => {
     expect(world.bullets.length).toBe(6); // a wave of rockets
     const wave = content.weapons.get('wave')!;
     spawnVolley(world, { ...fire, weapon: wave });
-    const w = world.bullets[world.bullets.length - 1];
+    const w = world.bullets[world.bullets.length - 1]!;
     expect(w.pierceLeft).toBe(Number.POSITIVE_INFINITY); // pierces by definition
     expect(w.radius).toBe(wave.size); // wide wall hitbox
     // The vulcan does not pierce unless the draft says so.
     const vulcan = content.weapons.get('vulcan')!;
     spawnVolley(world, { ...fire, weapon: vulcan });
-    const v = world.bullets[world.bullets.length - 1];
+    const v = world.bullets[world.bullets.length - 1]!;
     expect(v.pierceLeft).toBe(0);
     expect(v.life).toBe(vulcan.life); // finite range by default
     const hunter = content.weapons.get('hunter')!;
     spawnVolley(world, { ...fire, weapon: hunter });
-    const h = world.bullets[world.bullets.length - 1];
+    const h = world.bullets[world.bullets.length - 1]!;
     expect(h.homing).toBeGreaterThan(0);
     // Beams never produce projectiles.
     const ray = content.weapons.get('ray')!;
@@ -111,7 +111,7 @@ describe('vulcan specializations', () => {
   it('piercing vulcan rounds punch through extra targets', () => {
     const world = freshWorld();
     disarm(world);
-    const p = world.players[0];
+    const p = world.players[0]!;
     world.run.draftLevels.pierce_rounds = 1;
     refreshPlayerStats(world);
     expect(p.stats.vulcanPierce).toBe(1);
@@ -146,7 +146,7 @@ describe('vulcan specializations', () => {
   it('venom rounds poison targets for damage over time', () => {
     const world = freshWorld();
     disarm(world);
-    const p = world.players[0];
+    const p = world.players[0]!;
     world.run.draftLevels.venom = 1;
     refreshPlayerStats(world);
     expect(p.stats.poisonDps).toBe(10);
@@ -167,7 +167,7 @@ describe('vulcan specializations', () => {
   it('explosive rounds detonate vulcan kills and hurt the vicinity', () => {
     const world = freshWorld();
     disarm(world);
-    const p = world.players[0];
+    const p = world.players[0]!;
     world.run.draftLevels.explosive_rounds = 1;
     refreshPlayerStats(world);
     expect(p.stats.explosive).toBe(16);
@@ -189,7 +189,7 @@ describe('wild weapons', () => {
     disarm(world);
     const rail = content.weapons.get('railgun')!;
     spawnVolley(world, { x: 0, z: 0, angle: -Math.PI / 2, weapon: rail, owner: 'player' });
-    const b = world.bullets[0];
+    const b = world.bullets[0]!;
     expect(b.pierceLeft).toBe(Number.POSITIVE_INFINITY); // punches through
     expect(b.hp).toBe(0); // energy round: cannot be intercepted
   });
@@ -209,7 +209,7 @@ describe('wild weapons', () => {
       hp: 0,
       pierceLeft: Number.POSITIVE_INFINITY,
     });
-    const bullet = world.bullets[0];
+    const bullet = world.bullets[0]!;
 
     collide(world);
     expect(boss.hp).toBe(99_990);
@@ -232,7 +232,7 @@ describe('wild weapons', () => {
     boss.shield = 0;
     boss.hp = boss.maxHp = 100_000;
     bulletAt(world, 0, 0, 10, { pierceLeft: 1 });
-    const bullet = world.bullets[0];
+    const bullet = world.bullets[0]!;
 
     collide(world);
     expect(boss.hp).toBe(99_990);
@@ -270,7 +270,7 @@ describe('wild weapons', () => {
       weapon: content.weapons.get('boomerang')!,
       owner: 'player',
     });
-    const b = world.bullets[0];
+    const b = world.bullets[0]!;
     tick(world, 0.5); // outbound leg: up-field
     expect(b.z).toBeLessThan(0);
     const vzOut = b.vz;
@@ -304,7 +304,7 @@ describe('wild weapons', () => {
       dead: false,
     });
     tick(world, 0.1); // reaches the wall and rebounds (stays clear of cover)
-    const b = world.bullets[0];
+    const b = world.bullets[0]!;
     expect(b.vx).toBeGreaterThan(0); // reflected: now heading right
     expect(b.x).toBeGreaterThanOrEqual(world.bounds.minX); // stayed inside
   });
@@ -312,7 +312,7 @@ describe('wild weapons', () => {
   it('orbiting drones take up a guard orbit and grind contacts', () => {
     const world = freshWorld();
     disarm(world);
-    const p = world.players[0];
+    const p = world.players[0]!;
     spawnVolley(world, {
       x: p.x,
       z: p.z,
@@ -333,7 +333,7 @@ describe('wild weapons', () => {
   });
 
   it('the wild weapons are all unlockable in the shop', () => {
-    for (const id of ['railgun', 'flak', 'boomerang', 'ricochet', 'orbiters']) {
+    for (const id of ['railgun', 'flak', 'boomerang', 'ricochet', 'orbiters']!) {
       const unlock = [...content.upgrades.values()].find((u) => u.weapon === id);
       expect(unlock, `${id} unlock`).toBeDefined();
       expect(unlock!.maxLevel).toBe(1);
@@ -344,7 +344,7 @@ describe('alt fire', () => {
   it('alt fire is off by default and engages while the key is held', () => {
     const world = freshWorld();
     disarm(world);
-    const p = world.players[0];
+    const p = world.players[0]!;
     tick(world, STEP);
     expect(p.altActive).toBe(false);
     tick(world, STEP, { p1: { ...NO_INPUT, alt: true } });
@@ -355,7 +355,7 @@ describe('alt fire', () => {
 
   it('alt fire overruns every gun in its own flavour — vulcan and the bonus weapon', () => {
     const world = freshWorld(); // guns stay equipped: both must overrun
-    const p = world.players[0];
+    const p = world.players[0]!;
     equipBonusWeapon(p, 'scatter');
     const vulcan = content.weapons.get('vulcan')!;
     const scatter = content.weapons.get('scatter')!;
@@ -369,7 +369,7 @@ describe('alt fire', () => {
   it('the tank drains while engaged, then a cooldown refreshes it', () => {
     const world = freshWorld();
     disarm(world);
-    const p = world.players[0];
+    const p = world.players[0]!;
     const held = { ...NO_INPUT, alt: true };
     tick(world, 1, { p1: held });
     expect(p.altCharge).toBeCloseTo(ALT_DURATION - 1);
@@ -387,7 +387,7 @@ describe('alt fire', () => {
   it('a beam corridor widens while alt fire is engaged', () => {
     const world = freshWorld();
     disarm(world);
-    const p = world.players[0];
+    const p = world.players[0]!;
     equipBonusWeapon(p, 'ray'); // Prism Laser: a sustained beam
     const ray = content.weapons.get('ray')!;
     tick(world, STEP, { p1: { ...NO_INPUT, alt: true } });
@@ -398,7 +398,7 @@ describe('alt fire', () => {
   it('swarm alt doubles the rack: four missiles per volley', () => {
     const world = freshWorld();
     disarm(world); // only the swarm fires
-    const p = world.players[0];
+    const p = world.players[0]!;
     equipBonusWeapon(p, 'swarm');
     tick(world, STEP, { p1: { ...NO_INPUT, alt: true } });
     expect(world.bullets.length).toBe(4); // 2 missiles × alt count 2

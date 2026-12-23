@@ -36,7 +36,7 @@ export function rollDraftOptions(world: World): string[] {
   const options: string[] = [];
   while (options.length < 3 && bag.length > 0) {
     const i = world.rng.int(0, bag.length - 1);
-    options.push(bag[i].id);
+    options.push(bag[i]!.id);
     bag.splice(i, 1);
   }
   return options;

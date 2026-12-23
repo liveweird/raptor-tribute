@@ -81,6 +81,7 @@ export class OnlineLobby {
     }
     const first = controls[0];
     const last = controls[controls.length - 1];
+    if (!first || !last) return;
     const active = document.activeElement;
     if (event.shiftKey && (active === first || !this.root.contains(active))) {
       event.preventDefault();

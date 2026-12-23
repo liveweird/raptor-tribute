@@ -66,7 +66,7 @@ function parkedVulcan(world: World, x: number, z: number, damage: number): void 
 
 function segmentedPoisonT(rulesVersion: number): number {
   const world = freshWorld(rulesVersion);
-  const shooter = world.players[0];
+  const shooter = world.players[0]!;
   shooter.stats.poisonDps = 10;
   shooter.stats.poisonChance = 1;
   const enemy = spawnSegmented(world);
@@ -82,14 +82,14 @@ function finalSegmentBlast(rulesVersion: number): {
   blast: boolean;
 } {
   const world = freshWorld(rulesVersion);
-  world.players[0].stats.explosive = 16;
+  world.players[0]!.stats.explosive = 16;
   const enemy = spawnSegmented(world);
   const bystander = spawnEnemy(world, content.enemies.get('wasp')!, 1, -8);
   bystander.shield = 0;
   bystander.maxShield = 0;
   bystander.shieldRegen = 0;
   for (const segment of enemy.segments.slice(0, -1)) segment.dead = true;
-  enemy.segments[enemy.segments.length - 1].hp = 1;
+  enemy.segments[enemy.segments.length - 1]!.hp = 1;
   const before = bystander.hp;
   parkedVulcan(world, enemy.x, enemy.z, 50);
   collide(world);
@@ -103,7 +103,7 @@ function finalSegmentBlast(rulesVersion: number): {
 
 function beamDamage(rulesVersion: number, damageMult: number, prism = false): number {
   const world = freshWorld(rulesVersion);
-  const player = world.players[0];
+  const player = world.players[0]!;
   player.weapons = prism ? [] : ['ray'];
   player.stats.damageMult = damageMult;
   player.beamEnergy.ray = 100;

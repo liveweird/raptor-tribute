@@ -19,18 +19,18 @@ export interface VolleyOpts {
   weapon: Weapon;
   owner: 'player' | 'enemy';
   /** Player seat firing this volley (recorded on the bullet, rules 8+). */
-  shooterId?: string;
-  damageMult?: number;
+  shooterId?: string | undefined;
+  damageMult?: number | undefined;
   /** Projectile lifetime multiplier (Range Finder draft). */
-  rangeMult?: number;
+  rangeMult?: number | undefined;
   /** Extra targets a round may pass through (Piercing Rounds draft). */
-  pierceLeft?: number;
+  pierceLeft?: number | undefined;
   /** Flat damage that bypasses enemy/boss shields (Piercing Rounds draft). */
-  shieldPierce?: number;
+  shieldPierce?: number | undefined;
   /** Alt-fire overrun: volley-size / spread / size multipliers. */
-  countMult?: number;
-  spreadAdd?: number;
-  sizeMult?: number;
+  countMult?: number | undefined;
+  spreadAdd?: number | undefined;
+  sizeMult?: number | undefined;
 }
 
 /** Weapon values used by traces recorded before the missile tuning rules. */

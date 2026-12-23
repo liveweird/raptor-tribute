@@ -18,7 +18,8 @@ describe('two-player co-op', () => {
 
   it('each seat answers to its own input only', () => {
     const world = coopWorld();
-    const [p1, p2] = world.players;
+    const p1 = world.players[0]!;
+    const p2 = world.players[1]!;
     tick(world, 0.5, { p2: { ...NO_INPUT, right: true } });
     expect(p2.x).toBeGreaterThan(0); // seat two flew right…
     expect(p1.x).toBe(-1.5); // …while seat one held station
@@ -29,7 +30,8 @@ describe('two-player co-op', () => {
 
   it('credits go to the seat that collects them', () => {
     const world = coopWorld();
-    const [p1, p2] = world.players;
+    const p1 = world.players[0]!;
+    const p2 = world.players[1]!;
     // Parked right on seat two: only it is close enough to claim.
     pickupAt(world, 'credit', p2.x + 0.4, p2.z, { value: 7 });
     tick(world, 0.5);
@@ -39,7 +41,8 @@ describe('two-player co-op', () => {
 
   it("hit effects use the shooting seat's stats, not the first living seat", () => {
     const world = coopWorld();
-    const [p1, p2] = world.players;
+    const p1 = world.players[0]!;
+    const p2 = world.players[1]!;
     p1.stats.freezeChance = 0;
     p2.stats.freezeChance = 1; // force the roll for seat two only
     const e = spawnEnemy(world, content.enemies.get('wasp')!, 0, -5, 1);
@@ -51,7 +54,8 @@ describe('two-player co-op', () => {
 
   it("a seat without cryo does not freeze with another seat's draft", () => {
     const world = coopWorld();
-    const [p1, p2] = world.players;
+    const p1 = world.players[0]!;
+    const p2 = world.players[1]!;
     p1.stats.freezeChance = 0;
     p2.stats.freezeChance = 1;
     const e = spawnEnemy(world, content.enemies.get('wasp')!, 0, -5, 1);
@@ -72,7 +76,7 @@ describe('two-player co-op', () => {
       owner: 'player',
       shooterId: 'p2',
     });
-    expect(world.bullets[0].shooterId).toBe('p2');
+    expect(world.bullets[0]!.shooterId).toBe('p2');
 
     world.rulesVersion = 7; // pre-shooter rules: legacy fallback must stay
     spawnVolley(world, {
@@ -92,7 +96,7 @@ describe('two-player co-op', () => {
     const def = content.enemies.get('centipede')!;
     // Midway between the seats — the same setup that scorches seat one
     // in a solo run.
-    const e = spawnEnemy(world, def, 0, world.players[0].z - 2, 1);
+    const e = spawnEnemy(world, def, 0, world.players[0]!.z - 2, 1);
     const fuel = e.segments.find((s) => s.def.role === 'fuel')!;
     const before = world.players.map((p) => p.hull);
     damageSegment(world, e, fuel, 999);
@@ -104,10 +108,10 @@ describe('two-player co-op', () => {
   it('the run ends only when every seat is down', () => {
     const world = coopWorld();
     for (const p of world.players) p.invuln = 0;
-    hurtPlayer(world, world.players[0], 99999);
-    expect(world.players[0].alive).toBe(false);
+    hurtPlayer(world, world.players[0]!, 99999);
+    expect(world.players[0]!.alive).toBe(false);
     expect(world.over).toBe('none'); // seat two is still flying
-    hurtPlayer(world, world.players[1], 99999);
+    hurtPlayer(world, world.players[1]!, 99999);
     expect(world.over).toBe('gameover');
   });
 });

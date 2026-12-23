@@ -49,7 +49,7 @@ function fireBomb(world: World, owner: 'player' | 'enemy' = 'player', rangeMult 
     owner,
     rangeMult,
   });
-  return pool[pool.length - 1];
+  return pool[pool.length - 1]!;
 }
 
 function park(bullet: Bullet): void {
@@ -108,7 +108,7 @@ describe('timed projectile bombs', () => {
       weapon: content.weapons.get('pulse')!,
       owner: 'enemy',
     });
-    park(shotWorld.eBullets[0]);
+    park(shotWorld.eBullets[0]!);
     collide(shotWorld);
 
     expect(fuseBomb.dead).toBe(true);
@@ -116,7 +116,7 @@ describe('timed projectile bombs', () => {
     expect(shotTargets.map((target) => target.hp)).toEqual(fuseTargets.map((target) => target.hp));
     expect(blasts(fuseWorld)).toHaveLength(1);
     expect(blasts(shotWorld)).toHaveLength(1);
-    expect(blasts(shotWorld)[0].radius).toBe(blasts(fuseWorld)[0].radius);
+    expect(blasts(shotWorld)[0]!.radius).toBe(blasts(fuseWorld)[0]!.radius);
     expect(shotWorld.events.some((event) => event.t === 'bomb')).toBe(false);
     expect(shotWorld.eBullets.some((bullet) => bullet.weaponId === 'pulse')).toBe(true);
 
@@ -126,7 +126,7 @@ describe('timed projectile bombs', () => {
 
   it('damages players with enemy bombs and detonates on target contact', () => {
     const enemyWorld = makeWorld();
-    const player = enemyWorld.players[0];
+    const player = enemyWorld.players[0]!;
     player.x = 0;
     player.z = 0;
     player.shield = 0;
@@ -151,7 +151,7 @@ describe('timed projectile bombs', () => {
 
   it('does not consume enemy bombs on spawn-protected players', () => {
     const world = makeWorld();
-    const player = world.players[0];
+    const player = world.players[0]!;
     player.x = 0;
     player.z = 0;
     player.invuln = 1;
@@ -204,7 +204,7 @@ describe('timed projectile bombs', () => {
       weapon: content.weapons.get('vulcan')!,
       owner: 'player',
     });
-    park(world.bullets[0]);
+    park(world.bullets[0]!);
 
     collide(world);
 
@@ -214,7 +214,7 @@ describe('timed projectile bombs', () => {
   });
 
   it('damages the segment nearest a blast instead of missing or hitting the head', () => {
-    for (const bombZ of [-4.25, -4]) {
+    for (const bombZ of [-4.25, -4]!) {
       const world = makeWorld();
       const enemy = spawnEnemy(world, content.enemies.get('centipede')!, 0, 0);
       enemy.shield = 0;
@@ -235,7 +235,7 @@ describe('timed projectile bombs', () => {
       const last = enemy.segments[enemy.segments.length - 1]!;
       expect(bomb.dead).toBe(true);
       expect(last.hp).toBeLessThan(before[before.length - 1]!);
-      expect(enemy.segments[0].hp).toBe(before[0]);
+      expect(enemy.segments[0]!.hp).toBe(before[0]!);
       expect(blasts(world)).toHaveLength(1);
     }
   });

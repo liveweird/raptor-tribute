@@ -78,7 +78,7 @@ export function bulletAt(
 
 /** Isolate a mechanics test from autofire: the player holds no guns. */
 export function disarm(world: World): void {
-  const p = world.players[0];
+  const p = world.players[0]!;
   p.weapons.length = 0;
   p.cooldowns = {};
 }

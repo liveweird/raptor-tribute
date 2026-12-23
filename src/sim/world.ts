@@ -138,7 +138,7 @@ export interface Bullet {
   /** Firing seat ('p1'/'p2') for player rounds, rules 8+. Enemy rounds and
    *  legacy traces leave this unset; hit effects then fall back to the first
    *  living seat, as earlier rules did. */
-  shooterId?: string;
+  shooterId?: string | undefined;
   weaponId: string;
   /** Extra targets this round may pass through; 0 = dies on first hit,
    *  Infinity for weapons that pierce by definition. */
@@ -315,9 +315,9 @@ export interface PickupEntity {
   vz: number;
   value: number;
   /** For 'weapon' pickups: the gun id this drop equips. */
-  weaponId?: string;
+  weaponId?: string | undefined;
   /** For 'powerup' pickups: the charge this drop carries. */
-  powerUpId?: string;
+  powerUpId?: string | undefined;
   t: number;
   dead: boolean;
 }

@@ -41,7 +41,8 @@ const TIME_EPSILON = 1e-9;
 export function encodeInput(input: InputState): number {
   let code = 0;
   for (let i = 0; i < INPUT_BITS.length; i++) {
-    if (input[INPUT_BITS[i]]) code |= 1 << i;
+    const bit = INPUT_BITS[i];
+    if (bit !== undefined && input[bit]) code |= 1 << i;
   }
   return code;
 }
@@ -57,7 +58,8 @@ export function decodeInput(code: number): InputState {
     power: false,
   };
   for (let i = 0; i < INPUT_BITS.length; i++) {
-    input[INPUT_BITS[i]] = (code & (1 << i)) !== 0;
+    const bit = INPUT_BITS[i];
+    if (bit !== undefined) input[bit] = (code & (1 << i)) !== 0;
   }
   return input;
 }
@@ -113,7 +115,7 @@ export interface ReplaySeat {
   /** Seat wallet at mission start (optional: older traces lacked it). */
   credits?: number;
   /** Complete launch state (optional: older traces lacked it). */
-  state?: ReplayPlayerState;
+  state?: ReplayPlayerState | undefined;
   runs: InputRuns;
 }
 
@@ -780,8 +782,10 @@ function replayMissionWithFallbackOrder(
   /** Fallback for v2 traces written before the ordered event journal. */
   const handleDraftFrame = (stepsDone: number): void => {
     const frames = data.draftFrames ?? [];
-    while (draftFrameIdx < frames.length && frames[draftFrameIdx] <= stepsDone) {
-      const frameStep = frames[draftFrameIdx++];
+    while (draftFrameIdx < frames.length) {
+      const frameStep = frames[draftFrameIdx];
+      if (frameStep === undefined || frameStep > stepsDone) break;
+      draftFrameIdx++;
       if (frameStep < 0 || frameStep > data.steps) {
         invalidMetadata = true;
         continue;
@@ -825,6 +829,7 @@ function replayMissionWithFallbackOrder(
   const applySpawns = (stepsDone: number, timeDone = world.time): void => {
     while (spawnIdx < data.spawns.length) {
       const s = data.spawns[spawnIdx];
+      if (!s) break;
       const due = s.time === undefined ? s.step <= stepsDone : s.time <= timeDone + 1e-9;
       if (!due) break;
       spawnIdx++;
@@ -976,12 +981,11 @@ function replayMissionWithFallbackOrder(
   };
   const applyTraceEvents = (timeDone: number, stepsDone: number): void => {
     if (!traceEvents) return;
-    while (
-      traceEventIdx < traceEvents.length &&
-      traceEvents[traceEventIdx].time <= timeDone + 1e-9 &&
-      traceEvents[traceEventIdx].step <= stepsDone + 1
-    ) {
-      applyTraceEvent(traceEvents[traceEventIdx++], stepsDone);
+    while (traceEventIdx < traceEvents.length) {
+      const event = traceEvents[traceEventIdx];
+      if (!event || event.time > timeDone + 1e-9 || event.step > stepsDone + 1) break;
+      traceEventIdx++;
+      applyTraceEvent(event, stepsDone);
     }
   };
 
@@ -1013,7 +1017,9 @@ function replayMissionWithFallbackOrder(
       if (traceEvents) applyTraceEvents(world.time, completedSteps);
       const inputs: Record<string, InputState> = {};
       for (let i = 0; i < data.seats.length; i++) {
-        inputs[data.seats[i].id] = decodeInput(streams[i][step] ?? 0);
+        const seat = data.seats[i];
+        if (!seat) continue;
+        inputs[seat.id] = decodeInput(streams[i]?.[step] ?? 0);
       }
       stepSim(world, STEP, inputs, { consumeHitStop: isV2 });
       completedSteps = step + 1;

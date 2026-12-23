@@ -71,7 +71,7 @@ describe('stress: render pools at capacity', () => {
     const bullets: Bullet[] = [];
     for (let i = 0; i < 1000; i++) bullets.push(bulletAt((i % 40) - 20, -20 + (i % 25), i));
     // alpha sweeps the interpolation range; nothing may throw.
-    for (const alpha of [0, 0.5, 1]) {
+    for (const alpha of [0, 0.5, 1]!) {
       expect(() => pool.sync(bullets, [], 1.5, alpha)).not.toThrow();
     }
     // Capacity is a hard ceiling: the pool never exceeds its instance count.

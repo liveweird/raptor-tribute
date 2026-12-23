@@ -61,7 +61,7 @@ describe('hangar bays', () => {
   it('queues a launch without mutating the enemy array during damage', () => {
     const world = freshWorld();
     const hangar = spawnHangar(world);
-    const segment = hangar.segments[0];
+    const segment = hangar.segments[0]!;
     const hull = segment.hp;
     const before = world.enemies.length;
 
@@ -83,7 +83,7 @@ describe('hangar bays', () => {
   it('does not launch beyond the on-screen enemy cap', () => {
     const world = freshWorld();
     const hangar = spawnHangar(world);
-    const segment = hangar.segments[0];
+    const segment = hangar.segments[0]!;
     damageSegment(world, hangar, segment, segment.hp);
     for (let i = 1; i < 32; i++) {
       spawnEnemy(world, content.enemies.get('wasp')!, i % 2 === 0 ? -2 : 2, -10);
@@ -115,7 +115,7 @@ describe('hangar bays', () => {
   it('drains queued launches in the simulation after collision', () => {
     const world = freshWorld();
     const hangar = spawnHangar(world);
-    const segment = hangar.segments[0];
+    const segment = hangar.segments[0]!;
     damageSegment(world, hangar, segment, segment.hp);
     expect(world.pendingLaunches).toHaveLength(1);
 

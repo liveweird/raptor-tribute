@@ -226,44 +226,44 @@ export class ParticleSystem {
       const a = Math.random() * Math.PI * 2;
       const el = (Math.random() - 0.5 + upBias) * Math.PI * 0.5;
       const v = speed * (0.4 + Math.random() * 0.8);
-      this.pos[i * 3] = x;
-      this.pos[i * 3 + 1] = y;
-      this.pos[i * 3 + 2] = z;
-      this.vel[i * 3] = Math.cos(a) * Math.cos(el) * v;
-      this.vel[i * 3 + 1] = Math.sin(el) * v;
-      this.vel[i * 3 + 2] = Math.sin(a) * Math.cos(el) * v;
-      this.life[i] = this.maxLife[i] = life * (0.6 + Math.random() * 0.6);
-      this.base[i * 3] = _c.r;
-      this.base[i * 3 + 1] = _c.g;
-      this.base[i * 3 + 2] = _c.b;
+      this.pos[i * 3]! = x;
+      this.pos[i * 3 + 1]! = y;
+      this.pos[i * 3 + 2]! = z;
+      this.vel[i * 3]! = Math.cos(a) * Math.cos(el) * v;
+      this.vel[i * 3 + 1]! = Math.sin(el) * v;
+      this.vel[i * 3 + 2]! = Math.sin(a) * Math.cos(el) * v;
+      this.life[i]! = this.maxLife[i]! = life * (0.6 + Math.random() * 0.6);
+      this.base[i * 3]! = _c.r;
+      this.base[i * 3 + 1]! = _c.g;
+      this.base[i * 3 + 2]! = _c.b;
     }
   }
 
   update(dt: number): void {
     const drag = Math.exp(-2.2 * dt);
     for (let i = 0; i < PARTICLE_CAP; i++) {
-      if (this.life[i] <= 0) continue;
-      this.life[i] -= dt;
+      if (this.life[i]! <= 0) continue;
+      this.life[i]! -= dt;
       const k = i * 3;
-      if (this.life[i] <= 0) {
-        this.pos[k + 1] = -999;
-        this.col[k] = this.col[k + 1] = this.col[k + 2] = 0;
+      if (this.life[i]! <= 0) {
+        this.pos[k + 1]! = -999;
+        this.col[k]! = this.col[k + 1]! = this.col[k + 2]! = 0;
         continue;
       }
-      this.vel[k] *= drag;
-      this.vel[k + 1] = this.vel[k + 1] * drag - 6 * dt;
-      this.vel[k + 2] *= drag;
-      this.pos[k] += this.vel[k] * dt;
-      this.pos[k + 1] += this.vel[k + 1] * dt;
-      this.pos[k + 2] += this.vel[k + 2] * dt;
-      const f = this.life[i] / this.maxLife[i];
-      this.col[k] = this.base[k] * f;
-      this.col[k + 1] = this.base[k + 1] * f;
-      this.col[k + 2] = this.base[k + 2] * f;
+      this.vel[k]! *= drag;
+      this.vel[k + 1]! = this.vel[k + 1]! * drag - 6 * dt;
+      this.vel[k + 2]! *= drag;
+      this.pos[k]! += this.vel[k]! * dt;
+      this.pos[k + 1]! += this.vel[k + 1]! * dt;
+      this.pos[k + 2]! += this.vel[k + 2]! * dt;
+      const f = this.life[i]! / this.maxLife[i]!;
+      this.col[k]! = this.base[k]! * f;
+      this.col[k + 1]! = this.base[k + 1]! * f;
+      this.col[k + 2]! = this.base[k + 2]! * f;
     }
     const geo = this.points.geometry;
-    geo.attributes.position.needsUpdate = true;
-    geo.attributes.color.needsUpdate = true;
+    geo.attributes.position!.needsUpdate = true;
+    geo.attributes.color!.needsUpdate = true;
   }
 }
 
@@ -310,20 +310,20 @@ export class DebrisPool {
       this.cursor = (this.cursor + 1) % DEBRIS_CAP;
       const a = Math.random() * Math.PI * 2;
       const v = power * (0.5 + Math.random());
-      this.px[i] = x;
-      this.py[i] = 0.5;
-      this.pz[i] = z;
-      this.vx[i] = Math.cos(a) * v;
-      this.vy[i] = 3 + Math.random() * 5;
-      this.vz[i] = Math.sin(a) * v;
-      this.rx[i] = Math.random() * 6;
-      this.ry[i] = Math.random() * 6;
-      this.rz[i] = Math.random() * 6;
-      this.ax[i] = (Math.random() - 0.5) * 12;
-      this.ay[i] = (Math.random() - 0.5) * 12;
-      this.az[i] = (Math.random() - 0.5) * 12;
-      this.life[i] = this.maxLife[i] = 1.4 + Math.random() * 1.2;
-      this.scale[i] = size * (0.6 + Math.random() * 0.9);
+      this.px[i]! = x;
+      this.py[i]! = 0.5;
+      this.pz[i]! = z;
+      this.vx[i]! = Math.cos(a) * v;
+      this.vy[i]! = 3 + Math.random() * 5;
+      this.vz[i]! = Math.sin(a) * v;
+      this.rx[i]! = Math.random() * 6;
+      this.ry[i]! = Math.random() * 6;
+      this.rz[i]! = Math.random() * 6;
+      this.ax[i]! = (Math.random() - 0.5) * 12;
+      this.ay[i]! = (Math.random() - 0.5) * 12;
+      this.az[i]! = (Math.random() - 0.5) * 12;
+      this.life[i]! = this.maxLife[i]! = 1.4 + Math.random() * 1.2;
+      this.scale[i]! = size * (0.6 + Math.random() * 0.9);
       this.mesh.setColorAt(i, _c.set(color));
     }
     if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
@@ -331,31 +331,31 @@ export class DebrisPool {
 
   update(dt: number): void {
     for (let i = 0; i < DEBRIS_CAP; i++) {
-      if (this.life[i] <= 0) continue;
-      this.life[i] -= dt;
-      if (this.life[i] <= 0) {
+      if (this.life[i]! <= 0) continue;
+      this.life[i]! -= dt;
+      if (this.life[i]! <= 0) {
         _s.setScalar(0);
         _m.compose(_v.set(0, -999, 0), _q.identity(), _s);
         this.mesh.setMatrixAt(i, _m);
         continue;
       }
-      this.vy[i] -= 16 * dt;
-      this.px[i] += this.vx[i] * dt;
-      this.py[i] += this.vy[i] * dt;
-      this.pz[i] += this.vz[i] * dt;
-      if (this.py[i] < 0.14 && this.vy[i] < 0) {
-        this.py[i] = 0.14;
-        this.vy[i] *= -0.42;
-        this.vx[i] *= 0.7;
-        this.vz[i] *= 0.7;
+      this.vy[i]! -= 16 * dt;
+      this.px[i]! += this.vx[i]! * dt;
+      this.py[i]! += this.vy[i]! * dt;
+      this.pz[i]! += this.vz[i]! * dt;
+      if (this.py[i]! < 0.14 && this.vy[i]! < 0) {
+        this.py[i]! = 0.14;
+        this.vy[i]! *= -0.42;
+        this.vx[i]! *= 0.7;
+        this.vz[i]! *= 0.7;
       }
-      this.rx[i] += this.ax[i] * dt;
-      this.ry[i] += this.ay[i] * dt;
-      this.rz[i] += this.az[i] * dt;
-      const fade = Math.min(1, this.life[i] / (this.maxLife[i] * 0.35));
-      _q.setFromEuler(_e.set(this.rx[i], this.ry[i], this.rz[i]));
-      _s.setScalar(this.scale[i] * fade);
-      _m.compose(_v.set(this.px[i], this.py[i], this.pz[i]), _q, _s);
+      this.rx[i]! += this.ax[i]! * dt;
+      this.ry[i]! += this.ay[i]! * dt;
+      this.rz[i]! += this.az[i]! * dt;
+      const fade = Math.min(1, this.life[i]! / (this.maxLife[i]! * 0.35));
+      _q.setFromEuler(_e.set(this.rx[i]!, this.ry[i]!, this.rz[i]!));
+      _s.setScalar(this.scale[i]! * fade);
+      _m.compose(_v.set(this.px[i]!, this.py[i]!, this.pz[i]!), _q, _s);
       this.mesh.setMatrixAt(i, _m);
     }
     this.mesh.instanceMatrix.needsUpdate = true;

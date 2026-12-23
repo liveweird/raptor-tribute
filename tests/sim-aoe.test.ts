@@ -39,10 +39,10 @@ describe('segment-aware AoE (rules 9+)', () => {
 
     collide(world);
 
-    expect(world.bullets[0].dead).toBe(true);
+    expect(world.bullets[0]!.dead).toBe(true);
     expect(hasEvent(world, 'blast')).toBe(true);
     expect(e.segments.at(-1)!.hp).toBeLessThan(before.at(-1)!);
-    expect(e.segments[0].hp).toBe(before[0]); // head was 4.25 away: untouched
+    expect(e.segments[0]!.hp).toBe(before[0]!); // head was 4.25 away: untouched
   });
 
   it('mines keep head-only arming under rules 8', () => {
@@ -56,7 +56,7 @@ describe('segment-aware AoE (rules 9+)', () => {
 
     collide(world);
 
-    expect(world.bullets[0].dead).toBe(false);
+    expect(world.bullets[0]!.dead).toBe(false);
     expect(hasEvent(world, 'blast')).toBe(false);
     expect(e.segments.map((s) => s.hp)).toEqual(before);
   });
@@ -85,7 +85,7 @@ describe('segment-aware AoE (rules 9+)', () => {
 
     collide(world);
 
-    expect(world.bullets[0].dead).toBe(true);
+    expect(world.bullets[0]!.dead).toBe(true);
     expect(hasEvent(world, 'blast')).toBe(true);
     expect(rear.hp).toBeLessThan(rearHp);
   });
@@ -103,7 +103,7 @@ describe('segment-aware AoE (rules 9+)', () => {
 
     collide(world);
 
-    expect(world.bullets[0].dead).toBe(false);
+    expect(world.bullets[0]!.dead).toBe(false);
     expect(hasEvent(world, 'blast')).toBe(false);
     expect(rear.hp).toBe(rearHp);
   });
@@ -171,7 +171,7 @@ describe('segment-aware AoE (rules 9+)', () => {
 
     expect(kill.dead).toBe(true);
     expect(e.segments.at(-1)!.hp).toBeLessThan(before.at(-1)!);
-    expect(e.segments[0].hp).toBe(before[0]);
+    expect(e.segments[0]!.hp).toBe(before[0]!);
   });
 });
 describe('weapon unlocks and drops', () => {
@@ -179,13 +179,13 @@ describe('weapon unlocks and drops', () => {
     const world = createWorld(7);
     world.run.unlockedWeapons.push('scatter');
     addPlayer(world, 'p1', 'raptor');
-    expect(world.players[0].weapons).toEqual(['vulcan']);
+    expect(world.players[0]!.weapons).toEqual(['vulcan']);
   });
 
   it('a weapon pickup swaps the single bonus slot', () => {
     const world = freshWorld();
     disarm(world);
-    const p = world.players[0];
+    const p = world.players[0]!;
     p.weapons = ['vulcan']; // disarm stripped the guns; keep the default
     const drop = (weaponId: string): void => {
       world.pickups.push({
@@ -215,7 +215,8 @@ describe('weapon unlocks and drops', () => {
     addPlayer(world, 'p1', 'raptor');
     addPlayer(world, 'p2', 'raptor');
     startMission(world);
-    const [p1, p2] = world.players;
+    const p1 = world.players[0]!;
+    const p2 = world.players[1]!;
     p1.weapons = ['vulcan', 'scatter'];
     p2.weapons = ['vulcan', 'railgun'];
     world.run.unlockedWeapons = ['scatter', 'railgun', 'flak'];
@@ -238,7 +239,8 @@ describe('weapon unlocks and drops', () => {
     addPlayer(world, 'p1', 'raptor');
     addPlayer(world, 'p2', 'raptor');
     startMission(world);
-    const [p1, p2] = world.players;
+    const p1 = world.players[0]!;
+    const p2 = world.players[1]!;
     p1.weapons = ['vulcan', 'scatter'];
     p2.weapons = ['vulcan', 'railgun'];
     world.run.unlockedWeapons = ['scatter', 'railgun', 'flak'];

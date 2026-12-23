@@ -241,22 +241,22 @@ export class SpaceBackground {
   }
 
   private resetStar(index: number): void {
-    this.starPositions[index * 3] = (this.random() - 0.5) * 70;
-    this.starPositions[index * 3 + 1] = 0.025 + this.random() * 0.012;
-    this.starPositions[index * 3 + 2] = STAR_MIN_Z + this.random() * STAR_SPAN;
+    this.starPositions[index * 3]! = (this.random() - 0.5) * 70;
+    this.starPositions[index * 3 + 1]! = 0.025 + this.random() * 0.012;
+    this.starPositions[index * 3 + 2]! = STAR_MIN_Z + this.random() * STAR_SPAN;
   }
 
   update(dt: number, scrollSpeed: number): void {
     const distance = scrollSpeed * this.space.parallax * dt;
     for (let i = 0; i < this.space.starCount; i++) {
       const zIndex = i * 3 + 2;
-      this.starPositions[zIndex] += distance;
-      if (this.starPositions[zIndex] > STAR_MAX_Z) {
-        this.starPositions[zIndex] -= STAR_SPAN;
-        this.starPositions[i * 3] = (this.random() - 0.5) * 70;
+      this.starPositions[zIndex]! += distance;
+      if (this.starPositions[zIndex]! > STAR_MAX_Z) {
+        this.starPositions[zIndex]! -= STAR_SPAN;
+        this.starPositions[i * 3]! = (this.random() - 0.5) * 70;
       }
     }
-    this.stars.geometry.attributes.position.needsUpdate = true;
+    this.stars.geometry.attributes.position!.needsUpdate = true;
 
     for (const backdrop of this.nebulae) {
       backdrop.object.position.z += distance * backdrop.speed;

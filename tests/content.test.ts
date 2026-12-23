@@ -111,16 +111,16 @@ describe('content registry', () => {
 
   it('credits ranges run min to max on enemies and bosses', () => {
     for (const e of content.enemies.values())
-      expect(e.credits[0], e.id).toBeLessThanOrEqual(e.credits[1]);
+      expect(e.credits[0]!, e.id).toBeLessThanOrEqual(e.credits[1]!);
     for (const b of content.bosses.values())
-      expect(b.credits[0], b.id).toBeLessThanOrEqual(b.credits[1]);
+      expect(b.credits[0]!, b.id).toBeLessThanOrEqual(b.credits[1]!);
     const enemy = content.enemies.get('wasp')!;
     expect(() =>
-      EnemySchema.parse({ ...enemy, credits: [enemy.credits[1], enemy.credits[0]] }),
+      EnemySchema.parse({ ...enemy, credits: [enemy.credits[1]!, enemy.credits[0]] }),
     ).toThrow(/credits min/);
     const boss = content.bosses.values().next().value!;
     expect(() =>
-      BossSchema.parse({ ...boss, credits: [boss.credits[1], boss.credits[0]] }),
+      BossSchema.parse({ ...boss, credits: [boss.credits[1]!, boss.credits[0]] }),
     ).toThrow(/credits min/);
   });
 
@@ -161,7 +161,7 @@ describe('content registry', () => {
   });
 
   it('the second mission stages the trains across its waves', () => {
-    const second = [...content.missions.values()][1];
+    const second = [...content.missions.values()][1]!;
     expect(second).toBeDefined();
     const trains = second.waves
       .flatMap((w) => w.spawns)
@@ -172,10 +172,10 @@ describe('content registry', () => {
 
   it('boss phases start at full HP and descend', () => {
     for (const b of content.bosses.values()) {
-      expect(b.phases[0].at).toBe(1);
+      expect(b.phases[0]!.at).toBe(1);
       for (let i = 1; i < b.phases.length; i++) {
-        expect(b.phases[i].at).toBeLessThan(b.phases[i - 1].at);
-        expect(content.weapons.has(b.phases[i].weapon)).toBe(true);
+        expect(b.phases[i]!.at).toBeLessThan(b.phases[i - 1]!.at);
+        expect(content.weapons.has(b.phases[i]!.weapon)).toBe(true);
       }
     }
   });
@@ -206,7 +206,7 @@ describe('content registry', () => {
       expect(content.biomes.has(m.biome)).toBe(true);
       expect(content.bosses.has(m.boss)).toBe(true);
       for (let i = 1; i < m.waves.length; i++) {
-        expect(m.waves[i].at).toBeGreaterThanOrEqual(m.waves[i - 1].at);
+        expect(m.waves[i]!.at).toBeGreaterThanOrEqual(m.waves[i - 1]!.at);
       }
       for (const w of m.waves) {
         for (const s of w.spawns) expect(content.enemies.has(s.enemy)).toBe(true);
@@ -226,7 +226,7 @@ describe('content registry', () => {
     expect(grounds.size).toBe(content.biomes.size);
     // Every biome past the home one is reachable through a mission.
     const staged = new Set([...content.missions.values()].map((m) => m.biome));
-    for (const id of ['ice_ring', 'toxic_hive', 'void_sector']) {
+    for (const id of ['ice_ring', 'toxic_hive', 'void_sector']!) {
       expect(content.biomes.has(id)).toBe(true);
       expect(staged.has(id), `${id} staged`).toBe(true);
     }
@@ -245,7 +245,7 @@ describe('content registry', () => {
   it('player guns each carry their own distinct alt-fire pattern', () => {
     const guns = [
       'vulcan',
-      ...[...content.upgrades.values()].filter((u) => u.kind === 'weapon').map((u) => u.weapon!),
+      ...[...content.upgrades.values()]!.filter((u) => u.kind === 'weapon').map((u) => u.weapon!),
     ];
     const sigs = new Set<string>();
     for (const id of guns) {

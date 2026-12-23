@@ -12,9 +12,9 @@ export const midi = (m: number): number => 440 * Math.pow(2, (m - 69) / 12);
 
 // Music sequencer shapes (pure, so the pattern can be tested without WebAudio).
 /** i – VI – III – VII in semitones over the biome root, one chord per bar. */
-export const chordOffsetForBar = (bar: number): number => [0, -4, 3, -5][bar % 4];
+export const chordOffsetForBar = (bar: number): number => [0, -4, 3, -5][bar % 4]!;
 /** Cycling minor triad + octave for the arp. */
-export const arpIntervalForStep = (s16: number): number => [0, 3, 7, 12, 7, 3][s16 % 6];
+export const arpIntervalForStep = (s16: number): number => [0, 3, 7, 12, 7, 3][s16 % 6]!;
 /** Bass octave jump on even steps, `null` on off-steps. */
 export function bassOctaveForStep(s16: number): number | null {
   if (s16 % 2 !== 0) return null;

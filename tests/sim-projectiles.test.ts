@@ -107,7 +107,7 @@ describe('cryo freeze', () => {
   it("freezes a target's movement for a beat, then it moves again", () => {
     const world = freshWorld();
     disarm(world);
-    const p = world.players[0];
+    const p = world.players[0]!;
     world.run.draftLevels.cryo = 1;
     refreshPlayerStats(world);
     expect(p.stats.freezeChance).toBeCloseTo(0.12);
@@ -134,7 +134,7 @@ describe('cryo freeze', () => {
     world.director.waveIndex = mission.waves.length;
     tick(world, 3.5);
     const boss = world.boss!;
-    const p = world.players[0];
+    const p = world.players[0]!;
     world.run.draftLevels.cryo = 1;
     refreshPlayerStats(world);
     p.stats.freezeChance = 1; // force the roll
@@ -162,7 +162,7 @@ describe('cryo freeze', () => {
     world.director.waveIndex = mission.waves.length;
     tick(world, 3.5);
     const boss = world.boss!;
-    const p = world.players[0];
+    const p = world.players[0]!;
     world.run.draftLevels.cryo = 1;
     refreshPlayerStats(world);
     p.stats.freezeChance = 1;
@@ -199,7 +199,7 @@ describe('damage reduction', () => {
     const damageTaken = (rulesVersion: number): number => {
       const world = freshWorld();
       world.rulesVersion = rulesVersion;
-      const p = world.players[0];
+      const p = world.players[0]!;
       p.invuln = 0;
       p.shield = 0;
       p.shieldT = 0;
@@ -216,7 +216,7 @@ describe('damage reduction', () => {
 
   it('applies Reactive Armor before Aegis shield absorption', () => {
     const world = freshWorld();
-    const p = world.players[0];
+    const p = world.players[0]!;
     p.invuln = 0;
     p.shield = 10;
     p.shieldT = 0;
@@ -246,7 +246,7 @@ describe('multi-segment mobs', () => {
   it('destroying a fuel piece detonates it against nearby players', () => {
     const world = freshWorld();
     disarm(world);
-    const p = world.players[0];
+    const p = world.players[0]!;
     p.invuln = 0; // spawn protection would swallow the blast
     const def = content.enemies.get('centipede')!;
     const e = spawnEnemy(world, def, p.x, p.z - 2, 1); // close enough to be scorched
@@ -302,7 +302,7 @@ describe('multi-segment mobs', () => {
       damageSegment(world, e, s, 999);
       expect(e.dead).toBe(false);
     }
-    damageSegment(world, e, segs[segs.length - 1], 999);
+    damageSegment(world, e, segs[segs.length - 1]!, 999);
     expect(e.dead).toBe(true);
     expect(world.run.score).toBeGreaterThan(scoreBefore);
   });
@@ -313,10 +313,10 @@ describe('multi-segment mobs', () => {
     const def = content.enemies.get('magmarail')!;
     const e = spawnEnemy(world, def, 0, -14, 1);
     for (const s of e.segments) {
-      expect(s.color).toBe(SEGMENT_ROLE_COLOR[s.def.role]);
+      expect(s.color).toBe(SEGMENT_ROLE_COLOR[s.def.role]!);
     }
     // Distinct roles ⇒ distinct tints (no two roles share a colour).
-    const byRole = new Map(e.segments.map((s) => [s.def.role, s.color]));
+    const byRole = new Map(e.segments.map((s) => [s.def.role, s.color]!));
     expect(new Set(byRole.values()).size).toBe(byRole.size);
   });
 
@@ -336,13 +336,13 @@ describe('fire rate rebalance', () => {
   it('the vulcan baseline is modest — Overdrive is the ramp', () => {
     const bare = freshWorld();
     tick(bare, STEP);
-    expect(bare.players[0].cooldowns.vulcan).toBeCloseTo(1 / 5);
+    expect(bare.players[0]!.cooldowns.vulcan).toBeCloseTo(1 / 5);
 
     const amped = freshWorld();
     amped.run.draftLevels.overdrive = 1;
     refreshPlayerStats(amped);
     tick(amped, STEP);
-    expect(amped.players[0].cooldowns.vulcan).toBeCloseTo(1 / (5 * 1.15));
+    expect(amped.players[0]!.cooldowns.vulcan).toBeCloseTo(1 / (5 * 1.15));
   });
 });
 describe('field caps', () => {

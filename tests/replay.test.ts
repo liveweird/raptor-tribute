@@ -80,13 +80,7 @@ describe('replay encoding', () => {
 
   it('round-trips RLE runs', () => {
     const codes = [0, 0, 0, 5, 5, 127, 0, 3, 3, 3];
-    expect(rleEncode(codes)).toEqual([
-      [0, 3],
-      [5, 2],
-      [127, 1],
-      [0, 1],
-      [3, 3],
-    ]);
+    expect(rleEncode(codes)).toEqual([[0, 3]!, [5, 2]!, [127, 1]!, [0, 1]!, [3, 3]!]);
     expect(rleDecode(rleEncode(codes))).toEqual(codes);
   });
 
@@ -105,8 +99,8 @@ describe('replay verification', () => {
     expect(result.hash).toBe(data.hash);
     expect(result.hash).toBe(worldHash(world));
     // Spot-check a few observable values, not just the hash.
-    const rp = result.world.players[0];
-    const op = world.players[0];
+    const rp = result.world.players[0]!;
+    const op = world.players[0]!;
     expect(rp.x).toBeCloseTo(op.x, 6);
     expect(rp.z).toBeCloseTo(op.z, 6);
     expect(rp.hull).toBe(op.hull);
@@ -117,10 +111,10 @@ describe('replay verification', () => {
     const { data } = playSession(150);
     const tampered: ReplayData = JSON.parse(JSON.stringify(data));
     // Flip one action bit in the middle of the trace.
-    const seat = tampered.seats[0];
+    const seat = tampered.seats[0]!;
     let step = 0;
     outer: for (let r = 0; r < seat.runs.length; r++) {
-      const [code, count] = seat.runs[r];
+      const [code, count] = seat.runs[r]!;
       if (step + count > 75) {
         seat.runs[r] = [code ^ 8, count]; // toggle 'right'
         break outer;
@@ -154,7 +148,7 @@ describe('replay verification', () => {
         if (world.run.draftOptions.length === 0) {
           world.run.draftOptions = rollDraftOptions(world);
         }
-        const id = world.run.draftOptions[0];
+        const id = world.run.draftOptions[0]!;
         rec.noteDraft(id);
         applyDraft(world, id);
         world.run.draftOptions = [];
@@ -195,7 +189,7 @@ describe('replay verification', () => {
 
     rec.noteDraftFrame();
     world.run.draftOptions = rollDraftOptions(world);
-    const id = world.run.draftOptions[0];
+    const id = world.run.draftOptions[0]!;
     expect(id).toBeDefined();
     rec.noteDraft(id);
     applyDraft(world, id);
@@ -225,7 +219,7 @@ describe('replay verification', () => {
 
     const result = replayMission(rec.data());
     expect(result.ok).toBe(true);
-    expect(result.world.enemies[0].t).toBe(STEP);
+    expect(result.world.enemies[0]!.t).toBe(STEP);
   });
 
   it('preserves spawn and draft order at the same simulation time', () => {
@@ -241,7 +235,7 @@ describe('replay verification', () => {
     stepSim(world, STEP, inputs);
     rec.noteDraftFrame();
     world.run.draftOptions = rollDraftOptions(world);
-    const id = world.run.draftOptions[0];
+    const id = world.run.draftOptions[0]!;
     rec.noteDraft(id);
     applyDraft(world, id);
     world.run.draftOptions = [];
@@ -254,7 +248,7 @@ describe('replay verification', () => {
     expect(result.ok).toBe(true);
     expect(result.world.run.draftLevels).toEqual(world.run.draftLevels);
     expect(result.world.rng.state()).toBe(world.rng.state());
-    expect(result.world.enemies[0].t).toBe(STEP);
+    expect(result.world.enemies[0]!.t).toBe(STEP);
   });
 
   it('replays old same-step spawn/draft traces in either recorded order', () => {
@@ -272,7 +266,7 @@ describe('replay verification', () => {
       if (spawnBeforeDraft) rec.recordSpawn('wasp', 10, -10);
       rec.noteDraftFrame();
       world.run.draftOptions = rollDraftOptions(world);
-      const id = world.run.draftOptions[0];
+      const id = world.run.draftOptions[0]!;
       rec.noteDraft(id);
       applyDraft(world, id);
       world.run.draftOptions = [];
@@ -287,7 +281,7 @@ describe('replay verification', () => {
       return data;
     };
 
-    for (const spawnBeforeDraft of [false, true]) {
+    for (const spawnBeforeDraft of [false, true]!) {
       const data = makeTrace(spawnBeforeDraft);
       const result = replayMission(data);
       expect(result.ok).toBe(true);
@@ -308,7 +302,7 @@ describe('replay verification', () => {
     stepSim(world, STEP, inputs);
     rec.noteDraftFrame();
     world.run.draftOptions = rollDraftOptions(world);
-    const id = world.run.draftOptions[0];
+    const id = world.run.draftOptions[0]!;
     rec.noteDraft(id);
     applyDraft(world, id);
     world.run.draftOptions = [];
@@ -317,7 +311,7 @@ describe('replay verification', () => {
 
     const data = rec.data();
     delete data.events;
-    data.draftFrames!.push(data.draftFrames![0]);
+    data.draftFrames!.push(data.draftFrames![0]!);
     expect(replayMission(data).ok).toBe(false);
   });
 
@@ -358,7 +352,7 @@ describe('replay verification', () => {
     expect(replayMission(maximumSteps).ok).toBe(false);
 
     const fractionalRuns = JSON.parse(JSON.stringify(data)) as ReplayData;
-    fractionalRuns.seats[0].runs = [[0, 1.5]];
+    fractionalRuns.seats[0]!.runs = [[0, 1.5]];
     expect(replayMission(fractionalRuns).ok).toBe(false);
 
     const world = createWorld(7);
@@ -372,22 +366,22 @@ describe('replay verification', () => {
     rec.capture(inputs);
     stepSim(world, STEP, inputs);
     const journalTampered = rec.data();
-    journalTampered.spawns[0].step = 0;
-    journalTampered.events![0].step = 0;
+    journalTampered.spawns[0]!.step = 0;
+    journalTampered.events![0]!.step = 0;
     expect(replayMission(journalTampered).ok).toBe(false);
 
     const fallbackTampered = rec.data();
     delete fallbackTampered.events;
-    fallbackTampered.spawns[0].step = 0;
+    fallbackTampered.spawns[0]!.step = 0;
     expect(replayMission(fallbackTampered).ok).toBe(false);
   });
 
   it('does not mutate serialized seat snapshots during replay', () => {
     const { data } = playSession(150);
-    const before = JSON.stringify(data.seats[0].state);
+    const before = JSON.stringify(data.seats[0]!.state);
     expect(replayMission(data).ok).toBe(true);
     expect(replayMission(data).ok).toBe(true);
-    expect(JSON.stringify(data.seats[0].state)).toBe(before);
+    expect(JSON.stringify(data.seats[0]!.state)).toBe(before);
   });
 
   it('carries run state (upgrades, mission index) into the replay', () => {
@@ -414,8 +408,8 @@ describe('replay verification', () => {
     const world = createWorld(77);
     addPlayer(world, 'p1', 'raptor');
     addPlayer(world, 'p2', 'raptor');
-    world.players[0].credits = 250;
-    world.players[1].credits = 40;
+    world.players[0]!.credits = 250;
+    world.players[1]!.credits = 40;
     const rec = ReplayRecorder.begin(world, 77, 'pilot');
     startMission(world);
     for (let i = 0; i < 30; i++) {
@@ -425,8 +419,8 @@ describe('replay verification', () => {
     }
     const result = replayMission(rec.data());
     expect(result.ok).toBe(true);
-    expect(result.world.players[0].credits).toBe(250);
-    expect(result.world.players[1].credits).toBe(40);
+    expect(result.world.players[0]!.credits).toBe(250);
+    expect(result.world.players[1]!.credits).toBe(40);
   });
 
   it('the trace carries its challenge mode', () => {
@@ -456,10 +450,10 @@ describe('replay verification', () => {
     const result = replayMission(rec.data());
 
     expect(result.ok).toBe(true);
-    expect(result.world.players[0].maxHull).toBe(130);
-    expect(result.world.players[0].weapons).toEqual(['vulcan', 'railgun']);
-    expect(result.world.players[0].powerups).toEqual({ field: 2 });
-    expect(result.world.players[0].cooldowns.vulcan).toBe(1.25);
+    expect(result.world.players[0]!.maxHull).toBe(130);
+    expect(result.world.players[0]!.weapons).toEqual(['vulcan', 'railgun']);
+    expect(result.world.players[0]!.powerups).toEqual({ field: 2 });
+    expect(result.world.players[0]!.cooldowns.vulcan).toBe(1.25);
   });
 
   it('includes simulation state omitted by the legacy hash', () => {
@@ -468,7 +462,7 @@ describe('replay verification', () => {
     const before = worldHash(world);
 
     const tinyBefore = worldHash(world);
-    player.cooldowns.vulcan += 0.00001;
+    player.cooldowns.vulcan = (player.cooldowns.vulcan ?? 0) + 0.00001;
     expect(worldHash(world)).not.toBe(tinyBefore);
 
     const comboBefore = worldHash(world);

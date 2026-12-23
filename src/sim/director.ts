@@ -28,7 +28,8 @@ export interface DirectorState {
 
 export function currentMission(world: World): Mission {
   const missions = [...content.missions.values()];
-  return missions[world.run.missionIndex % missions.length];
+  // Content validation guarantees at least one mission.
+  return missions[world.run.missionIndex % missions.length]!;
 }
 
 /** Enemy toughness scales with the sector loop counter. */
@@ -341,8 +342,10 @@ export function directorUpdate(world: World, dt: number): void {
 
   if (d.phase !== 'waves') return;
 
-  while (d.waveIndex < mission.waves.length && d.clock >= mission.waves[d.waveIndex].at) {
-    spawnWave(world, mission.waves[d.waveIndex], hpScale(world));
+  while (d.waveIndex < mission.waves.length) {
+    const wave = mission.waves[d.waveIndex];
+    if (!wave || d.clock < wave.at) break;
+    spawnWave(world, wave, hpScale(world));
     d.waveIndex++;
   }
 

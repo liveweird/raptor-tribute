@@ -97,7 +97,7 @@ export class Background {
   private clouds: THREE.Sprite[] = [];
   private cloudTex: THREE.CanvasTexture;
   private biome: Biome;
-  private space?: SpaceBackground;
+  private space?: SpaceBackground | undefined;
 
   constructor(scene: THREE.Scene, biome: Biome) {
     this.biome = biome;
@@ -137,10 +137,10 @@ export class Background {
 
     this.emberPos = new Float32Array(EMBER_COUNT * 3);
     for (let i = 0; i < EMBER_COUNT; i++) {
-      this.emberPos[i * 3] = THREE.MathUtils.randFloat(-30, 30);
+      this.emberPos[i * 3]! = THREE.MathUtils.randFloat(-30, 30);
       // Ground-hugging dust: strictly below the action plane (ships ~0.55).
-      this.emberPos[i * 3 + 1] = THREE.MathUtils.randFloat(DUST_Y_MIN, DUST_Y_MAX);
-      this.emberPos[i * 3 + 2] = THREE.MathUtils.randFloat(-60, 25);
+      this.emberPos[i * 3 + 1]! = THREE.MathUtils.randFloat(DUST_Y_MIN, DUST_Y_MAX);
+      this.emberPos[i * 3 + 2]! = THREE.MathUtils.randFloat(-60, 25);
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(this.emberPos, 3));
@@ -194,7 +194,7 @@ export class Background {
 
     // Scenery recycling: low ground rocks streaming past below the ships.
     for (let i = 0; i < this.decorState.length; i++) {
-      const d = this.decorState[i];
+      const d = this.decorState[i]!;
       d.z += speed * dt;
       if (d.z > DECOR_SPAN / 2 + 15) {
         d.z -= DECOR_SPAN;
@@ -211,13 +211,13 @@ export class Background {
 
     // Embers drift a touch faster than the ground for parallax.
     for (let i = 0; i < EMBER_COUNT; i++) {
-      this.emberPos[i * 3 + 2] += speed * 1.25 * dt;
-      if (this.emberPos[i * 3 + 2] > 25) {
-        this.emberPos[i * 3 + 2] -= 85;
-        this.emberPos[i * 3] = THREE.MathUtils.randFloat(-30, 30);
+      this.emberPos[i * 3 + 2]! += speed * 1.25 * dt;
+      if (this.emberPos[i * 3 + 2]! > 25) {
+        this.emberPos[i * 3 + 2]! -= 85;
+        this.emberPos[i * 3]! = THREE.MathUtils.randFloat(-30, 30);
       }
     }
-    this.embers.geometry.attributes.position.needsUpdate = true;
+    this.embers.geometry.attributes.position!.needsUpdate = true;
 
     // Atmosphere drifts slower than the ground (it reads as distant haze).
     for (const cloud of this.clouds) {

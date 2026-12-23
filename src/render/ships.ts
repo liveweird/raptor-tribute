@@ -147,7 +147,7 @@ function addArmorPanels(g: THREE.Group, color: string, span: number, z: number):
 /** Jittered dodecahedron for rocks — shared geometry, per-instance rotation hides repeats. */
 function rockGeometry(): THREE.BufferGeometry {
   const geo = new THREE.DodecahedronGeometry(1, 0);
-  const pos = geo.attributes.position;
+  const pos = geo.attributes.position!;
   for (let i = 0; i < pos.count; i++) {
     pos.setXYZ(
       i,

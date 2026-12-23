@@ -30,9 +30,9 @@ describe('shield presentation', () => {
     );
     expect(enemyBubbles).toHaveLength(1);
     expect(playerBubbles).toHaveLength(1);
-    expect((enemyBubbles[0].material as THREE.MeshBasicMaterial).color.getHex()).toBe(0x48dbfb);
-    expect((playerBubbles[0].material as THREE.MeshBasicMaterial).color.getHex()).toBe(0x9fd8ff);
-    expect((enemyBubbles[0].material as THREE.MeshBasicMaterial).transparent).toBe(true);
+    expect((enemyBubbles[0]!.material as THREE.MeshBasicMaterial).color.getHex()).toBe(0x48dbfb);
+    expect((playerBubbles[0]!.material as THREE.MeshBasicMaterial).color.getHex()).toBe(0x9fd8ff);
+    expect((enemyBubbles[0]!.material as THREE.MeshBasicMaterial).transparent).toBe(true);
     view.reset();
   });
 });

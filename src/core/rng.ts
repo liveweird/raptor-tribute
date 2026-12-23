@@ -25,7 +25,8 @@ export function makeRng(seed = 1337): RNG {
     range: (min, max) => min + next() * (max - min),
     int: (min, max) => Math.floor(min + next() * (max - min + 1)),
     chance: (p) => next() < p,
-    pick: (arr) => arr[Math.floor(next() * arr.length)],
+    // Precondition: arr is non-empty (callers pick from validated bags).
+    pick: (arr) => arr[Math.floor(next() * arr.length)]!,
     state: () => s >>> 0,
     restore: (v) => {
       s = v >>> 0;

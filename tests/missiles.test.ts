@@ -37,7 +37,7 @@ function volley(
 }
 
 function parkTogether(a: Bullet, b: Bullet): void {
-  for (const bullet of [a, b]) {
+  for (const bullet of [a, b]!) {
     bullet.x = 0;
     bullet.z = 0;
     bullet.vx = 0;
@@ -49,10 +49,10 @@ describe('missile and rocket tuning', () => {
   it('makes player and drone missiles energy rounds and tunes their seekers', () => {
     const world = worldAt();
 
-    expect(volley(world, 'swarm')[0]).toMatchObject({ hp: 0, homing: 2.8 });
-    expect(volley(world, 'hunter')[0]).toMatchObject({ hp: 0, homing: 3.6 });
-    expect(volley(world, 'companion')[0]).toMatchObject({ hp: 0, homing: 3.2 });
-    expect(volley(world, 'stinger', 'enemy')[0]).toMatchObject({ hp: 1, homing: 1.8 });
+    expect(volley(world, 'swarm')[0]!).toMatchObject({ hp: 0, homing: 2.8 });
+    expect(volley(world, 'hunter')[0]!).toMatchObject({ hp: 0, homing: 3.6 });
+    expect(volley(world, 'companion')[0]!).toMatchObject({ hp: 0, homing: 3.2 });
+    expect(volley(world, 'stinger', 'enemy')[0]!).toMatchObject({ hp: 1, homing: 1.8 });
 
     const rockets = volley(world, 'rocket');
     expect(rockets).toHaveLength(6);
@@ -65,23 +65,23 @@ describe('missile and rocket tuning', () => {
   it('retains pre-tuning projectile stats for older replay rules', () => {
     const world = worldAt(HANGAR_RULES_VERSION);
 
-    expect(volley(world, 'swarm')[0]).toMatchObject({ hp: 1, homing: 3.4 });
-    expect(volley(world, 'hunter')[0]).toMatchObject({ hp: 1, homing: 4.5 });
-    expect(volley(world, 'companion')[0]).toMatchObject({ hp: 1, homing: 4.2 });
-    expect(volley(world, 'stinger', 'enemy')[0]).toMatchObject({ hp: 1, homing: 2 });
+    expect(volley(world, 'swarm')[0]!).toMatchObject({ hp: 1, homing: 3.4 });
+    expect(volley(world, 'hunter')[0]!).toMatchObject({ hp: 1, homing: 4.5 });
+    expect(volley(world, 'companion')[0]!).toMatchObject({ hp: 1, homing: 4.2 });
+    expect(volley(world, 'stinger', 'enemy')[0]!).toMatchObject({ hp: 1, homing: 2 });
     expect(volley(world, 'rocket').every((rocket) => rocket.life === 1.8)).toBe(true);
   });
 
   it('does not acquire targets behind tuned missiles but preserves legacy homing', () => {
     const current = worldAt();
     spawnEnemy(current, content.enemies.get('wasp')!, -5, 0);
-    const currentBullet = volley(current, 'hunter')[0];
+    const currentBullet = volley(current, 'hunter')[0]!;
     steerHoming(currentBullet, current, 1);
     expect(currentBullet.vx).toBeGreaterThan(0);
 
     const legacy = worldAt(HANGAR_RULES_VERSION);
     spawnEnemy(legacy, content.enemies.get('wasp')!, -5, 0);
-    const legacyBullet = volley(legacy, 'hunter')[0];
+    const legacyBullet = volley(legacy, 'hunter')[0]!;
     steerHoming(legacyBullet, legacy, 1);
     expect(legacyBullet.vx).toBeLessThan(0);
   });
@@ -90,7 +90,7 @@ describe('missile and rocket tuning', () => {
     const playerWorld = worldAt();
     playerWorld.difficulty = { ...playerWorld.difficulty, homing: 0.5 };
     spawnEnemy(playerWorld, content.enemies.get('wasp')!, 5, 5);
-    const playerBullet = volley(playerWorld, 'hunter')[0];
+    const playerBullet = volley(playerWorld, 'hunter')[0]!;
     steerHoming(playerBullet, playerWorld, 0.1);
     expect(Math.atan2(playerBullet.vz, playerBullet.vx)).toBeCloseTo(0.36, 6);
 
@@ -99,15 +99,15 @@ describe('missile and rocket tuning', () => {
     const player = addPlayer(enemyWorld, 'p1', 'raptor');
     player.x = 5;
     player.z = 5;
-    const enemyBullet = volley(enemyWorld, 'stinger', 'enemy')[0];
+    const enemyBullet = volley(enemyWorld, 'stinger', 'enemy')[0]!;
     steerHoming(enemyBullet, enemyWorld, 0.1);
     expect(Math.atan2(enemyBullet.vz, enemyBullet.vx)).toBeCloseTo(0.09, 6);
   });
 
   it('skips energy-versus-energy interception only in tuned rules', () => {
     const current = worldAt();
-    const currentEnergy = volley(current, 'vulcan')[0];
-    const currentEnemyEnergy = volley(current, 'pulse', 'enemy')[0];
+    const currentEnergy = volley(current, 'vulcan')[0]!;
+    const currentEnemyEnergy = volley(current, 'pulse', 'enemy')[0]!;
     parkTogether(currentEnergy, currentEnemyEnergy);
     collide(current);
     expect(currentEnergy.dead).toBe(false);
@@ -117,8 +117,8 @@ describe('missile and rocket tuning', () => {
     expect(current.events.some((event) => event.t === 'deflect')).toBe(false);
 
     const legacy = worldAt(HANGAR_RULES_VERSION);
-    const legacyEnergy = volley(legacy, 'vulcan')[0];
-    const legacyEnemyEnergy = volley(legacy, 'pulse', 'enemy')[0];
+    const legacyEnergy = volley(legacy, 'vulcan')[0]!;
+    const legacyEnemyEnergy = volley(legacy, 'pulse', 'enemy')[0]!;
     parkTogether(legacyEnergy, legacyEnemyEnergy);
     collide(legacy);
     expect(legacyEnergy.interceptCd).toBeGreaterThan(0);

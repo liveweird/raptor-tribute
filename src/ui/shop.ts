@@ -71,10 +71,13 @@ export class ShopView {
   }
 
   refresh(world: World): void {
-    this.creditsEl.textContent = world.players[0].credits.toLocaleString('en-US');
+    const seat = world.players[0];
+    if (!seat) return;
+    this.creditsEl.textContent = seat.credits.toLocaleString('en-US');
     for (const card of Array.from(this.grid.children) as HTMLElement[]) {
       const i = Number(card.dataset.index);
       const u = content.allUpgrades[i];
+      if (!u) continue;
       const level = world.run.upgradeLevels[u.id] ?? 0;
       const costEl = card.querySelector('.shop-cost')!;
       if (u.kind === 'weapon' && level > 0) {
@@ -84,7 +87,7 @@ export class ShopView {
         card.classList.remove('afford', 'maxed');
         continue;
       }
-      const r = tryPurchase(world.players[0].credits, u, level);
+      const r = tryPurchase(seat.credits, u, level);
       if (r.reason === 'maxed') {
         costEl.textContent = 'MAX';
         card.classList.add('maxed');

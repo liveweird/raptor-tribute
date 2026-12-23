@@ -29,7 +29,7 @@ describe('difficulty levels', () => {
     const hullLost = (id: string): number => {
       const world = createWorld(9, id);
       addPlayer(world, 'p1', 'raptor');
-      const p = world.players[0];
+      const p = world.players[0]!;
       p.invuln = 0;
       hurtPlayer(world, p, 10);
       return p.maxHull - p.hull;

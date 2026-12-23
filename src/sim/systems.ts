@@ -526,10 +526,9 @@ export function stepBoss(world: World, dt: number): void {
   // Resolve phase transitions before movement and firing so this tick uses
   // one consistent phase for both.
   const frac = boss.hp / boss.maxHp;
-  while (
-    boss.phaseIndex + 1 < boss.def.phases.length &&
-    frac <= boss.def.phases[boss.phaseIndex + 1].at
-  ) {
+  while (boss.phaseIndex + 1 < boss.def.phases.length) {
+    const next = boss.def.phases[boss.phaseIndex + 1];
+    if (!next || frac > next.at) break;
     boss.phaseIndex++;
     boss.burstQueue = 0;
     boss.fireTimer = Math.min(boss.fireTimer, 0.5); // breathing room between phases
@@ -538,6 +537,7 @@ export function stepBoss(world: World, dt: number): void {
     world.hitStop = Math.max(world.hitStop, 0.22);
   }
   const phase = boss.def.phases[boss.phaseIndex];
+  if (!phase) return;
 
   if (!frozen) moveBoss(boss, phase.pattern);
 

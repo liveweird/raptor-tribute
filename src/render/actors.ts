@@ -197,7 +197,7 @@ export class ActorView {
       }
     }
     for (let i = world.players.length; i < this.fields.length; i++) {
-      this.fields[i].mesh.visible = false;
+      this.fields[i]!.mesh.visible = false;
     }
 
     const track = <T extends { id: number }>(
@@ -335,13 +335,13 @@ export class ActorView {
       const n = p.stats.companions;
       for (let i = 0; i < n && used < DRONE_CAP; i++) {
         const a = this.t * 2.6 + (i / Math.max(1, n)) * Math.PI * 2;
-        const m = this.drones[used++];
+        const m = this.drones[used++]!;
         m.visible = true;
         m.position.set(px + Math.cos(a) * 1.15, SHIP_Y + 0.1, pz + Math.sin(a) * 1.15);
         m.rotation.y = this.t * 4;
       }
     }
-    for (let i = used; i < DRONE_CAP; i++) this.drones[i].visible = false;
+    for (let i = used; i < DRONE_CAP; i++) this.drones[i]!.visible = false;
   }
 
   /** Sustained beams: glowing corridors from each ship to the top edge. */
@@ -350,7 +350,7 @@ export class ActorView {
     const top = world.bounds.minZ - 2;
     for (const p of world.players) {
       if (!p.alive || !p.beam || used >= BEAM_CAP) continue;
-      const s = this.beams[used++];
+      const s = this.beams[used++]!;
       const px = interpPos(p.px, p.x, alpha);
       const pz = interpPos(p.pz, p.z, alpha);
       const length = Math.max(0.5, pz - top);
@@ -360,7 +360,7 @@ export class ActorView {
       s.mesh.position.set(px, SHIP_Y + 0.05, pz - length / 2);
       s.mesh.scale.set(p.beam.halfWidth * 2, length, 1);
     }
-    for (let i = used; i < BEAM_CAP; i++) this.beams[i].mesh.visible = false;
+    for (let i = used; i < BEAM_CAP; i++) this.beams[i]!.mesh.visible = false;
   }
 
   /** Blue shield bubbles and armor telegraphs over protected entities. */
@@ -368,7 +368,7 @@ export class ActorView {
     let used = 0;
     const place = (x: number, z: number, radius: number, color: string): void => {
       if (used >= SHIELD_CAP) return;
-      const s = this.shields[used++];
+      const s = this.shields[used++]!;
       const pulse = 0.5 + 0.5 * Math.sin(this.t * 9);
       s.mat.color.set(color);
       s.mat.opacity = 0.14 + 0.16 * pulse;
@@ -396,7 +396,7 @@ export class ActorView {
         boss.shield > 0 ? '#48dbfb' : '#9fd8ff',
       );
     }
-    for (let i = used; i < SHIELD_CAP; i++) this.shields[i].mesh.visible = false;
+    for (let i = used; i < SHIELD_CAP; i++) this.shields[i]!.mesh.visible = false;
   }
 
   /** Clear all views (mission restart). */
