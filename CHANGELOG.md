@@ -6,6 +6,23 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.47.2] - 2026-12-23
+
+### Fixed
+
+- Replay traces recorded at rules versions 8 (shooter attribution)
+  and 9 (segment-aware AoE) were rejected by the replay validator:
+  both versions were missing from its `supportedRules` set, despite
+  the documented policy that every released ruleset stays replayable.
+  The "round-trips every released simulation rules version" test now
+  covers 8 and 9 as well.
+
+### Added
+
+- `docs/DETERMINISM.md`: architecture note and ADR for the
+  fixed-timestep determinism policy and the `SIM_RULES_VERSION`
+  bump/preserve rules.
+
 ## [0.47.1] - 2026-12-23
 
 ### Changed
