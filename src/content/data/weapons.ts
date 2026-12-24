@@ -176,22 +176,6 @@ export const WEAPONS: Weapon[] = [
   },
   // --- ship primaries ---
   {
-    // Allrounder: undestroyable energy rounds (hp 0) that shields absorb
-    // like any other hit — direct damage only, no status effects.
-    id: 'venom_cannon',
-    name: 'Venom Cannon',
-    kind: 'bullet',
-    damage: 7,
-    fireRate: 6,
-    speed: 38,
-    spread: 0.02,
-    life: 0.8,
-    hp: 0,
-    color: '#7cfc00',
-    size: 0.14,
-    alt: { rate: 2.2, spread: 0.05 },
-  },
-  {
     // Engineering: a mining corridor. Sustained beam with a finite
     // energy pool, recharge and short lockout; chews through props too.
     id: 'mining_laser',
@@ -216,14 +200,14 @@ export const WEAPONS: Weapon[] = [
     behavior: 'mine',
     damage: 55,
     fireRate: 0.9,
-    speed: 7,
+    speed: 14,
     count: 2,
     spread: 0.6,
     hp: 3,
     color: '#f6b93b',
     size: 0.22,
     alt: { rate: 2.4 },
-    life: 6.5,
+    life: 9,
   },
   {
     // Interceptor: low-impact rockets that leave burning wreckage behind.
@@ -234,13 +218,13 @@ export const WEAPONS: Weapon[] = [
     damage: 8,
     fireRate: 1.7,
     speed: 26,
-    count: 6,
-    spread: 0.85,
+    count: 1,
+    spread: 0,
     burnDps: 14,
     burnDuration: 2.5,
     color: '#ffa502',
     size: 0.15,
-    alt: { count: 2, rate: 1.4 },
+    alt: { rate: 1.4 },
     life: 1.3,
   },
   {
@@ -260,6 +244,35 @@ export const WEAPONS: Weapon[] = [
     size: 0.18,
     alt: { count: 2, spread: 0.15 },
     life: 2.6,
+  },
+  {
+    // Bomber ability: a mother bomb that bursts into smaller bombs on
+    // detonation (see detonateProjectileBomb).
+    id: 'cluster_bomb',
+    name: 'Cluster Bomb',
+    kind: 'missile',
+    behavior: 'bomb',
+    damage: 40,
+    fireRate: 0.5,
+    speed: 12,
+    hp: 1,
+    life: 1.2,
+    color: '#ff9f43',
+    size: 0.3,
+  },
+  {
+    // Child bombs scattered by a detonating cluster bomb.
+    id: 'clusterlet',
+    name: 'Cluster Bomblet',
+    kind: 'missile',
+    behavior: 'bomb',
+    damage: 25,
+    fireRate: 0.5,
+    speed: 11,
+    hp: 1,
+    life: 0.9,
+    color: '#ff7a3d',
+    size: 0.18,
   },
   // --- wild weapons ---
   {

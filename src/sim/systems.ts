@@ -130,10 +130,13 @@ export function stepPlayers(world: World, dt: number, inputs: Record<string, Inp
       }
       p.cooldowns[wid] = Math.max(0, (p.cooldowns[wid] ?? 0) - dt);
       if (p.cooldowns[wid] > 0 || weapon.fireRate == null) continue;
+      // Hornet Mines drop a trail behind the ship; every other gun
+      // (including the bomber's forward mines) fires up-field.
+      const behind = weapon.id === 'mine';
       spawnVolley(world, {
         x: p.x,
-        z: p.z - 0.6,
-        angle: -Math.PI / 2, // up-field
+        z: p.z + (behind ? 0.6 : -0.6),
+        angle: behind ? Math.PI / 2 : -Math.PI / 2,
         weapon,
         owner: 'player',
         shooterId: p.id,
@@ -326,7 +329,7 @@ export function activateShipAbility(world: World, p: PlayerEntity): boolean {
       break;
     case 'bomb': {
       p.abilityCd = ABILITY_BOMB_CD;
-      const bomb = content.weapons.get('bomb_missile');
+      const bomb = content.weapons.get('cluster_bomb');
       if (bomb) {
         spawnVolley(world, {
           x: p.x,

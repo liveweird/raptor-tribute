@@ -9,6 +9,8 @@ import type { Bullet } from '../sim/world';
 
 const BULLET_CAP = 640;
 const ROCKET_CAP = 128;
+const LASER_CAP = 128;
+const MINE_CAP = 128;
 export const ROCKET_TRAIL_SEGMENTS = 4;
 const TRAIL_CAP = ROCKET_CAP * ROCKET_TRAIL_SEGMENTS;
 const PARTICLE_CAP = 2048;
@@ -30,6 +32,8 @@ export class BulletPool {
   readonly mesh: THREE.InstancedMesh;
   readonly rocketMesh: THREE.InstancedMesh;
   readonly trailMesh: THREE.InstancedMesh;
+  readonly laserMesh: THREE.InstancedMesh;
+  readonly mineMesh: THREE.InstancedMesh;
 
   constructor(scene: THREE.Scene) {
     const geo = new THREE.SphereGeometry(1, 8, 6);
@@ -65,6 +69,33 @@ export class BulletPool {
     this.trailMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.trailMesh.frustumCulled = false;
     scene.add(this.trailMesh);
+
+    // Lasers: thin, bright streaks along the velocity — never fat blobs.
+    const laserGeo = new THREE.CylinderGeometry(1, 1, 1, 8);
+    const laserMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.95,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    this.laserMesh = new THREE.InstancedMesh(laserGeo, laserMat, LASER_CAP);
+    this.laserMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.laserMesh.frustumCulled = false;
+    scene.add(this.laserMesh);
+
+    // Mines: elongated bomb casings, not energy balls.
+    const mineGeo = new THREE.CylinderGeometry(1, 1, 1, 10);
+    const mineMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.35,
+      metalness: 0.65,
+    });
+    this.mineMesh = new THREE.InstancedMesh(mineGeo, mineMat, MINE_CAP);
+    this.mineMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.mineMesh.frustumCulled = false;
+    scene.add(this.mineMesh);
   }
 
   /**
@@ -77,6 +108,8 @@ export class BulletPool {
     let i = 0;
     let rocketIndex = 0;
     let trailIndex = 0;
+    let laserIndex = 0;
+    let mineIndex = 0;
     const behavior = (b: Bullet): string => content.weapons.get(b.weaponId)?.behavior ?? 'standard';
 
     const putWave = (b: Bullet, bx: number, bz: number): void => {
@@ -119,12 +152,53 @@ export class BulletPool {
       }
     };
 
+    // Thin glowing streak along the velocity; the hitbox stays in the sim.
+    const putLaser = (b: Bullet, bx: number, bz: number): void => {
+      if (laserIndex >= LASER_CAP) return;
+      const speed = Math.hypot(b.vx, b.vz);
+      const dx = speed > 0.0001 ? b.vx / speed : 0;
+      const dz = speed > 0.0001 ? b.vz / speed : -1;
+      _direction.set(dx, 0, dz);
+      _q.setFromUnitVectors(_up, _direction);
+      _v.set(bx, BULLET_Y, bz);
+      _s.set(b.size * 0.45, 1.6, b.size * 0.45);
+      _m.compose(_v, _q, _s);
+      this.laserMesh.setMatrixAt(laserIndex, _m);
+      this.laserMesh.setColorAt(laserIndex, _c.set(b.color));
+      laserIndex++;
+    };
+
+    // Bomb casing along the velocity, pulsing as it arms.
+    const putMine = (b: Bullet, bx: number, bz: number): void => {
+      if (mineIndex >= MINE_CAP) return;
+      const speed = Math.hypot(b.vx, b.vz);
+      const dx = speed > 0.0001 ? b.vx / speed : 0;
+      const dz = speed > 0.0001 ? b.vz / speed : -1;
+      _direction.set(dx, 0, dz);
+      _q.setFromUnitVectors(_up, _direction);
+      _v.set(bx, BULLET_Y, bz);
+      const pulse = 0.85 + 0.15 * Math.sin(t * 9 + bx * 2.3);
+      _s.set(b.size * 0.75 * pulse, b.size * 2.6, b.size * 0.75 * pulse);
+      _m.compose(_v, _q, _s);
+      this.mineMesh.setMatrixAt(mineIndex, _m);
+      this.mineMesh.setColorAt(mineIndex, _c.set(b.color));
+      mineIndex++;
+    };
+
     const put = (b: Bullet): void => {
       const beh = behavior(b);
       const bx = interpPos(b.px, b.x, alpha);
       const bz = interpPos(b.pz, b.z, alpha);
-      if (b.weaponId === 'rocket') {
+      if (b.weaponId === 'rocket' || b.weaponId === 'incinerator') {
         putRocket(b, bx, bz);
+        return;
+      }
+      if (beh === 'mine') {
+        putMine(b, bx, bz);
+        return;
+      }
+      if (content.weapons.get(b.weaponId)?.kind === 'laser') {
+        putLaser(b, bx, bz);
         return;
       }
       if (beh === 'wave') {
@@ -133,9 +207,7 @@ export class BulletPool {
       }
       if (i >= BULLET_CAP) return;
       let scale = b.size * 1.6;
-      if (beh === 'mine') {
-        scale *= 0.78 + 0.3 * Math.sin(t * 9 + bx * 2.3); // arming pulse
-      } else if (beh === 'torpedo') {
+      if (beh === 'torpedo') {
         const fade = Math.min(1, b.life * 2.2); // vanish at end of flight
         scale *= (0.82 + 0.22 * Math.sin(t * 15)) * (0.3 + 0.7 * fade);
       } else if (beh === 'bomb') {
@@ -164,12 +236,24 @@ export class BulletPool {
       _m.compose(_v.set(0, -999, 0), _q.identity(), _s);
       this.trailMesh.setMatrixAt(trailIndex, _m);
     }
+    for (; laserIndex < LASER_CAP; laserIndex++) {
+      _m.compose(_v.set(0, -999, 0), _q.identity(), _s);
+      this.laserMesh.setMatrixAt(laserIndex, _m);
+    }
+    for (; mineIndex < MINE_CAP; mineIndex++) {
+      _m.compose(_v.set(0, -999, 0), _q.identity(), _s);
+      this.mineMesh.setMatrixAt(mineIndex, _m);
+    }
     this.mesh.instanceMatrix.needsUpdate = true;
     this.rocketMesh.instanceMatrix.needsUpdate = true;
     this.trailMesh.instanceMatrix.needsUpdate = true;
+    this.laserMesh.instanceMatrix.needsUpdate = true;
+    this.mineMesh.instanceMatrix.needsUpdate = true;
     if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
     if (this.rocketMesh.instanceColor) this.rocketMesh.instanceColor.needsUpdate = true;
     if (this.trailMesh.instanceColor) this.trailMesh.instanceColor.needsUpdate = true;
+    if (this.laserMesh.instanceColor) this.laserMesh.instanceColor.needsUpdate = true;
+    if (this.mineMesh.instanceColor) this.mineMesh.instanceColor.needsUpdate = true;
   }
 }
 

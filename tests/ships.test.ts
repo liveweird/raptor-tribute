@@ -39,10 +39,10 @@ describe('ship roster', () => {
 });
 
 describe('allrounder', () => {
-  it('flies the venom cannon: undestroyable energy rounds', () => {
+  it('flies the vulcan cannon: undestroyable energy rounds', () => {
     const world = worldFor('allrounder');
-    expect(world.players[0]!.weapons).toEqual(['venom_cannon']);
-    const venom = content.weapons.get('venom_cannon')!;
+    expect(world.players[0]!.weapons).toEqual(['vulcan']);
+    const venom = content.weapons.get('vulcan')!;
     expect(venom.hp).toBe(0); // energy round: cannot be shot down
     world.props.length = 0;
     tick(world, 0.5);
@@ -126,17 +126,19 @@ describe('bomber', () => {
     expect(speed1).toBeLessThan(speed0);
   });
 
-  it('power key launches a bomb that detonates after its fuse', () => {
+  it('power key launches a cluster bomb that bursts into smaller bombs', () => {
     const world = worldFor('bomber');
     disarm(world);
+    world.props.length = 0; // no cover to detonate on early
     const p = world.players[0]!;
+    // Enemy far off-axis: the cluster bomb expires mid-field, not on contact.
     const def = content.enemies.get('wasp')!;
-    const e = spawnEnemy(world, def, p.x, p.z - 6, 1);
+    spawnEnemy(world, def, p.x + 8, p.z - 20, 1);
     pressPower(world);
     expect(p.abilityCd).toBeGreaterThan(0);
-    expect(world.bullets.some((b) => b.weaponId === 'bomb_missile')).toBe(true);
-    tick(world, 3); // fuse runs out
-    expect(e.hp).toBeLessThan(e.maxHp);
+    expect(world.bullets.some((b) => b.weaponId === 'cluster_bomb')).toBe(true);
+    tick(world, 1.3); // mother bomb fuse runs out
+    expect(world.bullets.filter((b) => b.weaponId === 'clusterlet').length).toBeGreaterThan(0);
   });
 });
 

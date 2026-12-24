@@ -452,7 +452,7 @@ describe('replay verification', () => {
 
     expect(result.ok).toBe(true);
     expect(result.world.players[0]!.maxHull).toBe(130);
-    expect(result.world.players[0]!.weapons).toEqual(['venom_cannon', 'railgun']);
+    expect(result.world.players[0]!.weapons).toEqual(['vulcan', 'railgun']);
     expect(result.world.players[0]!.cooldowns.venom_cannon).toBe(1.25);
   });
 

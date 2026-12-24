@@ -4,6 +4,7 @@
  * (cryo freeze, poison, explosive rounds) they feed.
  */
 import { content } from '../content/registry';
+import { spawnVolley } from './weapons';
 import { damageBoss, damageEnemyPart, damageSegment, hurtPlayer } from './damage';
 import type { Bullet, EnemyEntity, PlayerEntity, SegmentState, World } from './world';
 import { EXPLOSIVE_RADIUS, FREEZE_DURATION, POISON_DURATION } from './world';
@@ -236,6 +237,22 @@ export function detonateMine(world: World, mine: Bullet): void {
 export function detonateProjectileBomb(world: World, bomb: Bullet): void {
   if (bomb.dead) return;
   bomb.dead = true;
+  // A cluster bomb bursts into smaller bombs in a fan around the blast.
+  if (bomb.weaponId === 'cluster_bomb') {
+    const child = content.weapons.get('clusterlet');
+    if (child) {
+      spawnVolley(world, {
+        x: bomb.x,
+        z: bomb.z,
+        angle: Math.atan2(bomb.vz, bomb.vx),
+        weapon: child,
+        owner: bomb.owner,
+        shooterId: bomb.shooterId,
+        countMult: 5,
+        spreadAdd: 1.2,
+      });
+    }
+  }
   detonateBlast(world, {
     x: bomb.x,
     z: bomb.z,

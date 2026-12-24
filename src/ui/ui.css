@@ -196,6 +196,46 @@ input:focus-visible {
   background: linear-gradient(90deg, #576574, #8395a7);
 }
 
+.hud-ability {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.hud-ability-label {
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  color: var(--accent);
+  min-width: 72px;
+}
+
+.ability-bar {
+  width: 120px;
+  height: 5px;
+  margin-top: 0;
+}
+
+.ability-bar .fill {
+  background: linear-gradient(90deg, #7df9ff, #b3ff66);
+}
+
+.ability-bar.on .fill {
+  box-shadow: 0 0 8px #7df9ff;
+}
+
+.ability-bar.cooling {
+  opacity: 0.55;
+}
+
+.ability-bar.cooling .fill {
+  background: linear-gradient(90deg, #576574, #8395a7);
+}
+
+.ability-bar.passive .fill {
+  background: linear-gradient(90deg, #8395a7, #b2bec3);
+}
+
 .pu {
   font-size: 10px;
   letter-spacing: 0.06em;
@@ -256,6 +296,22 @@ input:focus-visible {
 
 .hud-combo.show {
   visibility: visible;
+}
+
+.combo-bar {
+  width: 120px;
+  height: 4px;
+  margin-top: 3px;
+  visibility: hidden;
+}
+
+.combo-bar.show {
+  visibility: visible;
+}
+
+.combo-bar .fill {
+  background: linear-gradient(90deg, var(--accent), #ffd166);
+  box-shadow: 0 0 8px var(--accent);
 }
 
 .hud-credits {

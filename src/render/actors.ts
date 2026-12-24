@@ -25,8 +25,12 @@ interface ShieldSlot {
 }
 
 interface BeamSlot {
+  /** Faint wide glow — the full damage corridor. */
   mesh: THREE.Mesh;
   mat: THREE.MeshBasicMaterial;
+  /** Thin bright core riding the same corridor. */
+  core: THREE.Mesh;
+  coreMat: THREE.MeshBasicMaterial;
 }
 
 export class ActorView {
@@ -79,7 +83,20 @@ export class ActorView {
       mesh.rotation.x = -Math.PI / 2; // lie flat over the play field
       mesh.visible = false;
       scene.add(mesh);
-      this.beams.push({ mesh, mat });
+      const coreMat = new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.95,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        toneMapped: false,
+      });
+      const core = new THREE.Mesh(beamGeo, coreMat);
+      core.rotation.x = -Math.PI / 2;
+      core.visible = false;
+      scene.add(core);
+      this.beams.push({ mesh, mat, core, coreMat });
     }
     const droneGeo = new THREE.OctahedronGeometry(0.16, 0);
     for (let i = 0; i < DRONE_CAP; i++) {
@@ -177,6 +194,12 @@ export class ActorView {
       visual.group.visible = p.alive && !(p.invuln > 0 && Math.floor(this.t * 14) % 2 === 0);
       visual.group.position.set(px, SHIP_Y, pz);
       visual.group.rotation.set(0, 0, -p.bank);
+      // Cloak: fade the hull so the player can see the cloak state.
+      for (const mat of visual.flashMats) {
+        mat.transparent = p.cloakT > 0;
+        mat.opacity = p.cloakT > 0 ? 0.35 : 1;
+        mat.depthWrite = p.cloakT <= 0;
+      }
       this.calm(visual);
       if (p.flash > 0) {
         for (const mat of visual.flashMats) mat.emissiveIntensity += p.flash * 7;
@@ -355,12 +378,21 @@ export class ActorView {
       const pz = interpPos(p.pz, p.z, alpha);
       const length = Math.max(0.5, pz - top);
       s.mat.color.set(p.beam.color);
-      s.mat.opacity = 0.42 + 0.14 * Math.sin(this.t * 26);
+      s.mat.opacity = 0.16 + 0.05 * Math.sin(this.t * 26);
       s.mesh.visible = true;
       s.mesh.position.set(px, SHIP_Y + 0.05, pz - length / 2);
       s.mesh.scale.set(p.beam.halfWidth * 2, length, 1);
+      // Thin bright core: a quarter of the corridor width, near-opaque.
+      s.coreMat.color.set(p.beam.color);
+      s.coreMat.opacity = 0.9 + 0.1 * Math.sin(this.t * 26);
+      s.core.visible = true;
+      s.core.position.set(px, SHIP_Y + 0.06, pz - length / 2);
+      s.core.scale.set(p.beam.halfWidth * 0.5, length, 1);
     }
-    for (let i = used; i < BEAM_CAP; i++) this.beams[i]!.mesh.visible = false;
+    for (let i = used; i < BEAM_CAP; i++) {
+      this.beams[i]!.mesh.visible = false;
+      this.beams[i]!.core.visible = false;
+    }
   }
 
   /** Blue shield bubbles and armor telegraphs over protected entities. */
@@ -407,7 +439,10 @@ export class ActorView {
     this.playerViews.clear();
     for (const s of this.shields) s.mesh.visible = false;
     for (const s of this.fields) s.mesh.visible = false;
-    for (const s of this.beams) s.mesh.visible = false;
+    for (const s of this.beams) {
+      s.mesh.visible = false;
+      s.core.visible = false;
+    }
     for (const d of this.drones) d.visible = false;
   }
 }

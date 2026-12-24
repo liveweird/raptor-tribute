@@ -8,13 +8,13 @@ export const SHIPS: Ship[] = [
   {
     id: 'allrounder',
     name: 'AR-1 "Allrounder"',
-    desc: 'Balanced hull. Venom Cannon energy rounds; power key raises a temporary shield.',
+    desc: 'Balanced hull. Vulcan Cannon energy rounds; power key raises a temporary shield.',
     hull: 100,
     speed: 11.5,
     radius: 0.55,
     mesh: 'allrounder',
     ability: 'shield',
-    defaultWeapons: ['venom_cannon'],
+    defaultWeapons: ['vulcan'],
   },
   {
     id: 'engineering',

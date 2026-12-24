@@ -296,16 +296,16 @@ describe('multi-segment mobs', () => {
   });
 });
 describe('fire rate rebalance', () => {
-  it('the venom cannon baseline is modest — Overdrive is the ramp', () => {
+  it('the vulcan baseline is modest — Overdrive is the ramp', () => {
     const bare = freshWorld();
     tick(bare, STEP);
-    expect(bare.players[0]!.cooldowns.venom_cannon).toBeCloseTo(1 / 6);
+    expect(bare.players[0]!.cooldowns.vulcan).toBeCloseTo(1 / 5);
 
     const amped = freshWorld();
     amped.run.draftLevels.overdrive = 1;
     refreshPlayerStats(amped);
     tick(amped, STEP);
-    expect(amped.players[0]!.cooldowns.venom_cannon).toBeCloseTo(1 / (6 * 1.15));
+    expect(amped.players[0]!.cooldowns.vulcan).toBeCloseTo(1 / (5 * 1.15));
   });
 });
 describe('field caps', () => {
