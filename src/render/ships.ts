@@ -709,6 +709,84 @@ export function buildActorVisual(kind: string, color: string): ActorVisual {
       g.add(prism, core);
       break;
     }
+    case 'powerup_regen_shield': {
+      const shell = mesh(
+        new THREE.SphereGeometry(0.3, 12, 8),
+        std(color, { transparent: true, opacity: 0.3, metalness: 0.1, roughness: 0.25 }),
+      );
+      const hexRing = mesh(new THREE.TorusGeometry(0.36, 0.04, 6, 6), glow(color, 2.4));
+      hexRing.rotation.x = Math.PI / 2;
+      g.add(shell, hexRing);
+      break;
+    }
+    case 'powerup_phase': {
+      const left = mesh(new THREE.TorusGeometry(0.22, 0.05, 6, 16, Math.PI), glow(color, 2.4));
+      const right = mesh(
+        new THREE.TorusGeometry(0.22, 0.05, 6, 16, Math.PI),
+        glow(color, 2.4),
+        0,
+        0,
+        0,
+      );
+      right.rotation.z = Math.PI;
+      g.add(left, right);
+      break;
+    }
+    case 'powerup_emp': {
+      const star = mesh(new THREE.OctahedronGeometry(0.26, 0), glow(color, 2.6));
+      star.scale.set(1, 0.4, 1);
+      const tip = mesh(new THREE.ConeGeometry(0.1, 0.3, 6), glow('#ffffff', 2.6), 0, 0.35, 0);
+      g.add(star, tip);
+      break;
+    }
+    case 'powerup_magnet': {
+      const u = mesh(new THREE.TorusGeometry(0.24, 0.07, 6, 16, Math.PI), glow(color, 2.4));
+      const poleL = mesh(
+        new THREE.CylinderGeometry(0.07, 0.07, 0.2, 6),
+        std('#e84118', { metalness: 0.5, roughness: 0.4 }),
+        -0.24,
+        -0.1,
+        0,
+      );
+      const poleR = mesh(
+        new THREE.CylinderGeometry(0.07, 0.07, 0.2, 6),
+        std('#2e86de', { metalness: 0.5, roughness: 0.4 }),
+        0.24,
+        -0.1,
+        0,
+      );
+      g.add(u, poleL, poleR);
+      break;
+    }
+    case 'powerup_repair': {
+      const cross1 = mesh(new THREE.BoxGeometry(0.36, 0.12, 0.12), glow(color, 2.4));
+      const cross2 = mesh(new THREE.BoxGeometry(0.12, 0.12, 0.36), glow(color, 2.4));
+      g.add(cross1, cross2);
+      break;
+    }
+    case 'powerup_hyper': {
+      const flame = mesh(new THREE.ConeGeometry(0.18, 0.55, 8), glow(color, 2.8));
+      const core = mesh(new THREE.SphereGeometry(0.12, 8, 6), glow('#ffffff', 3));
+      g.add(flame, core);
+      break;
+    }
+    case 'powerup_bounty': {
+      const coin = mesh(
+        new THREE.CylinderGeometry(0.26, 0.26, 0.07, 12),
+        std('#ffd166', { metalness: 0.9, roughness: 0.2 }),
+      );
+      coin.rotation.x = Math.PI / 2;
+      const gem = mesh(new THREE.OctahedronGeometry(0.11, 0), glow(color, 2.8), 0, 0.2, 0);
+      g.add(coin, gem);
+      break;
+    }
+    case 'powerup_scrap_shield': {
+      const shard = mesh(new THREE.IcosahedronGeometry(0.26, 0), glow(color, 2.4));
+      const ring = mesh(new THREE.TorusGeometry(0.3, 0.03, 6, 18), glow(color, 2.2));
+      ring.rotation.y = Math.PI / 3;
+      g.add(shard, ring);
+      break;
+    }
     case 'powerup': {
       // Charge canister: dark shell with a hot band tinted per power-up.
       g.add(
