@@ -6,6 +6,36 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [0.52.0] - 2026-12-24
+
+### Added
+
+- Planet-surface level backgrounds: four surface biomes (Verdant
+  World, Ember World, Acid Moor, Frost World) with cratered ground,
+  a winding river (water/lava/plasma/cyan), multi-colour tree
+  forests and tinted clouds, plus four missions on them.
+- Enemy weapons: enemy flak airburst shells, bouncing energy orbs,
+  rotating pinwheel spirals, expanding shockwave rings, and
+  telegraphed sniper lasers (warning line, then a deadly corridor).
+- Enemy taxonomy: popcorn fighters, kamikaze interceptors (flash
+  telegraph), mine haulers, strafers, directional front-shield
+  cruisers, turret barges, repair drones with green tethers,
+  carrier spawners, and the dreadnought mid-boss gunship.
+- Eight new power-ups, all firing on pickup: regenerating energy
+  shield, phase dash, EMP pulse, magnet field, repair nanobots,
+  Hyper-Core berserk, bounty multiplier, scrap-to-shield converter.
+- Ability status HUD bar (READY / ACTIVE / COOLING), combo decay
+  bar, cloak hull fade, thin glowing laser streaks and bomb-casing
+  mines; bomber's power key is now a cluster bomb, Hornet Mines
+  trail behind the ship, and the allrounder flies the vulcan
+  cannon. `docs/REFERENCE.md` lists every weapon, draft, shop
+  upgrade and power-up.
+
+### Removed
+
+- Hangar loadouts (standard/scavenger/ironhide): ships now carry
+  distinct primaries and abilities.
+
 ## [0.51.0] - 2026-12-23
 
 ### Added
