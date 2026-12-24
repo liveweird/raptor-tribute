@@ -222,6 +222,11 @@ export class ActorView {
       if (p.flash > 0) {
         for (const mat of visual.flashMats) mat.emissiveIntensity += p.flash * 7;
       }
+      // Hyper-Core berserk: a pulsing orange aura while active.
+      if (p.hyperT > 0) {
+        for (const mat of visual.flashMats)
+          mat.emissiveIntensity += 2.5 + Math.sin(this.t * 18) * 1.2;
+      }
       // Aegis Field and the regenerating pool share a blue bubble. The
       // temporary field remains total immunity; the pool can spill to hull.
       const field = this.fields[i];
