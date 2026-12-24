@@ -401,6 +401,18 @@ export const SpaceSchema = z.object({
 });
 export type Space = z.infer<typeof SpaceSchema>;
 
+export const SurfaceSchema = z.object({
+  /** River colour (water, lava, acid, plasma…). */
+  river: Color,
+  /** River glow for lava/plasma (additive-ish bright inner channel). */
+  riverGlow: z.boolean().default(false),
+  /** Forest palette — decor trees pick one per instance. */
+  trees: z.array(Color).min(2),
+  /** Cloud tint for the atmosphere sprites. */
+  cloud: Color,
+});
+export type Surface = z.infer<typeof SurfaceSchema>;
+
 export const BiomeSchema = z.object({
   id: Id,
   name: z.string().min(1),
@@ -415,11 +427,13 @@ export const BiomeSchema = z.object({
   scrollSpeed: z.number().positive(),
   /** Number of instanced scenery pieces recycled through the camera. */
   decorCount: z.number().int().min(0).default(120),
-  decorKind: z.enum(['rock', 'dune', 'crystal', 'wreck']),
+  decorKind: z.enum(['rock', 'dune', 'crystal', 'wreck', 'tree']),
   /** Destructible cover placement: density = props per 100 units of depth. */
   props: z.array(z.object({ prop: Id, density: z.number().min(0) })).default([]),
   /** Optional deep-space backdrop; existing missions keep their indices. */
   space: SpaceSchema.optional(),
+  /** Optional planet-surface painting (craters, river, forests). */
+  surface: SurfaceSchema.optional(),
   music: z.object({
     bpm: z.number().positive().default(132),
     /** MIDI root note for the generative music engine. */

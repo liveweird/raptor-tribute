@@ -37,11 +37,53 @@ function smokeTexture(): THREE.CanvasTexture {
 }
 
 function groundTexture(biome: Biome): THREE.CanvasTexture {
+  // Planet surfaces paint craters + a winding river on a larger tile so
+  // the river reads as one meandering channel, not a repeated pattern.
+  const surface = biome.surface;
+  const size = surface ? 512 : 256;
   const c = document.createElement('canvas');
-  c.width = c.height = 256;
+  c.width = c.height = size;
   const ctx = c.getContext('2d')!;
   ctx.fillStyle = biome.palette.ground;
-  ctx.fillRect(0, 0, 256, 256);
+  ctx.fillRect(0, 0, size, size);
+  if (surface) {
+    // Craters: dark bowl, bright rim.
+    for (let i = 0; i < 26; i++) {
+      const x = Math.random() * size;
+      const y = Math.random() * size;
+      const r = 8 + Math.random() * 30;
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(x, y, r, Math.PI * 0.9, Math.PI * 2.1);
+      ctx.stroke();
+    }
+    // River: two cycles per tile keeps vertical tiling seamless.
+    const riverX = (y: number): number =>
+      size / 2 +
+      Math.sin((y / size) * Math.PI * 4) * size * 0.17 +
+      Math.sin((y / size) * Math.PI * 8) * size * 0.05;
+    const drawRiver = (width: number, color: string): void => {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      for (let y = 0; y <= size; y += 8) {
+        const x = riverX(y);
+        if (y === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    };
+    drawRiver(38, 'rgba(0,0,0,0.25)');
+    drawRiver(32, surface.river);
+    if (surface.riverGlow) drawRiver(14, 'rgba(255,255,255,0.85)');
+    else drawRiver(10, 'rgba(255,255,255,0.35)');
+  }
   // Speckle + strata so the scroll reads as motion.
   for (let i = 0; i < 900; i++) {
     const x = Math.random() * 256;
@@ -62,7 +104,7 @@ function groundTexture(biome: Biome): THREE.CanvasTexture {
   }
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(GROUND_W / TILE, GROUND_H / TILE);
+  tex.repeat.set(GROUND_W / (surface ? 30 : TILE), GROUND_H / (surface ? 30 : TILE));
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
@@ -75,6 +117,8 @@ function decorGeometry(kind: Biome['decorKind']): THREE.BufferGeometry {
       return new THREE.OctahedronGeometry(1, 0);
     case 'wreck':
       return new THREE.BoxGeometry(1.6, 0.7, 1);
+    case 'tree':
+      return new THREE.ConeGeometry(1, 2.4, 7);
     default:
       return new THREE.DodecahedronGeometry(1, 0);
   }
@@ -133,6 +177,14 @@ export class Background {
         rot: Math.random() * Math.PI * 2,
       });
     }
+    // Forest biomes tint each tree from the surface palette.
+    if (biome.surface) {
+      const colors = biome.surface.trees.map((t) => new THREE.Color(t));
+      for (let i = 0; i < biome.decorCount; i++) {
+        this.decor.setColorAt(i, colors[i % colors.length]!);
+      }
+      if (this.decor.instanceColor) this.decor.instanceColor.needsUpdate = true;
+    }
     scene.add(this.decor);
 
     this.emberPos = new Float32Array(EMBER_COUNT * 3);
@@ -162,7 +214,9 @@ export class Background {
     // Atmosphere: a few large semi-transparent smoke/cloud puffs drifting
     // above the action — the deliberate exception to "background stays low".
     this.cloudTex = smokeTexture();
-    const smoke = new THREE.Color(biome.palette.fog).lerp(new THREE.Color('#cdd6e0'), 0.7);
+    const smoke = biome.surface
+      ? new THREE.Color(biome.surface.cloud)
+      : new THREE.Color(biome.palette.fog).lerp(new THREE.Color('#cdd6e0'), 0.7);
     for (let i = 0; i < CLOUD_COUNT; i++) {
       const mat = new THREE.SpriteMaterial({
         map: this.cloudTex,
@@ -202,8 +256,14 @@ export class Background {
         d.s = THREE.MathUtils.randFloat(DECOR_SCALE_MIN, DECOR_SCALE_MAX);
       }
       _q.setFromAxisAngle(_up, d.rot);
-      _pos.set(d.x, d.s * 0.1, d.z - 40);
-      _scl.set(d.s, d.s * 0.2, d.s);
+      if (this.biome.decorKind === 'tree') {
+        // Trees stand upright but stay below the action plane (ship y≈0.55).
+        _pos.set(d.x, d.s * 0.1, d.z - 40);
+        _scl.set(d.s * 0.55, d.s * 0.18, d.s * 0.55);
+      } else {
+        _pos.set(d.x, d.s * 0.1, d.z - 40);
+        _scl.set(d.s, d.s * 0.2, d.s);
+      }
       _m.compose(_pos, _q, _scl);
       this.decor.setMatrixAt(i, _m);
     }

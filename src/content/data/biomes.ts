@@ -109,6 +109,109 @@ export const BIOMES: Biome[] = [
     },
     music: { bpm: 108, root: 40 },
   },
+  {
+    // Planet surface: verdant lowland, water river, mixed forest.
+    id: 'verdant_world',
+    name: 'Verdant World',
+    palette: {
+      ground: '#2e5230',
+      fog: '#5d8a5a',
+      sky: '#7fc4a8',
+      accent: '#7df9ff',
+      prop: '#3d6b40',
+    },
+    scrollSpeed: 5,
+    decorCount: 170,
+    decorKind: 'tree',
+    props: [
+      { prop: 'rock', density: 0.18 },
+      { prop: 'crate', density: 0.1 },
+    ],
+    surface: {
+      river: '#2f9fd8',
+      trees: ['#2f9e4f', '#1f8a8a', '#7a5fd0', '#4fc46a'],
+      cloud: '#eaf6ee',
+    },
+    music: { bpm: 124, root: 45 },
+  },
+  {
+    // Planet surface: ember badlands, lava river, charred and ember trees.
+    id: 'ember_world',
+    name: 'Ember World',
+    palette: {
+      ground: '#4a2c22',
+      fog: '#7a4a33',
+      sky: '#c96a3a',
+      accent: '#ffb347',
+      prop: '#5d3626',
+    },
+    scrollSpeed: 6,
+    decorCount: 150,
+    decorKind: 'tree',
+    props: [
+      { prop: 'rock', density: 0.22 },
+      { prop: 'crate', density: 0.12 },
+    ],
+    surface: {
+      river: '#ff5a1f',
+      riverGlow: true,
+      trees: ['#3a2a26', '#c96a2e', '#8a3b1e', '#ffb347'],
+      cloud: '#ffd9b0',
+    },
+    music: { bpm: 138, root: 43 },
+  },
+  {
+    // Planet surface: acid moor, plasma river, magenta/cyan forests.
+    id: 'acid_moor',
+    name: 'Acid Moor',
+    palette: {
+      ground: '#3a2f4a',
+      fog: '#6b4a7a',
+      sky: '#9a5fb8',
+      accent: '#f06bd8',
+      prop: '#4a3a5d',
+    },
+    scrollSpeed: 5.5,
+    decorCount: 160,
+    decorKind: 'tree',
+    props: [
+      { prop: 'rock', density: 0.2 },
+      { prop: 'crate', density: 0.14 },
+    ],
+    surface: {
+      river: '#c8f542',
+      riverGlow: true,
+      trees: ['#d84fa8', '#2fd8c8', '#8a4fd8', '#f06bd8'],
+      cloud: '#f0d8ff',
+    },
+    music: { bpm: 130, root: 47 },
+  },
+  {
+    // Planet surface: frost world, cyan river, white/blue/pink trees.
+    id: 'frost_world',
+    name: 'Frost World',
+    palette: {
+      ground: '#5d7488',
+      fog: '#8fb0c4',
+      sky: '#b8d8ea',
+      accent: '#7df9ff',
+      prop: '#6e8ba0',
+    },
+    scrollSpeed: 5.5,
+    decorCount: 160,
+    decorKind: 'tree',
+    props: [
+      { prop: 'rock', density: 0.2 },
+      { prop: 'crate', density: 0.1 },
+    ],
+    surface: {
+      river: '#48e0ff',
+      riverGlow: true,
+      trees: ['#eaf6ff', '#7ab8e8', '#f8a8d8', '#ffffff'],
+      cloud: '#ffffff',
+    },
+    music: { bpm: 118, root: 43 },
+  },
 ].map((b) => BiomeSchema.parse(b));
 
 export const biomeById = new Map(BIOMES.map((b) => [b.id, b]));

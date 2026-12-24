@@ -240,6 +240,134 @@ export const MISSIONS: Mission[] = [
       },
     ],
   },
+  {
+    id: 'verdant_sweep',
+    name: 'Verdant Sweep',
+    biome: 'verdant_world',
+    boss: 'iron_talon',
+    waves: [
+      { at: 2, spawns: [{ enemy: 'wasp', count: 6, formation: 'vee' }] },
+      { at: 10, spawns: [{ enemy: 'sidewinder', count: 4, formation: 'random' }] },
+      {
+        at: 18,
+        spawns: [
+          { enemy: 'wasp', count: 8, formation: 'line' },
+          { enemy: 'sentry', count: 3, formation: 'random' },
+        ],
+      },
+      {
+        at: 28,
+        spawns: [
+          { enemy: 'hornet', count: 3, formation: 'random' },
+          { enemy: 'bulwark', count: 2, formation: 'line' },
+        ],
+      },
+      {
+        at: 40,
+        spawns: [
+          { enemy: 'sidewinder', count: 5, formation: 'vee' },
+          { enemy: 'lancer', count: 1, formation: 'random' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'ember_stride',
+    name: 'Ember Stride',
+    biome: 'ember_world',
+    boss: 'iron_talon',
+    waves: [
+      { at: 2, spawns: [{ enemy: 'wasp', count: 7, formation: 'line' }] },
+      {
+        at: 10,
+        spawns: [
+          { enemy: 'twinfang', count: 1, formation: 'random' },
+          { enemy: 'hellstorm', count: 1, formation: 'random' },
+        ],
+      },
+      {
+        at: 18,
+        spawns: [
+          { enemy: 'magmarail', count: 1, formation: 'random' },
+          { enemy: 'bulwark', count: 2, formation: 'line' },
+        ],
+      },
+      {
+        at: 28,
+        spawns: [
+          { enemy: 'wasp', count: 8, formation: 'random' },
+          { enemy: 'hellstorm', count: 2, formation: 'random' },
+        ],
+      },
+      {
+        at: 40,
+        spawns: [
+          { enemy: 'magmarail', count: 2, formation: 'line' },
+          { enemy: 'warden', count: 1, formation: 'random' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'acid_vein',
+    name: 'Acid Vein',
+    biome: 'acid_moor',
+    boss: 'vesper_crown',
+    waves: [
+      { at: 2, spawns: [{ enemy: 'wasp', count: 8, formation: 'random' }] },
+      {
+        at: 9,
+        spawns: [
+          { enemy: 'hornet', count: 3, formation: 'random' },
+          { enemy: 'wasp', count: 6, formation: 'vee' },
+        ],
+      },
+      {
+        at: 17,
+        spawns: [
+          { enemy: 'centipede', count: 1, formation: 'random' },
+          { enemy: 'sidewinder', count: 5, formation: 'random' },
+        ],
+      },
+      {
+        at: 27,
+        spawns: [
+          { enemy: 'hornet', count: 4, formation: 'vee' },
+          { enemy: 'sentry', count: 3, formation: 'random' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'frost_pass',
+    name: 'Frost Pass',
+    biome: 'frost_world',
+    boss: 'obsidian_pinnacle',
+    waves: [
+      { at: 3, spawns: [{ enemy: 'sentry', count: 3, formation: 'random' }] },
+      {
+        at: 12,
+        spawns: [
+          { enemy: 'lancer', count: 2, formation: 'random' },
+          { enemy: 'sidewinder', count: 3, formation: 'random' },
+        ],
+      },
+      {
+        at: 22,
+        spawns: [
+          { enemy: 'warden', count: 1, formation: 'random' },
+          { enemy: 'bulwark', count: 2, formation: 'line' },
+        ],
+      },
+      {
+        at: 34,
+        spawns: [
+          { enemy: 'lancer', count: 2, formation: 'vee' },
+          { enemy: 'warden', count: 1, formation: 'random' },
+        ],
+      },
+    ],
+  },
 ].map((m) => MissionSchema.parse(m));
 
 export const missionById = new Map(MISSIONS.map((m) => [m.id, m]));
