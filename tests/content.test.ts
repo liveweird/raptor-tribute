@@ -5,7 +5,6 @@ import {
   ChallengeSchema,
   DraftSchema,
   EnemySchema,
-  LoadoutSchema,
   PropSchema,
   SegmentSchema,
   UpgradeSchema,
@@ -51,18 +50,6 @@ describe('content registry', () => {
     expect(speeds.size).toBe(content.allShips.length);
     expect(hulls.size).toBe(content.allShips.length);
     expect(meshes.size).toBe(content.allShips.length);
-  });
-
-  it('loadout kits have unique ids and honest bonuses', () => {
-    const ids = new Set(content.allLoadouts.map((l) => l.id));
-    expect(ids.size).toBe(content.allLoadouts.length);
-    expect(content.allLoadouts.some((l) => l.id === 'standard')).toBe(true);
-    const standard = content.allLoadouts.find((l) => l.id === 'standard')!;
-    expect(standard.hullBonus ?? 0).toBe(0);
-    expect(standard.creditBonus ?? 0).toBe(0);
-    for (const l of content.allLoadouts) {
-      expect((l.hullBonus ?? 0) + (l.creditBonus ?? 0)).toBeGreaterThanOrEqual(0);
-    }
   });
 
   it('challenge modes are honest multipliers', () => {
@@ -421,12 +408,7 @@ describe('schema guards', () => {
     ).toBe(false);
   });
 
-  it('validates hangar loadouts and challenge modifiers', () => {
-    const loadout = { id: 'kit', name: 'Kit', desc: 'A test kit', hullBonus: 10 };
-    expect(LoadoutSchema.parse(loadout).hullBonus).toBe(10);
-    expect(LoadoutSchema.safeParse({ ...loadout, id: 'Not Valid' }).success).toBe(false);
-    expect(LoadoutSchema.safeParse({ ...loadout, hullBonus: -1 }).success).toBe(false);
-
+  it('validates challenge modifiers', () => {
     const challenge = { id: 'mode', name: 'Mode', desc: 'A test mode', enemyHp: 1, score: 1 };
     expect(ChallengeSchema.parse(challenge).score).toBe(1);
     expect(ChallengeSchema.safeParse({ ...challenge, enemyHp: 0 }).success).toBe(false);

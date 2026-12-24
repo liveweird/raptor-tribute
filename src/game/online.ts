@@ -5,7 +5,6 @@ export interface OnlineConfig {
   difficultyId: string;
   challengeId: string;
   shipId: string;
-  loadoutId: string;
 }
 
 export type OnlineAction =
@@ -55,18 +54,17 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function parseConfig(value: unknown): OnlineConfig | null {
   if (!isRecord(value)) return null;
-  const { seed, difficultyId, challengeId, shipId, loadoutId } = value;
+  const { seed, difficultyId, challengeId, shipId } = value;
   if (!Number.isSafeInteger(seed) || (seed as number) < 0 || (seed as number) > 0x7fffffff) {
     return null;
   }
-  const ids = [difficultyId, challengeId, shipId, loadoutId];
+  const ids = [difficultyId, challengeId, shipId];
   if (ids.some((id) => typeof id !== 'string' || id.length === 0 || id.length > 64)) return null;
   return {
     seed: seed as number,
     difficultyId: difficultyId as string,
     challengeId: challengeId as string,
     shipId: shipId as string,
-    loadoutId: loadoutId as string,
   };
 }
 

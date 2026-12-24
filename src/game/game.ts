@@ -88,9 +88,8 @@ export class Game {
   private difficultyId = 'pilot';
   /** Local co-op: two seats on one keyboard/pads, toggled on the title. */
   private coop = false;
-  /** The hangar: hull and loadout carried between sessions. */
+  /** The hangar hull carried between sessions. */
   private hangarShip = 'allrounder';
-  private hangarLoadout = 'standard';
   /** Title-screen challenge pick; Standard until changed. */
   private challengeId = 'standard';
   /** Accessibility toggles, carried between sessions. */
@@ -160,7 +159,6 @@ export class Game {
           difficultyId: this.difficultyId,
           challengeId: this.challengeId,
           shipId: this.hangarShip,
-          loadoutId: this.hangarLoadout,
         }),
         stateIsOnline: () => this.state === 'online',
       },
@@ -259,15 +257,7 @@ export class Game {
           const ids = content.allShips.map((s) => s.id);
           const i = ids.indexOf(this.hangarShip);
           this.hangarShip = ids[(i + 1) % ids.length]!;
-          this.screens.setHangar(this.hangarShip, this.hangarLoadout);
-          this.saveHangar();
-          this.audio.ui();
-        }
-        if (this.input.loadoutToggle()) {
-          const ids = content.allLoadouts.map((l) => l.id);
-          const i = ids.indexOf(this.hangarLoadout);
-          this.hangarLoadout = ids[(i + 1) % ids.length]!;
-          this.screens.setHangar(this.hangarShip, this.hangarLoadout);
+          this.screens.setHangar(this.hangarShip);
           this.saveHangar();
           this.audio.ui();
         }
@@ -547,16 +537,10 @@ export class Game {
     const difficultyId = config?.difficultyId ?? this.difficultyId;
     const challengeId = config?.challengeId ?? this.challengeId;
     const shipId = config?.shipId ?? this.hangarShip;
-    const loadoutId = config?.loadoutId ?? this.hangarLoadout;
     this.world = createWorld(this.replaySeed, difficultyId, challengeId);
-    // The hangar flies: chosen hull + loadout kit, both seats armed.
-    const kit = content.allLoadouts.find((l) => l.id === loadoutId);
-    const metaHull = kit?.hullBonus ?? 0;
-    addPlayer(this.world, 'p1', shipId, metaHull);
-    if (this.coop || config) addPlayer(this.world, 'p2', shipId, metaHull);
-    if (kit?.creditBonus) {
-      for (const p of this.world.players) p.credits = kit.creditBonus;
-    }
+    // The hangar flies: chosen hull, both seats armed.
+    addPlayer(this.world, 'p1', shipId);
+    if (this.coop || config) addPlayer(this.world, 'p2', shipId);
     this.enterMission();
   }
 
@@ -596,8 +580,7 @@ export class Game {
     if (
       !content.difficulties.has(config.difficultyId) ||
       !content.challenges.has(config.challengeId) ||
-      !content.ships.has(config.shipId) ||
-      !content.allLoadouts.some((loadout) => loadout.id === config.loadoutId)
+      !content.ships.has(config.shipId)
     ) {
       this.leaveOnline('INVALID HOST CONFIG');
       return;
@@ -608,7 +591,6 @@ export class Game {
     this.difficultyId = config.difficultyId;
     this.challengeId = config.challengeId;
     this.hangarShip = config.shipId;
-    this.hangarLoadout = config.loadoutId;
     this.input.setCoop(true);
     this.controller.beginLockstep(role);
     this.onlineLobby.hide();
@@ -796,13 +778,12 @@ export class Game {
   private restoreHangar(): void {
     const saved = loadHangar(localStorage);
     if (saved.ship) this.hangarShip = saved.ship;
-    if (saved.loadout) this.hangarLoadout = saved.loadout;
-    this.screens.setHangar(this.hangarShip, this.hangarLoadout);
+    this.screens.setHangar(this.hangarShip);
   }
 
   /** Remember the hangar for the next session. */
   private saveHangar(): void {
-    saveHangar(localStorage, this.hangarShip, this.hangarLoadout);
+    saveHangar(localStorage, this.hangarShip);
   }
 
   /** Pick up the accessibility toggles from the last session, if any. */

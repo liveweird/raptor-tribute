@@ -288,15 +288,6 @@ export type Difficulty = z.infer<typeof DifficultySchema>;
 
 // ------------------------------------------------------------- hangar/run
 
-export const LoadoutSchema = z.object({
-  id: Id,
-  name: z.string().min(1),
-  desc: z.string().min(1),
-  hullBonus: z.number().int().min(0).optional(),
-  creditBonus: z.number().int().min(0).optional(),
-});
-export type Loadout = z.infer<typeof LoadoutSchema>;
-
 export const ChallengeSchema = z.object({
   id: Id,
   name: z.string().min(1),

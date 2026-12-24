@@ -442,18 +442,18 @@ describe('replay verification', () => {
 
   it('carries complete player launch state into replay', () => {
     const world = createWorld(7);
-    const player = addPlayer(world, 'p1', 'allrounder', 30);
+    const player = addPlayer(world, 'p1', 'allrounder');
     player.weapons.push('railgun');
-    player.cooldowns.venom_cannon = 1.25;
+    player.cooldowns.vulcan = 1.25;
     const rec = ReplayRecorder.begin(world, 7, 'pilot');
     startMission(world);
 
     const result = replayMission(rec.data());
 
     expect(result.ok).toBe(true);
-    expect(result.world.players[0]!.maxHull).toBe(130);
+    expect(result.world.players[0]!.maxHull).toBe(100);
     expect(result.world.players[0]!.weapons).toEqual(['vulcan', 'railgun']);
-    expect(result.world.players[0]!.cooldowns.venom_cannon).toBe(1.25);
+    expect(result.world.players[0]!.cooldowns.vulcan).toBe(1.25);
   });
 
   it('includes simulation state omitted by the legacy hash', () => {

@@ -3,7 +3,7 @@ import { UpgradeSchema, type Upgrade } from '../schemas';
 /**
  * Shop inventory. Stat upgrades scale by level (cost = baseCost * growth^level,
  * see sim/economy.ts); weapon upgrades are one-time unlocks that add a gun
- * to the player's loadout.
+ * to the player's weapon set.
  */
 export const UPGRADES: Upgrade[] = [
   {

@@ -111,7 +111,6 @@ describe('OnlineSession', () => {
       difficultyId: 'pilot',
       challengeId: 'standard',
       shipId: 'allrounder',
-      loadoutId: 'standard',
     });
     expect(host.socket.sent.at(-1)).toMatchObject({
       type: 'relay',
@@ -132,7 +131,6 @@ describe('OnlineSession', () => {
           difficultyId: 'pilot',
           challengeId: 'standard',
           shipId: 'allrounder',
-          loadoutId: 'standard',
         },
       },
     });

@@ -3,7 +3,7 @@ import { content } from '../src/content/registry';
 import { hurtPlayer } from '../src/sim/damage';
 import { currentMission, spawnBoss, spawnEnemy, startMission } from '../src/sim/director';
 import { STEP } from '../src/sim/sim';
-import { addPlayer, createWorld, refreshPlayerStats } from '../src/sim/world';
+import { addPlayer, createWorld } from '../src/sim/world';
 import { tick, bulletAt } from './helpers';
 
 describe('difficulty levels', () => {
@@ -75,24 +75,12 @@ describe('difficulty levels', () => {
     expect(bossHp('ace')).toBe(Math.round(base * 1.3));
   });
 });
-describe('hangar loadouts', () => {
-  it('the Ironhide plating rides on the hull and survives a refresh', () => {
-    const world = createWorld(1234);
-    const p = addPlayer(world, 'p1', 'allrounder', 30);
-    expect(p.maxHull).toBe(p.stats.maxHull + 30);
-    expect(p.hull).toBe(p.maxHull);
-    // A shop purchase re-derives stats: the plating must not evaporate.
-    world.run.upgradeLevels.armor = 1;
-    refreshPlayerStats(world);
-    expect(p.maxHull).toBe(p.stats.maxHull + 30);
-    expect(p.hull).toBe(p.maxHull); // grew with the plating, never healed
-  });
-
-  it('a plain launch carries no plating', () => {
+describe('hangar launch', () => {
+  it('a launch carries the ship stat block', () => {
     const world = createWorld(1234);
     const p = addPlayer(world, 'p1', 'allrounder');
-    expect(p.metaHull).toBe(0);
     expect(p.maxHull).toBe(p.stats.maxHull);
+    expect(p.hull).toBe(p.maxHull);
   });
 });
 describe('challenge modes', () => {

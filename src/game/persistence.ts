@@ -54,7 +54,6 @@ export function saveDifficulty(store: KeyValueStore, difficultyId: string): void
 
 export interface HangarPrefs {
   ship?: string;
-  loadout?: string;
 }
 
 /** The hangar from last session, keeping only registry-valid picks. */
@@ -63,14 +62,11 @@ export function loadHangar(store: KeyValueStore): HangarPrefs {
   if (!saved) return {};
   const prefs: HangarPrefs = {};
   if (saved.ship && content.ships.has(saved.ship)) prefs.ship = saved.ship;
-  if (saved.loadout && content.allLoadouts.some((l) => l.id === saved.loadout)) {
-    prefs.loadout = saved.loadout;
-  }
   return prefs;
 }
 
-export function saveHangar(store: KeyValueStore, ship: string, loadout: string): void {
-  write(store, HANGAR_KEY, JSON.stringify({ ship, loadout }));
+export function saveHangar(store: KeyValueStore, ship: string): void {
+  write(store, HANGAR_KEY, JSON.stringify({ ship }));
 }
 
 export interface AccessibilityPrefs {

@@ -180,7 +180,7 @@ describe('Screens', () => {
     expect(chips.filter((c) => c.classList.contains('selected'))).toHaveLength(1);
     expect(chips.find((c) => c.classList.contains('selected'))!.textContent).toContain('ACE');
 
-    screens.setHangar('allrounder', 'standard');
+    screens.setHangar('allrounder');
     expect(document.querySelector('.hangar-row.ships .diff-chip.selected')!.textContent).toBe(
       'ALLROUNDER',
     );

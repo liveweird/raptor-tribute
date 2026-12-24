@@ -135,11 +135,6 @@ export class InputManager {
     return this.consume(['KeyV']);
   }
 
-  /** Title-screen loadout cycle (B), consume-once. */
-  loadoutToggle(): boolean {
-    return this.consume(['KeyB']);
-  }
-
   /** Title-screen challenge cycle (X), consume-once. */
   challengeToggle(): boolean {
     return this.consume(['KeyX']);

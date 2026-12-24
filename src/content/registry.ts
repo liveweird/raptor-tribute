@@ -17,7 +17,7 @@ import { PROPS, propById } from './data/props';
 import { SHIPS, shipById } from './data/ships';
 import { UPGRADES, upgradeById } from './data/upgrades';
 import { WEAPONS, weaponById } from './data/weapons';
-import { ChallengeSchema, LoadoutSchema } from './schemas';
+import { ChallengeSchema } from './schemas';
 import type {
   Biome,
   Boss,
@@ -25,7 +25,6 @@ import type {
   Difficulty,
   Draft,
   Enemy,
-  Loadout,
   Mission,
   PowerUp,
   Prop,
@@ -33,7 +32,7 @@ import type {
   Upgrade,
   Weapon,
 } from './schemas';
-export type { Challenge, Loadout } from './schemas';
+export type { Challenge } from './schemas';
 
 export interface Content {
   weapons: ReadonlyMap<string, Weapon>;
@@ -57,22 +56,9 @@ export interface Content {
   allPowerUps: readonly PowerUp[];
   allDifficulties: readonly Difficulty[];
   allShips: readonly Ship[];
-  allLoadouts: readonly Loadout[];
   challenges: ReadonlyMap<string, Challenge>;
   allChallenges: readonly Challenge[];
 }
-
-/** Hangar kits, in title-screen cycle order. */
-export const LOADOUTS: Loadout[] = [
-  { id: 'standard', name: 'Standard', desc: 'No frills — a fresh hull, an empty wallet.' },
-  {
-    id: 'scavenger',
-    name: 'Scavenger',
-    desc: 'Launch with 250 credits in the wallet.',
-    creditBonus: 250,
-  },
-  { id: 'ironhide', name: 'Ironhide', desc: 'Launch with +30 hull plating.', hullBonus: 30 },
-].map((loadout) => LoadoutSchema.parse(loadout));
 
 /** Challenge modes, in title-screen cycle order. */
 export const CHALLENGES: Challenge[] = [
@@ -125,10 +111,6 @@ function noBeam(kind: string, what: string, ref: string | undefined): void {
 
 /** Cross-reference + invariant checks beyond per-entry schemas. */
 function validateCrossReferences(): void {
-  uniqueIds(
-    'loadout',
-    LOADOUTS.map((loadout) => loadout.id),
-  );
   uniqueIds(
     'challenge',
     CHALLENGES.map((challenge) => challenge.id),
@@ -258,7 +240,6 @@ export const content: Content = {
   allPowerUps: POWERUPS,
   allDifficulties: DIFFICULTIES,
   allShips: SHIPS,
-  allLoadouts: LOADOUTS,
   challenges: challengeById,
   allChallenges: CHALLENGES,
 };

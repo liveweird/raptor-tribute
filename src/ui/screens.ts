@@ -15,7 +15,6 @@ export class Screens {
   private diffRow: HTMLElement;
   private coopRow: HTMLElement;
   private shipRow: HTMLElement;
-  private loadoutRow: HTMLElement;
   private challengeRow: HTMLElement;
   private shakeRow: HTMLElement;
   private flashRow: HTMLElement;
@@ -34,7 +33,6 @@ export class Screens {
       <p class="tag">a vertical-slice tribute to Raptor &amp; Tyrian</p>
       <div class="diff-row" role="group" aria-label="Difficulty"></div>
       <div class="hangar-row ships" role="group" aria-label="Hull"></div>
-      <div class="hangar-row loadouts" role="group" aria-label="Loadout"></div>
       <div class="hangar-row challenges" role="group" aria-label="Challenge"></div>
       <p class="coop-row">2P CO-OP — C</p>
       <p class="access-row shake-row">SCREEN SHAKE — H</p>
@@ -48,7 +46,6 @@ export class Screens {
         <span>ALT FIRE — K (hold) / LB</span>
         <span>DIFFICULTY — ← → / 1-3</span>
         <span>HULL — V</span>
-        <span>LOADOUT — B</span>
         <span>CHALLENGE — X</span>
         <span>CO-OP — C (P2: arrows + ,/./;)</span>
         <span>SCREEN SHAKE — H</span>
@@ -62,7 +59,6 @@ export class Screens {
     this.diffRow = this.title.querySelector('.diff-row')!;
     this.coopRow = this.title.querySelector('.coop-row')!;
     this.shipRow = this.title.querySelector('.hangar-row.ships')!;
-    this.loadoutRow = this.title.querySelector('.hangar-row.loadouts')!;
     this.challengeRow = this.title.querySelector('.hangar-row.challenges')!;
     this.shakeRow = this.title.querySelector('.shake-row')!;
     this.flashRow = this.title.querySelector('.flash-row')!;
@@ -141,32 +137,14 @@ export class Screens {
     this.flashRow.textContent = on ? 'REDUCED FLASHES — ON' : 'REDUCED FLASHES — F';
   }
 
-  /** Highlight the chosen hull and loadout kit on the title hangar rows. */
-  setHangar(shipId: string, loadoutId: string): void {
-    const chips = (
-      ids: readonly string[],
-      sel: string,
-      label: (id: string) => string,
-      title: (id: string) => string | undefined,
-    ) =>
-      ids
-        .map(
-          (id) =>
-            `<span class="diff-chip${id === sel ? ' selected' : ''}" title="${title(id) ?? ''}">${label(id)}</span>`,
-        )
-        .join('');
-    this.shipRow.innerHTML = chips(
-      content.allShips.map((s) => s.id),
-      shipId,
-      (id) => id.toUpperCase(),
-      (id) => content.ships.get(id)?.desc,
-    );
-    this.loadoutRow.innerHTML = chips(
-      content.allLoadouts.map((l) => l.id),
-      loadoutId,
-      (id) => id.toUpperCase(),
-      (id) => content.allLoadouts.find((l) => l.id === id)?.desc,
-    );
+  /** Highlight the chosen hull on the title hangar row. */
+  setHangar(shipId: string): void {
+    this.shipRow.innerHTML = content.allShips
+      .map((s) => {
+        const sel = s.id === shipId ? ' selected' : '';
+        return `<span class="diff-chip${sel}" title="${s.desc}">${s.id.toUpperCase()}</span>`;
+      })
+      .join('');
   }
 
   /** Highlight the chosen challenge mode on the title. */

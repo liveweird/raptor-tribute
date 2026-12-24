@@ -12,7 +12,6 @@ const CONFIG: OnlineConfig = {
   difficultyId: 'pilot',
   challengeId: 'standard',
   shipId: 'allrounder',
-  loadoutId: 'standard',
 };
 
 class FakeSession implements RelaySession {
@@ -68,7 +67,6 @@ function setup() {
       difficultyId: CONFIG.difficultyId,
       challengeId: CONFIG.challengeId,
       shipId: CONFIG.shipId,
-      loadoutId: CONFIG.loadoutId,
     }),
     stateIsOnline: vi.fn(() => true),
   };

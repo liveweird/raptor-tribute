@@ -44,7 +44,7 @@ export interface OnlineHooks {
   /** Apply a shared command locally; false when illegal in this state. */
   applyAction(action: OnlineAction): boolean;
   /** Current title-screen picks, used to build a hosted run's config. */
-  getConfig(): { difficultyId: string; challengeId: string; shipId: string; loadoutId: string };
+  getConfig(): { difficultyId: string; challengeId: string; shipId: string };
   /** The Game's state, checked before accepting a guest `start`. */
   stateIsOnline(): boolean;
 }
