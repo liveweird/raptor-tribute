@@ -49,6 +49,8 @@ export class ActorView {
   private beams: BeamSlot[] = [];
   /** Telegraphed enemy laser corridors (warning line, then beam). */
   private enemyBeams: BeamSlot[] = [];
+  /** Green tether lines for repair drones. */
+  private tethers: THREE.Line[] = [];
   /** Orbiting companion drones (Missile Drones draft). */
   private drones: THREE.Mesh[] = [];
   private t = 0;
@@ -103,6 +105,17 @@ export class ActorView {
     };
     for (let i = 0; i < BEAM_CAP; i++) this.beams.push(makeBeamSlot());
     for (let i = 0; i < ENEMY_BEAM_CAP; i++) this.enemyBeams.push(makeBeamSlot());
+    for (let i = 0; i < 6; i++) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
+      const line = new THREE.Line(
+        geo,
+        new THREE.LineBasicMaterial({ color: 0x3ddc84, transparent: true, opacity: 0.8 }),
+      );
+      line.visible = false;
+      scene.add(line);
+      this.tethers.push(line);
+    }
     const droneGeo = new THREE.OctahedronGeometry(0.16, 0);
     for (let i = 0; i < DRONE_CAP; i++) {
       const mat = new THREE.MeshBasicMaterial({ color: 0x7efad9, toneMapped: false });
@@ -255,6 +268,35 @@ export class ActorView {
       }
     };
 
+    // Repair drones: green tether to the nearest damaged neighbour.
+    for (let i = 0; i < this.tethers.length; i++) this.tethers[i]!.visible = false;
+    let tetherUsed = 0;
+    for (const e of world.enemies) {
+      if (e.dead || !e.def.repair || tetherUsed >= this.tethers.length) continue;
+      let best: (typeof world.enemies)[number] | null = null;
+      let bestD = e.def.repair.range ** 2;
+      for (const other of world.enemies) {
+        if (other === e || other.dead || other.hp >= other.maxHp) continue;
+        const d = (other.x - e.x) ** 2 + (other.z - e.z) ** 2;
+        if (d < bestD) {
+          bestD = d;
+          best = other;
+        }
+      }
+      if (!best) continue;
+      const line = this.tethers[tetherUsed++]!;
+      const pos = line.geometry.attributes.position as THREE.BufferAttribute;
+      pos.setXYZ(0, e.x, SHIP_Y, e.z);
+      pos.setXYZ(1, best.x, SHIP_Y, best.z);
+      pos.needsUpdate = true;
+      line.visible = true;
+    }
+    // Kamikaze telegraph: blink while still in the approach delay.
+    for (const e of world.enemies) {
+      if (e.def.pattern.kind !== 'charge' || e.charging) continue;
+      const slot = this.live.get(e.id);
+      if (slot) slot.visual.group.visible = Math.floor(this.t * 6) % 2 === 0;
+    }
     // Frozen enemies flash an icy tint (Cryo Rounds draft).
     const ICE = '#9be8ff';
     track(
@@ -476,5 +518,6 @@ export class ActorView {
       s.core.visible = false;
     }
     for (const d of this.drones) d.visible = false;
+    for (const t of this.tethers) t.visible = false;
   }
 }

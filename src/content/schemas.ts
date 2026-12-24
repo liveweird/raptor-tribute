@@ -170,6 +170,13 @@ const ZigzagPatternSchema = z.object({
   /** Seconds for one full left-right cycle. */
   period: z.number().positive(),
 });
+const StrafePatternSchema = z.object({
+  kind: z.literal('strafe'),
+  /** Lateral slide amplitude, units. */
+  amp: z.number().positive(),
+  /** Seconds for one slide across and back. */
+  period: z.number().positive(),
+});
 const Figure8PatternSchema = z.object({
   kind: z.literal('figure8'),
   ampX: z.number().positive(),
@@ -186,6 +193,7 @@ export const MovePatternSchema = z.discriminatedUnion('kind', [
   SplinePatternSchema,
   ZigzagPatternSchema,
   Figure8PatternSchema,
+  StrafePatternSchema,
 ]);
 export type MovePattern = z.infer<typeof MovePatternSchema>;
 
@@ -325,6 +333,11 @@ export const EnemySchema = z.object({
   aimed: z.boolean().default(false),
   /** Seconds of spawn armor: hits ricochet (no damage) until it expires. */
   armor: z.number().min(0).default(0),
+  /** Directional front energy shield: frontal hits hit the shield pool,
+   *  flank/rear hits bypass it entirely. */
+  frontShield: z.boolean().default(false),
+  /** Repair drone: tether to a damaged neighbour and restore its hull. */
+  repair: z.object({ range: z.number().positive(), rate: z.number().positive() }).optional(),
   /** Rotating pinwheel: fire `arms` bullets in a ring whose offset spins. */
   spiral: z.object({ arms: z.number().int().min(3).max(12), spin: z.number() }).optional(),
   /** Telegraphed laser: warning line, then a deadly corridor. */

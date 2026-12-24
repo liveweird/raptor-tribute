@@ -211,6 +211,19 @@ export function movePatterned(
       mover.aimAngle = Math.atan2(speed, pattern.amp * (4 / pattern.period) * slope);
       break;
     }
+    case 'strafe': {
+      // Slide horizontally across the field, then retreat back up-field.
+      const cycle = mover.t % (pattern.period * 2);
+      const ph = cycle / pattern.period;
+      const tri = ph < 1 ? -1 + 2 * ph : 1 - 2 * (ph - 1); // -1..1..-1
+      mover.x = mover.baseX + pattern.amp * tri;
+      mover.z += (ph < 1 ? speed * 0.35 : -speed * 0.55) * dt;
+      mover.aimAngle = Math.atan2(
+        ph < 1 ? speed * 0.35 : -speed * 0.55,
+        ((pattern.amp * 2) / pattern.period) * (ph < 1 ? 1 : -1),
+      );
+      break;
+    }
     case 'figure8': {
       // A Lissajous figure traced while the whole body drifts down-field.
       mover.baseZ += speed * 0.75 * dt;

@@ -154,7 +154,23 @@ function collideStandard(world: World, bullet: Bullet): void {
     }
 
     if (!circlesOverlap(bullet, bullet.radius, e, e.def.radius)) continue;
-    const dealt = damageEnemy(world, e, bullet.damage, bullet.shieldPierce);
+    // Directional front shield: rounds arriving from the player side
+    // (bullet below the enemy) chew the shield pool while it is up;
+    // flank/rear rounds bypass it entirely.
+    if (e.def.frontShield && e.shield > 0 && bullet.z > e.z && bullet.shieldPierce <= 0) {
+      e.shield = Math.max(0, e.shield - bullet.damage);
+      e.shieldDelay = e.def.shieldRegenDelay;
+      e.flash = 0.12;
+      world.events.push({ t: 'shieldHit', x: e.x, z: e.z, color: bullet.color });
+      bullet.dead = true;
+      break;
+    }
+    const dealt = damageEnemy(
+      world,
+      e,
+      bullet.damage,
+      e.def.frontShield && bullet.z <= e.z ? bullet.damage : bullet.shieldPierce,
+    );
     world.events.push({
       t: 'hit',
       x: bullet.x,

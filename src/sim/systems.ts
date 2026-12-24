@@ -535,6 +535,20 @@ export function stepEnemies(world: World, dt: number): void {
       if (e.z > b.maxZ + 6) e.dead = true;
       continue;
     }
+    // Repair drones tether to the nearest damaged neighbour and heal it.
+    if (e.def.repair) {
+      let best: EnemyEntity | null = null;
+      let bestD = e.def.repair.range ** 2;
+      for (const other of world.enemies) {
+        if (other === e || other.dead || other.hp >= other.maxHp) continue;
+        const d = (other.x - e.x) ** 2 + (other.z - e.z) ** 2;
+        if (d < bestD) {
+          bestD = d;
+          best = other;
+        }
+      }
+      if (best) best.hp = Math.min(best.maxHp, best.hp + e.def.repair.rate * dt);
+    }
     stepSegments(world, e, dt);
 
     // Segmented mobs shoot from their gun pieces, not a body gun.
