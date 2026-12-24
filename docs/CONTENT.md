@@ -1,5 +1,7 @@
 # Content — adding biomes, ships, weapons, enemies and bosses
 
+For the full numeric reference (every weapon, draft and power-up), see [REFERENCE.md](./REFERENCE.md).
+
 All game content is **data**. Every entry lives in `src/content/data/`,
 is parsed by a Zod schema in `src/content/schemas.ts`, and is
 cross-referenced at load time by `src/content/registry.ts`. A bad entry
@@ -12,7 +14,7 @@ Rules of thumb:
 - **ids** are lowercase `snake_case`, unique per registry.
 - **colors** are `#rrggbb`.
 - **Order matters** for title-screen selectors (`allDifficulties`,
-  `allShips`, `allLoadouts`, `allChallenges`, `allPowerUps`).
+  `allShips`, `allChallenges`, `allPowerUps`).
 - **`mesh` is a stringly-typed key** into `buildActorVisual()` in
   `src/render/ships.ts`. There is no compile-time check: a typo renders
   as a fallback prism, not an error. Known keys: `interceptor`,

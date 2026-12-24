@@ -1,11 +1,9 @@
 import { PowerUpSchema, type PowerUp } from '../schemas';
 
 /**
- * Triggerable power-ups. Collected as charges from 'powerup' pickups and
- * loosed with the power key (Space) — the sim activates the highest
- * priority charge the ship is carrying (field → bomb → cloak → ray).
- *
- * `duration` is seconds of effect; 0 means the charge detonates on use.
+ * Power-ups fire immediately on pickup (see applyPowerUpOnPickup in
+ * sim/systems.ts) — there are no carried charges. `duration` is seconds
+ * of effect; 0 means the effect detonates on pickup.
  */
 export const POWERUPS: PowerUp[] = [
   {

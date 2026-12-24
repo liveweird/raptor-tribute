@@ -23,8 +23,6 @@ Done items get removed (history lives in CHANGELOG / git tags).
 
 ## Docs
 
-- [new] Reference doc (`docs/REFERENCE.md`): every weapon (kind, behavior, damage, fire rate, speed, life, hp, pierce/shieldPierce, homing/homingRange, burn/poison fields, beam energy, alt-fire, colour, how it works), every roguelite draft (stat, per/per2 per tier, maxTier, how `computeStats` applies it), and every power-up (duration, how it fires on pickup). Generate from the parsed registries so numbers can't drift; link it from `docs/CONTENT.md`.
-
 ## Parked
 
 - [parked] (empty — owner parks items here)
