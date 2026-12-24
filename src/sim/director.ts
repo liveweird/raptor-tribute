@@ -321,6 +321,11 @@ export function startMission(world: World): void {
       p.beamCooldowns[weapon.id] = 0;
     }
     p.shieldT = 0; // temporary buffs do not carry between missions
+    p.shieldBoostT = 0;
+    p.magnetT = 0;
+    p.hyperT = 0;
+    p.bountyT = 0;
+    p.scrapShieldT = 0;
     p.speedT = 0;
     p.rayT = 0;
     p.cloakT = 0;

@@ -376,6 +376,12 @@ export interface PlayerEntity {
   altActive: boolean;
   /** Regenerating shield pool (Aegis Matrix draft); 0 without the draft. */
   shield: number;
+  /** Timed power-up timers (seconds remaining). */
+  shieldBoostT: number;
+  magnetT: number;
+  hyperT: number;
+  bountyT: number;
+  scrapShieldT: number;
   /** Countdown to shield regen resuming after the last hit. */
   shieldDelay: number;
   /** Companion-dron missile salvo timer. */
@@ -584,6 +590,11 @@ export function addPlayer(world: World, playerId: string, shipId: string): Playe
     altActive: false,
     shield: 0,
     shieldDelay: 0,
+    shieldBoostT: 0,
+    magnetT: 0,
+    hyperT: 0,
+    bountyT: 0,
+    scrapShieldT: 0,
     companionTimer: 0,
     credits: 0,
   };

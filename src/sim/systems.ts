@@ -69,8 +69,18 @@ export function stepPlayers(world: World, dt: number, inputs: Record<string, Inp
       iz /= len;
     }
 
-    p.vx = damp(p.vx, ix * p.stats.speed * (p.speedT > 0 ? SPEED_MULT : 1), PLAYER_K, dt);
-    p.vz = damp(p.vz, iz * p.stats.speed * (p.speedT > 0 ? SPEED_MULT : 1), PLAYER_K, dt);
+    p.vx = damp(
+      p.vx,
+      ix * p.stats.speed * (p.speedT > 0 ? SPEED_MULT : 1) * (p.hyperT > 0 ? 2 : 1),
+      PLAYER_K,
+      dt,
+    );
+    p.vz = damp(
+      p.vz,
+      iz * p.stats.speed * (p.speedT > 0 ? SPEED_MULT : 1) * (p.hyperT > 0 ? 2 : 1),
+      PLAYER_K,
+      dt,
+    );
     const r = p.ship.radius;
     p.x = clamp(p.x + p.vx * dt, b.minX + r, b.maxX - r);
     p.z = clamp(p.z + p.vz * dt, b.minZ + 2, b.maxZ - r);
@@ -78,6 +88,11 @@ export function stepPlayers(world: World, dt: number, inputs: Record<string, Inp
     p.invuln = Math.max(0, p.invuln - dt);
     p.flash = Math.max(0, p.flash - dt);
     p.shieldT = Math.max(0, p.shieldT - dt);
+    p.shieldBoostT = Math.max(0, p.shieldBoostT - dt);
+    p.magnetT = Math.max(0, p.magnetT - dt);
+    p.hyperT = Math.max(0, p.hyperT - dt);
+    p.bountyT = Math.max(0, p.bountyT - dt);
+    p.scrapShieldT = Math.max(0, p.scrapShieldT - dt);
     p.speedT = Math.max(0, p.speedT - dt);
     p.rayT = Math.max(0, p.rayT - dt);
     p.cloakT = Math.max(0, p.cloakT - dt);
@@ -151,7 +166,8 @@ export function stepPlayers(world: World, dt: number, inputs: Record<string, Inp
         spreadAdd: alt?.spread,
         sizeMult: alt?.size,
       });
-      p.cooldowns[wid] = 1 / (weapon.fireRate * p.stats.fireRateMult * altRate);
+      p.cooldowns[wid] =
+        1 / (weapon.fireRate * p.stats.fireRateMult * altRate * (p.hyperT > 0 ? 2 : 1));
     }
 
     // Prism Lance power-up: a temporary sustained corridor while it burns.
@@ -198,11 +214,16 @@ export function stepPlayers(world: World, dt: number, inputs: Record<string, Inp
       }
     }
 
-    // Aegis pool: regen resumes after a quiet period.
-    if (p.stats.shieldMax > 0) {
+    // Aegis pool: regen resumes after a quiet period. The regenerating
+    // energy shield power-up grants a temporary 30-point pool at 10/s.
+    const shieldMaxEff = p.shieldBoostT > 0 ? Math.max(p.stats.shieldMax, 30) : p.stats.shieldMax;
+    if (shieldMaxEff > 0) {
       p.shieldDelay = Math.max(0, p.shieldDelay - dt);
-      if (p.shieldDelay <= 0 && p.shield < p.stats.shieldMax) {
-        p.shield = Math.min(p.stats.shieldMax, p.shield + p.stats.shieldRegen * dt);
+      if (p.shieldDelay <= 0 && p.shield < shieldMaxEff) {
+        p.shield = Math.min(
+          shieldMaxEff,
+          p.shield + (p.shieldBoostT > 0 ? 10 : p.stats.shieldRegen) * dt,
+        );
       }
     }
   }
@@ -303,14 +324,53 @@ function stepBeam(
 export function applyPowerUpOnPickup(world: World, p: PlayerEntity, id: string): boolean {
   const pu = content.powerUps.get(id);
   if (!pu) return false;
-  if (pu.id === 'bomb') {
-    detonateBomb(world, p);
-  } else {
-    if (pu.id === 'ray') p.rayT = pu.duration;
-    else if (pu.id === 'field') p.shieldT = pu.duration;
-    else if (pu.id === 'cloak') p.cloakT = pu.duration;
-    world.events.push({ t: 'powerUp', x: p.x, z: p.z, powerUpId: pu.id });
+  switch (pu.id) {
+    case 'bomb':
+      detonateBomb(world, p);
+      break;
+    case 'emp': {
+      // Screen-clearing shockwave: enemy fire vaporizes into score gems.
+      const cleared = world.eBullets.length;
+      for (const b of world.eBullets) b.dead = true;
+      world.run.score += cleared * 25;
+      world.hitStop = Math.max(world.hitStop, 0.2);
+      break;
+    }
+    case 'repair':
+      if (p.hull >= p.maxHull) world.run.score += 500;
+      else p.hull = Math.min(p.maxHull, p.hull + Math.round(p.maxHull * 0.4));
+      break;
+    case 'phase':
+      p.invuln = Math.max(p.invuln, pu.duration);
+      break;
+    case 'regen_shield':
+      p.shieldBoostT = pu.duration;
+      break;
+    case 'magnet':
+      p.magnetT = pu.duration;
+      break;
+    case 'hyper':
+      p.hyperT = pu.duration;
+      break;
+    case 'bounty':
+      p.bountyT = pu.duration;
+      break;
+    case 'scrap_shield':
+      p.scrapShieldT = pu.duration;
+      break;
+    case 'ray':
+      p.rayT = pu.duration;
+      break;
+    case 'field':
+      p.shieldT = pu.duration;
+      break;
+    case 'cloak':
+      p.cloakT = pu.duration;
+      break;
+    default:
+      break;
   }
+  world.events.push({ t: 'powerUp', x: p.x, z: p.z, powerUpId: pu.id });
   return true;
 }
 

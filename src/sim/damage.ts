@@ -47,6 +47,7 @@ export function hurtPlayer(world: World, p: PlayerEntity, damage: number): void 
     if (damage <= 0) return;
   }
   p.hull -= damage;
+  p.bountyT = 0; // taking a hit breaks the bounty multiplier
   p.flash = 0.25;
   p.invuln = INVULN_ON_HIT;
   world.events.push({ t: 'playerHurt', x: p.x, z: p.z });
@@ -92,8 +93,9 @@ export function killEnemy(world: World, e: EnemyEntity): void {
   // Kill chain: kills inside the window stack the score multiplier.
   world.run.comboCount = world.run.comboT > 0 ? world.run.comboCount + 1 : 1;
   world.run.comboT = COMBO_WINDOW;
+  const bounty = world.players.some((pl) => pl.bountyT > 0) ? 2 : 1;
   world.run.score += Math.round(
-    e.def.score * comboMult(world.run.comboCount) * world.challenge.score,
+    e.def.score * comboMult(world.run.comboCount) * world.challenge.score * bounty,
   );
   grantXp(world, e.def.score);
   world.events.push({

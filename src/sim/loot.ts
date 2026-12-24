@@ -114,7 +114,7 @@ export function stepPickups(world: World, dt: number): void {
     let bestD = Infinity;
     for (const p of world.players) {
       if (!p.alive) continue;
-      const reach = MAGNET_BASE + p.stats.magnet;
+      const reach = MAGNET_BASE + p.stats.magnet + (p.magnetT > 0 ? 8 : 0);
       const rSq = reach * reach;
       const d = (p.x - pk.x) ** 2 + (p.z - pk.z) ** 2;
       if (d < rSq && d < bestD) {
@@ -145,7 +145,10 @@ export function stepPickups(world: World, dt: number): void {
       switch (pk.kind) {
         case 'credit':
           // Split wallets: the seat that collects keeps the credits.
-          p.credits += pk.value;
+          p.credits += p.bountyT > 0 ? pk.value * 2 : pk.value;
+          if (p.scrapShieldT > 0 && p.shield < shieldCap(p)) {
+            p.shield = Math.min(shieldCap(p), p.shield + 1);
+          }
           break;
         case 'repair':
           p.hull = Math.min(p.maxHull, p.hull + pk.value);
