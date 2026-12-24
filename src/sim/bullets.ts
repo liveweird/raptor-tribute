@@ -65,6 +65,14 @@ export function stepBullets(world: World, dt: number): void {
         continue;
       }
 
+      // Shockwave rings expand in place; the ring front is `size`.
+      if (behavior === 'shockwave') {
+        bullet.size += dt * 13;
+        bullet.radius = bullet.size;
+        bullet.life -= dt;
+        if (bullet.life <= 0) bullet.dead = true;
+        continue;
+      }
       // Mines decelerate to a hover once thrown (either side).
       if (behavior === 'mine') {
         const drag = Math.exp(-2.6 * dt);

@@ -92,6 +92,11 @@ export function spawnEnemy(world: World, def: Enemy, x: number, z: number, scale
     burnTick: 0,
     freezeT: 0,
     frostTick: FROST_TICK,
+    spiralAngle: 0,
+    spiralTimer: 0.6,
+    laserPhase: 0,
+    laserT: 0,
+    laserTick: 0,
     segments,
     dead: false,
   };

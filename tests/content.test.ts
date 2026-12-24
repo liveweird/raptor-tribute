@@ -80,8 +80,10 @@ describe('content registry', () => {
   });
 
   it('no enemy, segment, or boss phase is armed with a beam weapon', () => {
-    // spawnVolley drops beam volleys, so a beam gun would never fire.
+    // spawnVolley drops beam volleys, so a beam gun would never fire —
+    // except telegraphed-laser enemies, which run their own state machine.
     for (const e of content.enemies.values()) {
+      if (e.laser) continue;
       expect(content.weapons.get(e.weapon ?? '')?.kind ?? 'bullet', e.id).not.toBe('beam');
       for (const s of e.segments) {
         expect(content.weapons.get(s.weapon ?? '')?.kind ?? 'bullet', `${e.id} segment`).not.toBe(

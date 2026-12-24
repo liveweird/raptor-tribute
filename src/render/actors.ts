@@ -12,6 +12,7 @@ const SHIP_Y = 0.55;
 // Enough for every enemy plus the boss and spawn-armor telegraphs.
 const SHIELD_CAP = 48;
 const BEAM_CAP = 4;
+const ENEMY_BEAM_CAP = 4;
 const DRONE_CAP = 8;
 
 interface Slot {
@@ -46,6 +47,8 @@ export class ActorView {
   private fields: ShieldSlot[] = [];
   /** Sustained-beam corridors, one per player seat. */
   private beams: BeamSlot[] = [];
+  /** Telegraphed enemy laser corridors (warning line, then beam). */
+  private enemyBeams: BeamSlot[] = [];
   /** Orbiting companion drones (Missile Drones draft). */
   private drones: THREE.Mesh[] = [];
   private t = 0;
@@ -69,7 +72,7 @@ export class ActorView {
       this.shields.push({ mesh, mat });
     }
     const beamGeo = new THREE.PlaneGeometry(1, 1);
-    for (let i = 0; i < BEAM_CAP; i++) {
+    const makeBeamSlot = (): BeamSlot => {
       const mat = new THREE.MeshBasicMaterial({
         color: 0xffffff,
         transparent: true,
@@ -80,7 +83,7 @@ export class ActorView {
         toneMapped: false,
       });
       const mesh = new THREE.Mesh(beamGeo, mat);
-      mesh.rotation.x = -Math.PI / 2; // lie flat over the play field
+      mesh.rotation.x = -Math.PI / 2;
       mesh.visible = false;
       scene.add(mesh);
       const coreMat = new THREE.MeshBasicMaterial({
@@ -96,8 +99,10 @@ export class ActorView {
       core.rotation.x = -Math.PI / 2;
       core.visible = false;
       scene.add(core);
-      this.beams.push({ mesh, mat, core, coreMat });
-    }
+      return { mesh, mat, core, coreMat };
+    };
+    for (let i = 0; i < BEAM_CAP; i++) this.beams.push(makeBeamSlot());
+    for (let i = 0; i < ENEMY_BEAM_CAP; i++) this.enemyBeams.push(makeBeamSlot());
     const droneGeo = new THREE.OctahedronGeometry(0.16, 0);
     for (let i = 0; i < DRONE_CAP; i++) {
       const mat = new THREE.MeshBasicMaterial({ color: 0x7efad9, toneMapped: false });
@@ -393,6 +398,33 @@ export class ActorView {
       this.beams[i]!.mesh.visible = false;
       this.beams[i]!.core.visible = false;
     }
+    // Enemy telegraphed lasers: thin warning line, then a deadly corridor.
+    let eUsed = 0;
+    const bottom = world.bounds.maxZ + 2;
+    for (const e of world.enemies) {
+      if (e.dead || e.laserPhase === 0 || eUsed >= ENEMY_BEAM_CAP) continue;
+      const weapon = content.weapons.get(e.def.weapon ?? '');
+      if (!weapon) continue;
+      const s = this.enemyBeams[eUsed++]!;
+      const ex = interpPos(e.px, e.x, alpha);
+      const ez = interpPos(e.pz, e.z, alpha);
+      const length = Math.max(0.5, bottom - ez);
+      const warn = e.laserPhase === 1;
+      s.mat.color.set(weapon.color);
+      s.mat.opacity = warn ? 0.3 + 0.15 * Math.sin(this.t * 20) : 0.85;
+      s.mesh.visible = true;
+      s.mesh.position.set(ex, SHIP_Y + 0.05, ez + length / 2);
+      s.mesh.scale.set(weapon.size * 2, length, 1);
+      s.coreMat.color.set(weapon.color);
+      s.coreMat.opacity = warn ? 0.4 : 0.95;
+      s.core.visible = true;
+      s.core.position.set(ex, SHIP_Y + 0.06, ez + length / 2);
+      s.core.scale.set(weapon.size * 0.5, length, 1);
+    }
+    for (let i = eUsed; i < ENEMY_BEAM_CAP; i++) {
+      this.enemyBeams[i]!.mesh.visible = false;
+      this.enemyBeams[i]!.core.visible = false;
+    }
   }
 
   /** Blue shield bubbles and armor telegraphs over protected entities. */
@@ -439,7 +471,7 @@ export class ActorView {
     this.playerViews.clear();
     for (const s of this.shields) s.mesh.visible = false;
     for (const s of this.fields) s.mesh.visible = false;
-    for (const s of this.beams) {
+    for (const s of [...this.beams, ...this.enemyBeams]) {
       s.mesh.visible = false;
       s.core.visible = false;
     }

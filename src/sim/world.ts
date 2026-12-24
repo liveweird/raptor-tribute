@@ -115,7 +115,7 @@ export const MAX_ENEMIES = 32;
 export const MAX_PROPS = 16;
 /** The only replayable simulation rules version. A bump drops the
  *  previous ruleset: older traces are rejected, never mis-replayed. */
-export const SIM_RULES_VERSION = 10;
+export const SIM_RULES_VERSION = 11;
 
 export interface Bullet {
   x: number;
@@ -230,6 +230,13 @@ export interface EnemyEntity {
   armor: number;
   /** Seconds until the overhead health bar fades; refreshed on every hit. */
   hpBar: number;
+  /** Spiral emitter: ring offset and fire countdown. */
+  spiralAngle: number;
+  spiralTimer: number;
+  /** Telegraphed laser: 0 idle, 1 warning, 2 beam; laserT counts down. */
+  laserPhase: number;
+  laserT: number;
+  laserTick: number;
   /** Active poison (Venom Rounds draft): dps and seconds remaining. */
   poisonDps: number;
   poisonT: number;

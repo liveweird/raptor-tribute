@@ -12,11 +12,18 @@ export const MISSIONS: Mission[] = [
     boss: 'iron_talon',
     waves: [
       { at: 2, spawns: [{ enemy: 'wasp', count: 6, formation: 'line' }] },
-      { at: 10, spawns: [{ enemy: 'sidewinder', count: 4, formation: 'random' }] },
+      {
+        at: 10,
+        spawns: [
+          { enemy: 'sidewinder', count: 4, formation: 'random' },
+          { enemy: 'orbweaver', count: 2, formation: 'random' },
+        ],
+      },
       {
         at: 18,
         spawns: [
           { enemy: 'wasp', count: 8, formation: 'vee' },
+          { enemy: 'flakship', count: 1, formation: 'random' },
           { enemy: 'sidewinder', count: 2, formation: 'random' },
           { enemy: 'sentry', count: 3, formation: 'random' },
           { enemy: 'hellstorm', count: 1, formation: 'random' },
@@ -51,6 +58,7 @@ export const MISSIONS: Mission[] = [
           { enemy: 'sentry', count: 2, formation: 'random' },
           { enemy: 'hellstorm', count: 2, formation: 'random' },
           { enemy: 'hornet', count: 1, formation: 'random' },
+          { enemy: 'pinwheel', count: 1, formation: 'random' },
           { enemy: 'centipede', count: 1, formation: 'random' },
         ],
       },
@@ -190,6 +198,7 @@ export const MISSIONS: Mission[] = [
         at: 39,
         spawns: [
           { enemy: 'hornet', count: 4, formation: 'vee' },
+          { enemy: 'bulwark_ring', count: 1, formation: 'random' },
           { enemy: 'bulwark', count: 2, formation: 'random' },
           { enemy: 'centipede', count: 1, formation: 'random' },
           { enemy: 'sidewinder', count: 4, formation: 'random' },
@@ -363,6 +372,7 @@ export const MISSIONS: Mission[] = [
         at: 34,
         spawns: [
           { enemy: 'lancer', count: 2, formation: 'vee' },
+          { enemy: 'sniper', count: 1, formation: 'random' },
           { enemy: 'warden', count: 1, formation: 'random' },
         ],
       },

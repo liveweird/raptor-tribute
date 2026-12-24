@@ -31,6 +31,7 @@ export const WeaponBehavior = z.enum([
   'boomerang',
   'bounce',
   'orbit',
+  'shockwave',
 ]);
 
 /**
@@ -324,6 +325,10 @@ export const EnemySchema = z.object({
   aimed: z.boolean().default(false),
   /** Seconds of spawn armor: hits ricochet (no damage) until it expires. */
   armor: z.number().min(0).default(0),
+  /** Rotating pinwheel: fire `arms` bullets in a ring whose offset spins. */
+  spiral: z.object({ arms: z.number().int().min(3).max(12), spin: z.number() }).optional(),
+  /** Telegraphed laser: warning line, then a deadly corridor. */
+  laser: z.object({ warn: z.number().positive(), beam: z.number().positive() }).optional(),
   mesh: z.string().min(1),
   color: Color,
   drops: z.array(DropSchema).default([]),

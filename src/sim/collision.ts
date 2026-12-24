@@ -218,6 +218,18 @@ function collideStandard(world: World, bullet: Bullet): void {
 
 /** Enemy fire: special behaviors, then cover, then the players. */
 function collideEnemyBullet(world: World, bullet: Bullet): void {
+  // Shockwave rings scorch players standing on the expanding front.
+  if (behaviorOf(bullet) === 'shockwave') {
+    for (const [seat, p] of world.players.entries()) {
+      if (!p.alive || p.invuln > 0 || bullet.hit.includes(seat)) continue;
+      const d = Math.hypot(p.x - bullet.x, p.z - bullet.z);
+      if (Math.abs(d - bullet.size) <= 0.7 + p.ship.radius * 0.5) {
+        bullet.hit.push(seat);
+        hurtPlayer(world, p, bullet.damage);
+      }
+    }
+    return;
+  }
   // CPU mines fuse on the players exactly like the player's fuse on enemies.
   if (behaviorOf(bullet) === 'mine') {
     collideMine(world, bullet);

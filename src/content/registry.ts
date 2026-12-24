@@ -166,7 +166,8 @@ function validateCrossReferences(): void {
   }
   for (const e of ENEMIES) {
     requireRef('enemy', `weapon of ${e.id}`, e.weapon, weaponById);
-    noBeam('enemy', `weapon of ${e.id}`, e.weapon);
+    // A beam weapon is legal on an enemy only via the telegraphed-laser state.
+    if (!e.laser) noBeam('enemy', `weapon of ${e.id}`, e.weapon);
     if (e.weapon && e.fireRate === undefined) fail('enemy', `${e.id} has a weapon but no fireRate`);
     for (const s of e.segments) {
       requireRef('enemy', `segment weapon of ${e.id}`, s.weapon, weaponById);

@@ -543,7 +543,57 @@ export function stepEnemies(world: World, dt: number): void {
       continue;
     }
 
-    if (e.def.weapon && e.def.fireRate) {
+    if (e.def.spiral && e.def.weapon && e.def.fireRate) {
+      // Pinwheel: a rotating ring of slow orbs — rhythmic dodging corridors.
+      const weapon = content.weapons.get(e.def.weapon);
+      e.spiralAngle += e.def.spiral.spin * dt;
+      e.spiralTimer -= dt;
+      if (weapon && e.spiralTimer <= 0 && e.z > b.minZ - 1 && e.z < b.maxZ) {
+        spawnRing(world, e.x, e.z, e.def.spiral.arms, e.spiralAngle, weapon, 'enemy');
+        e.spiralTimer = 1 / (e.def.fireRate * world.difficulty.fireRate);
+      }
+    } else if (e.def.laser && e.def.weapon) {
+      // Telegraphed laser: warning line locks, then a deadly corridor.
+      const weapon = content.weapons.get(e.def.weapon);
+      const onScreen = e.z > b.minZ - 1 && e.z < b.maxZ;
+      if (e.laserPhase === 0) {
+        e.fireTimer -= dt;
+        if (weapon && onScreen && e.fireTimer <= 0) {
+          e.laserPhase = 1;
+          e.laserT = e.def.laser.warn;
+        }
+      } else if (e.laserPhase === 1) {
+        e.laserT -= dt;
+        if (e.laserT <= 0) {
+          e.laserPhase = 2;
+          e.laserT = e.def.laser.beam;
+          e.laserTick = 0;
+        }
+      } else {
+        e.laserT -= dt;
+        if (weapon) {
+          e.laserTick += dt;
+          const half = weapon.size + 0.3;
+          while (e.laserTick >= 0.1) {
+            e.laserTick -= 0.1;
+            for (const p of world.players) {
+              if (!p.alive || p.invuln > 0) continue;
+              if (
+                Math.abs(p.x - e.x) <= half + p.ship.radius &&
+                p.z > e.z - 1 &&
+                p.z < b.maxZ + 2
+              ) {
+                hurtPlayer(world, p, weapon.damage * (weapon.fireRate ?? 10) * 0.1);
+              }
+            }
+          }
+        }
+        if (e.laserT <= 0) {
+          e.laserPhase = 0;
+          e.fireTimer = 1 / (e.def.fireRate ?? 0.35);
+        }
+      }
+    } else if (e.def.weapon && e.def.fireRate) {
       stepBurst(
         world,
         e,

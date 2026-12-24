@@ -272,6 +272,13 @@ export function detonateProjectileBomb(world: World, bomb: Bullet): void {
 /** The nearest living ship to a point — orbiting drones tether to it. */
 
 export function flakArmed(world: World, flak: Bullet): boolean {
+  if (flak.owner === 'enemy') {
+    // Enemy flak arms on proximity to a living player.
+    return world.players.some(
+      (p) =>
+        p.alive && (p.x - flak.x) ** 2 + (p.z - flak.z) ** 2 <= (FLAK_TRIGGER + p.ship.radius) ** 2,
+    );
+  }
   for (const e of world.enemies) {
     if (e.dead) continue;
     if (aoeReachesEnemy(e, flak.x, flak.z, FLAK_TRIGGER)) return true;
@@ -295,7 +302,7 @@ export function detonateFlak(world: World, flak: Bullet): void {
     color: flak.color,
     damage: flak.damage,
     shieldPierce: flak.shieldPierce,
-    side: 'player',
+    side: flak.owner === 'enemy' ? 'enemy' : 'player',
     hitAt: 'blast',
     positiveOnly: true,
     hitsBoss: true,

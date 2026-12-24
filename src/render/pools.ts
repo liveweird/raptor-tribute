@@ -197,6 +197,15 @@ export class BulletPool {
         putMine(b, bx, bz);
         return;
       }
+      if (beh === 'shockwave') {
+        if (i >= BULLET_CAP) return;
+        _v.set(bx, 0.15, bz);
+        _m.compose(_v, _q.identity(), _s.set(b.size, 0.12, b.size));
+        this.mesh.setMatrixAt(i, _m);
+        this.mesh.setColorAt(i, _c.set(b.color));
+        i++;
+        return;
+      }
       if (content.weapons.get(b.weaponId)?.kind === 'laser') {
         putLaser(b, bx, bz);
         return;
