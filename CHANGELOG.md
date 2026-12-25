@@ -6,6 +6,8 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-26
+
 ### Added
 
 - A new set of 35 low-poly models for ships, enemies, bosses, props, and
