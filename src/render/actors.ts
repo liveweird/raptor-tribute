@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { content } from '../content/registry';
 import { interpPos } from '../core/math';
 import type { World } from '../sim/world';
+import { GltfModelCache } from './gltf';
 import { buildActorVisual, yawForAngle, type ActorVisual } from './ships';
 
 const SHIP_Y = 0.55;
@@ -36,7 +37,9 @@ interface BeamSlot {
 
 export class ActorView {
   private scene: THREE.Scene;
-  /** Pooled visuals by "kind|color". */
+  /** Imported glTF models (Blender edits); procedural build is the fallback. */
+  private models?: GltfModelCache | undefined;
+  /** Pooled visuals by kind, color, and source. */
   private free = new Map<string, ActorVisual[]>();
   /** Live views keyed by sim entity id. */
   private live = new Map<number, Slot>();
@@ -55,8 +58,9 @@ export class ActorView {
   private drones: THREE.Mesh[] = [];
   private t = 0;
 
-  constructor(scene: THREE.Scene) {
+  constructor(scene: THREE.Scene, models?: GltfModelCache) {
     this.scene = scene;
+    this.models = models;
     const geo = new THREE.IcosahedronGeometry(1, 1);
     for (let i = 0; i < SHIELD_CAP; i++) {
       const mat = new THREE.MeshBasicMaterial({
@@ -144,13 +148,17 @@ export class ActorView {
     }
   }
 
-  private acquire(kind: string, color: string): ActorVisual {
-    const key = `${kind}|${color}`;
+  private visualKey(kind: string, color: string): string {
+    // Keep procedural views in a separate pool so a late import can replace them.
+    return `${kind}|${color}|${this.models?.has(kind) ? 'gltf' : 'procedural'}`;
+  }
+
+  private acquire(key: string, kind: string, color: string): ActorVisual {
     const list = this.free.get(key);
     const visual =
       list?.pop() ??
       (() => {
-        const v = buildActorVisual(kind, color);
+        const v = this.models?.get(kind, color) ?? buildActorVisual(kind, color);
         this.scene.add(v.group);
         return v;
       })();
@@ -178,10 +186,8 @@ export class ActorView {
   ): void {
     visual.group.position.set(x, y, z);
     visual.group.rotation.set(0, yaw, 0);
-    if (flash > 0) {
-      for (const mat of visual.flashMats) {
-        mat.emissiveIntensity = (mat.userData.baseEmissive as number) + flash * 9;
-      }
+    for (const mat of visual.flashMats) {
+      mat.emissiveIntensity = (mat.userData.baseEmissive as number) + flash * 9;
     }
   }
 
@@ -201,11 +207,11 @@ export class ActorView {
     for (const [i, p] of world.players.entries()) {
       const px = interpPos(p.px, p.x, alpha);
       const pz = interpPos(p.pz, p.z, alpha);
-      const key = `${p.ship.mesh}|#aebfd0`;
+      const key = this.visualKey(p.ship.mesh, '#aebfd0');
       let slot = this.playerViews.get(p.id);
       if (!slot || slot.key !== key) {
         if (slot) this.release(slot);
-        slot = { key, visual: this.acquire(p.ship.mesh, '#aebfd0') };
+        slot = { key, visual: this.acquire(key, p.ship.mesh, '#aebfd0') };
         this.playerViews.set(p.id, slot);
       }
       const visual = slot.visual;
@@ -263,9 +269,10 @@ export class ActorView {
         let slot = this.live.get(e.id);
         const kind = kindOf(e);
         const color = colorOf(e);
-        if (!slot || slot.key !== `${kind}|${color}`) {
+        const key = this.visualKey(kind, color);
+        if (!slot || slot.key !== key) {
           if (slot) this.release(slot);
-          slot = { key: `${kind}|${color}`, visual: this.acquire(kind, color) };
+          slot = { key, visual: this.acquire(key, kind, color) };
           this.live.set(e.id, slot);
         }
         this.place(slot.visual, xOf(e), y(e), zOf(e), yawOf(e), flashOf(e));

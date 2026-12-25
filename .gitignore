@@ -1,5 +1,9 @@
 node_modules/
 dist/
 coverage/
+# Ship the game-ready assets and keep local Blender work files out of git.
+public/models/*
+!public/models/*.glb
+!public/models/manifest.json
 *.local
 .DS_Store

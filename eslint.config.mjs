@@ -37,6 +37,24 @@ export default tseslint.config(
     },
   },
   {
+    // Node tooling runs on Node globals, not DOM. (server/ declares its
+    // own /* global */ header, so it is left out here.)
+    files: ['tools/**/*.mjs'],
+    languageOptions: {
+      globals: {
+        Buffer: 'readonly',
+        console: 'readonly',
+        process: 'readonly',
+        setTimeout: 'readonly',
+        setInterval: 'readonly',
+        clearTimeout: 'readonly',
+        clearInterval: 'readonly',
+        fetch: 'readonly',
+        URL: 'readonly',
+      },
+    },
+  },
+  {
     files: ['**/*.ts'],
     rules: {
       // The sim is pure and explicit; occasional deliberate `any` is fine

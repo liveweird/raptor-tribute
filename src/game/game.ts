@@ -12,6 +12,7 @@ import { content } from '../content/registry';
 import { AudioEngine } from '../audio/audio';
 import { ActorView } from '../render/actors';
 import { Background } from '../render/background';
+import { GltfModelCache } from '../render/gltf';
 import { HealthBars } from '../render/healthbars';
 import { BulletPool } from '../render/pools';
 import { SceneRig } from '../render/renderer';
@@ -68,6 +69,8 @@ export class Game {
   private audio = new AudioEngine();
   private rig: SceneRig;
   private vfx: Vfx;
+  /** Imported glTF models loaded from models/ at startup. */
+  private models = new GltfModelCache();
   private actors: ActorView;
   private bullets: BulletPool;
   private healthbars: HealthBars;
@@ -104,7 +107,7 @@ export class Game {
     this.world = createWorld();
     this.rig = new SceneRig(container);
     this.vfx = new Vfx(this.rig.scene);
-    this.actors = new ActorView(this.rig.scene);
+    this.actors = new ActorView(this.rig.scene, this.models);
     this.bullets = new BulletPool(this.rig.scene);
     this.healthbars = new HealthBars(this.rig.scene, this.rig.camera);
     this.hud = new Hud(container);
@@ -207,6 +210,8 @@ export class Game {
   }
 
   start(): void {
+    // Models load alongside the first frames. Procedural views cover any misses.
+    void this.models.loadManifest(`${import.meta.env.BASE_URL}models/manifest.json`);
     this.last = performance.now();
     requestAnimationFrame(this.frame);
   }

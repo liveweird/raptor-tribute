@@ -6,6 +6,14 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+### Added
+
+- A new set of 35 low-poly models for ships, enemies, bosses, props, and
+  pickups, with distinct silhouettes, faction accents, and top-facing
+  pickup symbols. `npm run export:assets` exports Blender-editable GLBs
+  from the model sources. The game falls back to its procedural models
+  when a GLB is unavailable. See `docs/ASSETS.md` for the workflow.
+
 ## [0.52.0] - 2026-12-24
 
 ### Added

@@ -109,6 +109,7 @@ sim state + an event queue and never mutate the simulation.
 - `docs/DETERMINISM.md` — the fixed-timestep determinism policy and
   `SIM_RULES_VERSION` rules
 - `docs/RELEASE.md` — how a batch becomes a tagged GitHub release
+- `docs/ASSETS.md` — model sources, GLB exports, and the Blender editing workflow
 
 ## Quality gates
 
