@@ -184,14 +184,14 @@ describe('vulcan specializations', () => {
   });
 });
 describe('wild weapons', () => {
-  it('the railgun is an unshootable-down piercing round', () => {
+  it('the railgun is a destructible physical piercing round', () => {
     const world = freshWorld();
     disarm(world);
     const rail = content.weapons.get('railgun')!;
     spawnVolley(world, { x: 0, z: 0, angle: -Math.PI / 2, weapon: rail, owner: 'player' });
     const b = world.bullets[0]!;
     expect(b.pierceLeft).toBe(Number.POSITIVE_INFINITY); // punches through
-    expect(b.hp).toBe(0); // energy round: cannot be intercepted
+    expect(b.hp).toBe(1); // physical slug: opposing fire can intercept it
   });
 
   it('a piercing round damages the boss only once while overlapping', () => {

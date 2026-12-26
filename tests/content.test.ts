@@ -248,9 +248,15 @@ describe('content registry', () => {
 
   it('tunes shield piercing and finite beam energy', () => {
     expect(content.weapons.get('lance')!.shieldPierce).toBe(4);
-    expect(content.weapons.get('railgun')!.shieldPierce).toBe(12);
+    expect(content.weapons.get('railgun')).toMatchObject({
+      family: 'railgun',
+      shieldBypass: true,
+      hp: 1,
+    });
     expect(content.weapons.get('ray')).toMatchObject({
-      shieldPierce: 4,
+      shieldPierce: 0,
+      shieldDamageMult: 1.6,
+      hullDamageMult: 0.85,
       energy: 100,
       energyDrain: 40,
       energyRegen: 25,

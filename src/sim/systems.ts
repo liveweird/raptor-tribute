@@ -4,6 +4,7 @@
  */
 import { clamp, damp } from '../core/math';
 import { content } from '../content/registry';
+import { interceptBeamOrdnance } from './bullets';
 import { damageBoss, damageEnemyPart, damageProp, hurtPlayer } from './damage';
 import { bossIsTransitioning, moveBoss, movePatterned, nearestPlayerAngle } from './movement';
 import { rechargeShield } from './shields';
@@ -47,6 +48,8 @@ const PLAYER_K = 16;
 const BURST_GAP = 0.13;
 /** Beam damage chunks land this often (seconds) — keeps events sane. */
 const BEAM_TICK = 0.1;
+/** Legacy flat bypass carried by the temporary Prism Lance pickup. */
+const PRISM_LANCE_SHIELD_PIERCE = 4;
 const NAMED_PRIMARY_ALTS = new Set([
   'vulcan',
   'mining_laser',
@@ -342,17 +345,22 @@ function stepBeam(
   // energy remains an authored per-second drain and is never rate-scaled.
   const outputRate = p.stats.fireRateMult * rateMult * (p.hyperT > 0 ? 2 : 1);
   const chunk = weapon.damage * BEAM_TICK * p.stats.damageMult * outputRate;
-  const shieldPierce = weapon.shieldPierce + p.stats.shieldPierce;
+  const shieldPierce =
+    (prism ? PRISM_LANCE_SHIELD_PIERCE : weapon.shieldPierce) + p.stats.shieldPierce;
+  // The Prism Lance pickup borrows the ray corridor but not the equipped
+  // Prism Laser's authored shield/hull profile.
+  const damageProfile = prism ? undefined : weapon;
   const half = halfWidth;
+  interceptBeamOrdnance(world, 'player', p.x, world.bounds.minZ, p.z, half);
   for (const e of world.enemies) {
     if (e.dead || e.z > p.z) continue; // the beam only cuts up-field
     if (Math.abs(e.x - p.x) > half + e.def.radius) continue;
-    const dealt = damageEnemyPart(world, e, chunk, shieldPierce);
+    const dealt = damageEnemyPart(world, e, chunk, shieldPierce, damageProfile);
     world.events.push({ t: 'hit', x: e.x, z: e.z, color: weapon.color, target: 'enemy', dealt });
   }
   const boss = world.boss;
   if (boss && !boss.dead && boss.z <= p.z && Math.abs(boss.x - p.x) <= half + boss.def.radius) {
-    const dealt = damageBoss(world, boss, chunk, shieldPierce);
+    const dealt = damageBoss(world, boss, chunk, shieldPierce, damageProfile);
     world.events.push({
       t: 'hit',
       x: boss.x,
@@ -720,8 +728,9 @@ export function stepEnemies(world: World, dt: number): void {
         e.spiralTimer = 1 / (e.def.fireRate * world.difficulty.fireRate);
       }
     } else if (e.def.laser && e.def.weapon) {
-      // Telegraphed laser: warning line locks, then a deadly corridor.
+      // Telegraphed beams and rail slugs share a vertical warning corridor.
       const weapon = content.weapons.get(e.def.weapon);
+      const fireDelay = 1 / ((e.def.fireRate ?? 0.35) * world.difficulty.fireRate);
       if (e.laserPhase === 0) {
         e.fireTimer -= dt;
         if (weapon && onField && e.fireTimer <= 0) {
@@ -731,17 +740,34 @@ export function stepEnemies(world: World, dt: number): void {
       } else if (e.laserPhase === 1) {
         e.laserT -= dt;
         if (e.laserT <= 0) {
-          e.laserPhase = 2;
-          e.laserT = e.def.laser.beam;
-          e.laserTick = 0;
+          if (weapon?.family === 'railgun') {
+            // Rail sentries use the same readable vertical warning corridor,
+            // but release one physical slug instead of a sustained beam.
+            if (onField) {
+              spawnVolley(world, {
+                x: e.x,
+                z: e.z,
+                angle: Math.PI / 2,
+                weapon,
+                owner: 'enemy',
+              });
+            }
+            e.laserPhase = 0;
+            e.fireTimer = fireDelay;
+          } else {
+            e.laserPhase = 2;
+            e.laserT = e.def.laser.beam;
+            e.laserTick = 0;
+          }
         }
       } else {
         e.laserT -= dt;
-        if (weapon) {
+        if (weapon?.kind === 'beam') {
           e.laserTick += dt;
           const half = weapon.size + 0.3;
           while (e.laserTick >= 0.1) {
             e.laserTick -= 0.1;
+            interceptBeamOrdnance(world, 'enemy', e.x, e.z - 1, b.maxZ + 2, half);
             for (const p of world.players) {
               if (!p.alive || p.invuln > 0) continue;
               if (
@@ -749,14 +775,14 @@ export function stepEnemies(world: World, dt: number): void {
                 p.z > e.z - 1 &&
                 p.z < b.maxZ + 2
               ) {
-                hurtPlayer(world, p, weapon.damage * (weapon.fireRate ?? 10) * 0.1);
+                hurtPlayer(world, p, weapon.damage * (weapon.fireRate ?? 10) * 0.1, weapon);
               }
             }
           }
         }
         if (e.laserT <= 0) {
           e.laserPhase = 0;
-          e.fireTimer = 1 / (e.def.fireRate ?? 0.35);
+          e.fireTimer = fireDelay;
         }
       }
     } else if (e.def.weapon && e.def.fireRate) {

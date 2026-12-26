@@ -4,9 +4,11 @@
  * (enemies → boss) stays readable; `collide` only routes.
  */
 import { circlesOverlap } from '../core/math';
+import { content } from '../content/registry';
 import {
   ORBIT_HIT_CD,
   behaviorOf,
+  bulletHitsCircle,
   bombTouchesTarget,
   bulletExpired,
   hitPropsWithBullet,
@@ -18,6 +20,7 @@ import { damageBoss, damageEnemy, damageEnemyPart, damageSegment, hurtPlayer } f
 import { bossIsTransitioning } from './movement';
 import {
   applyPlayerHitEffects,
+  detonateBlast,
   detonateFlak,
   detonateMine,
   detonateProjectileBomb,
@@ -31,6 +34,85 @@ import { BOSS_FREEZE, SHOCKWAVE_HALF_WIDTH } from './world';
 const CONTACT_DAMAGE = 14;
 const CONTACT_BOSS_DAMAGE = 24;
 const CONTACT_ENEMY_DAMAGE = 60;
+const RICOCHET_DAMAGE_RETENTION = 0.75;
+
+function weaponOf(bullet: Bullet) {
+  return content.weapons.get(bullet.weaponId);
+}
+
+function triggerImpactBlast(world: World, bullet: Bullet, excludeId: number | string): void {
+  const weapon = weaponOf(bullet);
+  if (!weapon?.impactBlast) return;
+  detonateBlast(world, {
+    x: bullet.x,
+    z: bullet.z,
+    radius: weapon.impactBlast.radius,
+    color: bullet.color,
+    damage: bullet.damage * weapon.impactBlast.damageMult,
+    shieldPierce: bullet.shieldPierce * weapon.impactBlast.damageMult,
+    profile: weapon,
+    excludeId,
+    side: bullet.owner === 'enemy' ? 'enemy' : 'player',
+    hitAt: 'blast',
+    positiveOnly: true,
+    hitsBoss: true,
+  });
+}
+
+/** Redirect a ricochet round to the nearest deterministic unhit hostile. */
+function redirectRicochet(world: World, bullet: Bullet, hitId: number): boolean {
+  const weapon = weaponOf(bullet);
+  if (bullet.owner !== 'player' || !weapon || weapon.ricochetHits <= 0) return false;
+  if (!bullet.hit.includes(hitId)) bullet.hit.push(hitId);
+  if ((bullet.ricochetsLeft ?? 0) <= 0) return false;
+
+  let target: { x: number; z: number; id: number } | null = null;
+  let nearest = weapon.ricochetRange ** 2;
+  const candidates: Array<{ x: number; z: number; id: number }> = [];
+  const addCandidate = (candidate: { x: number; z: number; id: number }): void => {
+    if (bullet.hit.includes(candidate.id)) return;
+    candidates.push(candidate);
+  };
+  for (const enemy of world.enemies) {
+    if (enemy.dead || bullet.hit.includes(enemy.id)) continue;
+    if (enemy.segments.length === 0) addCandidate(enemy);
+    else {
+      for (const segment of enemy.segments) {
+        if (!segment.dead) addCandidate({ x: segment.x, z: segment.z, id: enemy.id });
+      }
+    }
+  }
+  const boss = world.boss;
+  if (boss && !boss.dead) addCandidate(boss);
+  for (const candidate of candidates) {
+    const distance = (candidate.x - bullet.x) ** 2 + (candidate.z - bullet.z) ** 2;
+    // Strict comparison preserves spawn order for deterministic ties.
+    if (distance > nearest || (target !== null && distance === nearest)) continue;
+    nearest = distance;
+    target = candidate;
+  }
+  if (!target) {
+    bullet.dead = true;
+    return true;
+  }
+
+  const destination = target;
+  const speed = Math.hypot(bullet.vx, bullet.vz);
+  const angle = Math.atan2(destination.z - bullet.z, destination.x - bullet.x);
+  bullet.vx = Math.cos(angle) * speed;
+  bullet.vz = Math.sin(angle) * speed;
+  bullet.damage *= RICOCHET_DAMAGE_RETENTION;
+  bullet.ricochetsLeft = (bullet.ricochetsLeft ?? 0) - 1;
+  world.events.push({
+    t: 'ricochet',
+    x: bullet.x,
+    z: bullet.z,
+    targetX: destination.x,
+    targetZ: destination.z,
+    color: bullet.color,
+  });
+  return true;
+}
 
 /** Proximity mines spot a target (or cover) and detonate — never collide. */
 function collideMine(world: World, bullet: Bullet): void {
@@ -47,7 +129,7 @@ function collideOrbit(world: World, bullet: Bullet): void {
   for (const e of world.enemies) {
     if (e.dead) continue;
     if (!circlesOverlap(bullet, bullet.radius, e, e.def.radius)) continue;
-    const dealt = damageEnemyPart(world, e, bullet.damage, bullet.shieldPierce);
+    const dealt = damageEnemyPart(world, e, bullet.damage, bullet.shieldPierce, weaponOf(bullet));
     if (dealt > 0) {
       world.events.push({
         t: 'hit',
@@ -62,7 +144,7 @@ function collideOrbit(world: World, bullet: Bullet): void {
   }
   const boss = world.boss;
   if (boss && !boss.dead && circlesOverlap(bullet, bullet.radius, boss, boss.def.radius)) {
-    const dealt = damageBoss(world, boss, bullet.damage, bullet.shieldPierce);
+    const dealt = damageBoss(world, boss, bullet.damage, bullet.shieldPierce, weaponOf(bullet));
     if (dealt > 0) {
       world.events.push({
         t: 'hit',
@@ -84,6 +166,7 @@ function collideBomb(world: World, bullet: Bullet): void {
     detonateProjectileBomb(world, bullet);
     return;
   }
+  if ((bullet.armingDelay ?? 0) > 0) return;
   // Cover first: a prop hit detonates the bomb from inside hitPropWithBullet.
   if (hitPropsWithBullet(world, bullet)) return;
   if (bombTouchesTarget(world, bullet)) detonateProjectileBomb(world, bullet);
@@ -120,13 +203,20 @@ function collideStandard(world: World, bullet: Bullet): void {
       let seg: SegmentState | null = null;
       for (const s of e.segments) {
         if (s.dead) continue;
-        if (circlesOverlap(bullet, bullet.radius, s, s.def.radius)) {
+        if (bulletHitsCircle(bullet, s, s.def.radius)) {
           seg = s;
           break;
         }
       }
       if (!seg) continue;
-      const segDealt = damageSegment(world, e, seg, bullet.damage, bullet.shieldPierce);
+      const segDealt = damageSegment(
+        world,
+        e,
+        seg,
+        bullet.damage,
+        bullet.shieldPierce,
+        weaponOf(bullet),
+      );
       world.events.push({
         t: 'hit',
         x: bullet.x,
@@ -145,6 +235,8 @@ function collideStandard(world: World, bullet: Bullet): void {
           applyPlayerHitEffects(world, shooter, e, bullet, true);
         }
       }
+      triggerImpactBlast(world, bullet, e.id);
+      if (redirectRicochet(world, bullet, e.id)) return;
       if (bullet.pierceLeft > 0) {
         bullet.pierceLeft--;
         bullet.hit.push(e.id);
@@ -155,15 +247,24 @@ function collideStandard(world: World, bullet: Bullet): void {
       continue;
     }
 
-    if (!circlesOverlap(bullet, bullet.radius, e, e.def.radius)) continue;
+    if (!bulletHitsCircle(bullet, e, e.def.radius)) continue;
     // Directional front shield: rounds arriving from the player side
     // (bullet below the enemy) chew the shield pool while it is up;
     // flank/rear rounds bypass it entirely.
-    if (e.def.frontShield && e.shield > 0 && bullet.z > e.z && bullet.shieldPierce <= 0) {
-      e.shield = Math.max(0, e.shield - bullet.damage);
+    const weapon = weaponOf(bullet);
+    if (
+      e.def.frontShield &&
+      e.shield > 0 &&
+      bullet.z > e.z &&
+      bullet.shieldPierce <= 0 &&
+      !weapon?.shieldBypass
+    ) {
+      e.shield = Math.max(0, e.shield - bullet.damage * (weapon?.shieldDamageMult ?? 1));
       e.shieldDelay = e.def.shieldRegenDelay;
       e.flash = 0.12;
       world.events.push({ t: 'shieldHit', x: e.x, z: e.z, color: bullet.color });
+      triggerImpactBlast(world, bullet, e.id);
+      if (redirectRicochet(world, bullet, e.id)) return;
       bullet.dead = true;
       break;
     }
@@ -172,6 +273,7 @@ function collideStandard(world: World, bullet: Bullet): void {
       e,
       bullet.damage,
       e.def.frontShield && bullet.z <= e.z ? bullet.damage : bullet.shieldPierce,
+      weapon,
     );
     world.events.push({
       t: 'hit',
@@ -190,6 +292,8 @@ function collideStandard(world: World, bullet: Bullet): void {
       // Unsegmented hits already had Vulcan effects in every ruleset.
       if (shooter) applyPlayerHitEffects(world, shooter, e, bullet, true);
     }
+    triggerImpactBlast(world, bullet, e.id);
+    if (redirectRicochet(world, bullet, e.id)) return;
     if (bullet.pierceLeft > 0) {
       bullet.pierceLeft--;
       bullet.hit.push(e.id);
@@ -205,9 +309,9 @@ function collideStandard(world: World, bullet: Bullet): void {
     boss &&
     !boss.dead &&
     !bullet.hit.includes(boss.id) &&
-    circlesOverlap(bullet, bullet.radius, boss, boss.def.radius)
+    bulletHitsCircle(bullet, boss, boss.def.radius)
   ) {
-    const dealt = damageBoss(world, boss, bullet.damage, bullet.shieldPierce);
+    const dealt = damageBoss(world, boss, bullet.damage, bullet.shieldPierce, weaponOf(bullet));
     world.events.push({
       t: 'hit',
       x: boss.x,
@@ -223,6 +327,8 @@ function collideStandard(world: World, bullet: Bullet): void {
       world.events.push({ t: 'freeze', x: boss.x, z: boss.z });
     }
     if (dealt > 0) propagateFlashover(world, bullet);
+    if (dealt > 0) triggerImpactBlast(world, bullet, boss.id);
+    if (dealt > 0 && redirectRicochet(world, bullet, boss.id)) return;
     if (dealt === 0 || bullet.pierceLeft <= 0) {
       bullet.dead = true;
     } else {
@@ -237,6 +343,7 @@ function collideStandard(world: World, bullet: Bullet): void {
 
 /** Enemy fire: special behaviors, then cover, then the players. */
 function collideEnemyBullet(world: World, bullet: Bullet): void {
+  if ((bullet.armingDelay ?? 0) > 0) return;
   // Shockwave rings scorch players standing on the expanding front.
   if (behaviorOf(bullet) === 'shockwave') {
     for (const [seat, p] of world.players.entries()) {
@@ -244,7 +351,7 @@ function collideEnemyBullet(world: World, bullet: Bullet): void {
       const d = Math.hypot(p.x - bullet.x, p.z - bullet.z);
       if (Math.abs(d - bullet.size) <= SHOCKWAVE_HALF_WIDTH + p.ship.radius * 0.5) {
         bullet.hit.push(seat);
-        hurtPlayer(world, p, bullet.damage);
+        hurtPlayer(world, p, bullet.damage, weaponOf(bullet));
       }
     }
     return;
@@ -263,9 +370,10 @@ function collideEnemyBullet(world: World, bullet: Bullet): void {
   if (hitPropsWithBullet(world, bullet)) return;
   for (const p of world.players) {
     if (!p.alive || p.invuln > 0) continue;
-    if (!circlesOverlap(bullet, bullet.radius, p, p.ship.radius)) continue;
+    if (!bulletHitsCircle(bullet, p, p.ship.radius)) continue;
     bullet.dead = true;
-    hurtPlayer(world, p, bullet.damage);
+    hurtPlayer(world, p, bullet.damage, weaponOf(bullet));
+    triggerImpactBlast(world, bullet, p.id);
     break;
   }
 }
@@ -301,6 +409,7 @@ export function collide(world: World): void {
   // Player bullets → enemies → boss → cover.
   for (const bullet of world.bullets) {
     if (bullet.dead) continue;
+    if ((bullet.armingDelay ?? 0) > 0) continue;
     if (behaviorOf(bullet) === 'mine') {
       collideMine(world, bullet);
       continue;

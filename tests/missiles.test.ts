@@ -37,12 +37,12 @@ function parkTogether(a: Bullet, b: Bullet): void {
 }
 
 describe('missile and rocket tuning', () => {
-  it('makes player and drone missiles energy rounds and tunes their seekers', () => {
+  it('makes player and drone missiles interceptable physical rounds and tunes their seekers', () => {
     const world = worldAt();
 
-    expect(volley(world, 'swarm')[0]!).toMatchObject({ hp: 0, homing: 2.8 });
-    expect(volley(world, 'hunter')[0]!).toMatchObject({ hp: 0, homing: 3.6 });
-    expect(volley(world, 'companion')[0]!).toMatchObject({ hp: 0, homing: 3.2 });
+    expect(volley(world, 'swarm')[0]!).toMatchObject({ hp: 1, homing: 2.8 });
+    expect(volley(world, 'hunter')[0]!).toMatchObject({ hp: 1, homing: 3.6 });
+    expect(volley(world, 'companion')[0]!).toMatchObject({ hp: 1, homing: 3.2 });
     expect(volley(world, 'stinger', 'enemy')[0]!).toMatchObject({ hp: 1, homing: 1.8 });
 
     const rockets = volley(world, 'rocket');

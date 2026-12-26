@@ -136,6 +136,16 @@ export class Vfx {
     this.particles.burst(x, y, z, count, reducedColor, speed, life, upBias);
   }
 
+  private directionalBurst(...args: Parameters<ParticleSystem['directionalBurst']>): void {
+    if (!this.flashReduced) {
+      this.particles.directionalBurst(...args);
+      return;
+    }
+    const [x, y, z, count, color, speed, life, dx, dz] = args;
+    const reducedColor = `#${this.dimColor.set(color).multiplyScalar(0.28).getHexString()}`;
+    this.particles.directionalBurst(x, y, z, count, reducedColor, speed, life, dx, dz);
+  }
+
   private shot(ev: Extract<GameEvent, { t: 'shot' }>): void {
     const weapon = content.weapons.get(ev.weaponId);
     const color = weapon?.color ?? (ev.owner === 'player' ? '#9eefff' : '#ff766d');
@@ -143,16 +153,24 @@ export class Vfx {
     const boost = ev.alt ? 1 : 0;
     // Each family has a firing signature: hot exhaust for ordnance,
     // needle sparks for a rail slug, and a clean flash for laser pulses.
-    if (weapon?.kind === 'missile' || ev.weaponId === 'rocket' || ev.weaponId === 'incinerator') {
+    if (weapon?.family === 'rocket' || weapon?.family === 'homing') {
       this.burst(ev.x, 0.55, ev.z, 7 + 4 * boost, '#ff9f43', 4.8, 0.22, 0.1);
       this.burst(ev.x, 0.55, ev.z, 3, ev.alt ? color : hostileCore, 3.2, 0.1, 0.05);
-    } else if (ev.weaponId === 'railgun') {
+    } else if (weapon?.family === 'bomb') {
+      this.burst(ev.x, 0.55, ev.z, 5 + 2 * boost, '#ffd27a', 3.4, 0.2, 0.15);
+      this.burst(ev.x, 0.55, ev.z, 2, color, 2.2, 0.12, 0.08);
+    } else if (weapon?.family === 'railgun') {
       this.burst(ev.x, 0.55, ev.z, 11, color, 8.5, 0.16, 0.05);
       this.burst(ev.x, 0.55, ev.z, 4, hostileCore, 4, 0.08, 0);
       this.flashLight(ev.x, ev.z, color, 13, 0.09);
-    } else if (weapon?.kind === 'laser') {
+    } else if (weapon?.family === 'laser') {
       this.burst(ev.x, 0.55, ev.z, 4, color, 5, 0.1, 0.02);
       this.burst(ev.x, 0.55, ev.z, 2, hostileCore, 3, 0.07, 0);
+    } else if (weapon?.family === 'plasma') {
+      // Plasma launches as a soft colored corona, unlike a powder flash or
+      // exhaust plume. Firework children inherit their authored warm color.
+      this.burst(ev.x, 0.55, ev.z, 8 + 2 * boost, color, 4.2, 0.2, 0.25);
+      this.burst(ev.x, 0.55, ev.z, 3, '#fff0d4', 2.4, 0.1, 0.1);
     } else if (weapon?.behavior === 'mine' || weapon?.behavior === 'flak') {
       this.burst(ev.x, 0.55, ev.z, 6, '#ffd166', 4.5, 0.18, 0.12);
       if (ev.alt) this.shockwave(ev.x, ev.z, color, 3.5, 0.18, 0.25, 0.55);
@@ -257,6 +275,24 @@ export class Vfx {
           this.burst(ev.x, 0.55, ev.z, 6, '#fff3c4', 6, 0.12, 0.3);
           this.burst(ev.x, 0.55, ev.z, 3, ev.color, 4.5, 0.1, 0.3);
           this.addTrauma(0.02);
+          break;
+        }
+        case 'ricochet': {
+          // Show the redirect at the impact point, but never draw the whole
+          // target path: the continued projectile remains interceptable.
+          this.directionalBurst(
+            ev.x,
+            0.56,
+            ev.z,
+            8,
+            ev.color,
+            7,
+            0.18,
+            ev.targetX - ev.x,
+            ev.targetZ - ev.z,
+          );
+          this.burst(ev.x, 0.55, ev.z, 3, '#fff4cf', 3.5, 0.1, 0.2);
+          this.addTrauma(0.025);
           break;
         }
         case 'freeze': {

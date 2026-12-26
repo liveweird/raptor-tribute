@@ -126,7 +126,8 @@ describe('segmented Vulcan hit effects', () => {
 
 describe('beam damage scaling', () => {
   it('applies player damage upgrades to an equipped beam in the corrected rules', () => {
-    expect(beamDamage(2)).toBeCloseTo(12.4, 6);
+    // Mining laser is tuned as a shield stripper: 85% damage once on bare hull.
+    expect(beamDamage(2)).toBeCloseTo(12.4 * 0.85, 6);
   });
 
   it('applies player damage upgrades to the Prism Lance power-up beam', () => {

@@ -226,7 +226,8 @@ export const MISSIONS: Mission[] = [
       {
         at: 34,
         spawns: [
-          { enemy: 'lancer', count: 2, formation: 'vee' },
+          { enemy: 'lancer', count: 1, formation: 'vee' },
+          { enemy: 'rail_sentry', count: 1, formation: 'line' },
           { enemy: 'warden', count: 1, formation: 'random' },
           { enemy: 'magmarail', count: 1, formation: 'random' },
         ],
@@ -315,7 +316,7 @@ export const MISSIONS: Mission[] = [
         at: 40,
         spawns: [
           { enemy: 'magmarail', count: 2, formation: 'line' },
-          { enemy: 'warden', count: 1, formation: 'random' },
+          { enemy: 'firework_bomber', count: 1, formation: 'random' },
         ],
       },
     ],

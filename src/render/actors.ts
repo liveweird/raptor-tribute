@@ -482,16 +482,26 @@ export class ActorView {
       const ez = interpPos(e.pz, e.z, alpha);
       const length = Math.max(0.5, bottom - ez);
       const warn = e.laserPhase === 1;
-      s.mat.color.set(weapon.color);
-      s.mat.opacity = warn ? 0.3 + 0.15 * Math.sin(this.t * 20) : 0.85;
+      const railWarning = weapon.family === 'railgun';
+      const corridorColor = railWarning ? '#ffb347' : weapon.color;
+      s.mat.color.set(corridorColor);
+      s.mat.opacity = railWarning
+        ? 0.2 + 0.12 * Math.sin(this.t * 16)
+        : warn
+          ? 0.3 + 0.15 * Math.sin(this.t * 20)
+          : 0.85;
       s.mesh.visible = true;
+      s.mesh.userData.weaponFamily = weapon.family;
       s.mesh.position.set(ex, SHIP_Y + 0.05, ez + length / 2);
-      s.mesh.scale.set(weapon.size * 2, length, 1);
-      s.coreMat.color.set(weapon.color);
-      s.coreMat.opacity = warn ? 0.4 : 0.95;
+      // Rail sentries paint a hairline firing solution, not a wide laser
+      // corridor. The physical amber slug appears only after this disappears.
+      s.mesh.scale.set(weapon.size * (railWarning ? 1.15 : 2), length, 1);
+      s.coreMat.color.set(railWarning ? '#fff1c7' : weapon.color);
+      s.coreMat.opacity = railWarning ? 0.68 : warn ? 0.4 : 0.95;
       s.core.visible = true;
+      s.core.userData.weaponFamily = weapon.family;
       s.core.position.set(ex, SHIP_Y + 0.06, ez + length / 2);
-      s.core.scale.set(weapon.size * 0.5, length, 1);
+      s.core.scale.set(weapon.size * (railWarning ? 0.22 : 0.5), length, 1);
     }
     for (let i = eUsed; i < ENEMY_BEAM_CAP; i++) {
       this.enemyBeams[i]!.mesh.visible = false;

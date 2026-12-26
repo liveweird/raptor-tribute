@@ -19,6 +19,20 @@ export const Id = z.string().regex(/^[a-z][a-z0-9_]*$/, 'expected lowercase_snak
 // ---------------------------------------------------------------- weapons
 
 export const WeaponKind = z.enum(['bullet', 'laser', 'missile', 'beam']);
+export const WeaponFamily = z.enum([
+  'cannon',
+  'rocket',
+  'homing',
+  'laser',
+  'wave',
+  'bomb',
+  'mine',
+  'railgun',
+  'torpedo',
+  'plasma',
+  'drone',
+  'flak',
+]);
 
 /** Special projectile rules beyond plain ballistic flight. */
 export const WeaponBehavior = z.enum([
@@ -77,6 +91,8 @@ export const WeaponSchema = z
     id: Id,
     name: z.string().min(1),
     kind: WeaponKind,
+    /** Player-facing class, separate from the firing transport and movement behavior. */
+    family: WeaponFamily.default('cannon'),
     /** Beam: damage per second. Others: damage per projectile. */
     damage: z.number().positive(),
     /** Volleys per second (beams: damage ticks per second). */
@@ -91,6 +107,10 @@ export const WeaponSchema = z
     pierce: z.boolean().default(false),
     /** Flat incoming damage that bypasses an enemy/boss shield per hit. */
     shieldPierce: z.number().min(0).default(0),
+    /** Pass through ordinary shield pools while still respecting armor and invulnerability. */
+    shieldBypass: z.boolean().default(false),
+    shieldDamageMult: z.number().positive().default(1),
+    hullDamageMult: z.number().positive().default(1),
     /** Missile turn rate in rad/s; 0 = dumbfire. */
     homing: z.number().min(0).default(0),
     /** Missile seeker acquisition range; defaults to the global 16. */
@@ -103,11 +123,30 @@ export const WeaponSchema = z
     life: z.number().positive().default(2.5),
     /**
      * Projectile hit points — how many opposing hits it survives before
-     * being shot down. 0 = energy round: cannot be destroyed at all.
+     * being shot down. 0 makes the projectile immune to interception.
      */
     hp: z.number().int().min(0).default(1),
     /** Special rules: mine = proximity blast, bomb = timed/shot blast, torpedo/wave = render rules. */
     behavior: WeaponBehavior.default('standard'),
+    /** Secondary damage near a successful impact, excluding the direct victim. */
+    impactBlast: z
+      .object({ radius: z.number().positive(), damageMult: z.number().positive().max(1) })
+      .optional(),
+    /** Detonation radius for a projectile bomb. */
+    blastRadius: z.number().positive().optional(),
+    /** Redirects to a nearby unhit target after impact. Wall bounces do not spend this. */
+    ricochetHits: z.number().int().min(0).max(4).default(0),
+    ricochetRange: z.number().positive().default(7),
+    /** A bomb can launch a single bounded fan or ring of child projectiles. */
+    split: z
+      .object({
+        weapon: Id,
+        count: z.number().int().min(2).max(16),
+        pattern: z.enum(['fan', 'ring']),
+        spread: z.number().min(0).max(Math.PI).default(0),
+        armingDelay: z.number().min(0).max(1).default(0.15),
+      })
+      .optional(),
     /** Alt-fire pattern (player weapons only; applied in sim/systems.ts). */
     alt: WeaponAltSchema.optional(),
     color: Color,

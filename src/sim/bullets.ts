@@ -8,8 +8,9 @@ import { content } from '../content/registry';
 import { damageProp } from './damage';
 import { detonateProjectileBomb, flakArmed } from './detonations';
 import { steerHoming } from './weapons';
+import { waveHitsCircle, waveWeaveOffset } from './wave';
 import type { Bullet, PlayerEntity, PropEntity, World } from './world';
-import { INTERCEPT_CD } from './world';
+import { INTERCEPT_CD, SHOCKWAVE_HALF_WIDTH } from './world';
 
 const ORBIT_RADIUS = 1.6;
 const ORBIT_RATE = 2.6;
@@ -27,6 +28,14 @@ export const shooterOf = (world: World, bullet: Bullet): PlayerEntity | undefine
   (bullet.shooterId ? world.players.find((pl) => pl.id === bullet.shooterId) : undefined) ??
   world.players.find((pl) => pl.alive);
 export const isProjectileBomb = (b: Bullet): boolean => behaviorOf(b) === 'bomb';
+export const bulletHitsCircle = (
+  bullet: Bullet,
+  target: { x: number; z: number },
+  radius: number,
+): boolean =>
+  behaviorOf(bullet) === 'wave'
+    ? waveHitsCircle(bullet, target, radius)
+    : circlesOverlap(bullet, bullet.radius, target, radius);
 
 export const bulletExpired = (world: World, bullet: Bullet): boolean => {
   const b = world.bounds;
@@ -91,6 +100,17 @@ export function stepBullets(world: World, dt: number): void {
         }
       }
 
+      if (behavior === 'wave') {
+        const elapsed = bullet.t ?? 0;
+        bullet.t = elapsed + dt;
+        const weave = waveWeaveOffset(bullet.t) - waveWeaveOffset(elapsed);
+        const speed = Math.hypot(bullet.vx, bullet.vz);
+        const forwardX = speed > 0.0001 ? bullet.vx / speed : 0;
+        const forwardZ = speed > 0.0001 ? bullet.vz / speed : -1;
+        bullet.x += -forwardZ * weave;
+        bullet.z += forwardX * weave;
+      }
+
       bullet.x += bullet.vx * dt;
       bullet.z += bullet.vz * dt;
       // Ricochet lasers rebound off the field's side walls instead of
@@ -105,6 +125,10 @@ export function stepBullets(world: World, dt: number): void {
         }
       }
       bullet.life -= dt;
+      if (bullet.armingDelay !== undefined) {
+        bullet.armingDelay = Math.max(0, bullet.armingDelay - dt);
+        if (bullet.armingDelay === 0) delete bullet.armingDelay;
+      }
       bullet.interceptCd = Math.max(0, bullet.interceptCd - dt);
       if (bulletExpired(world, bullet)) {
         if (isProjectileBomb(bullet)) {
@@ -127,7 +151,7 @@ export function hitPropWithBullet(world: World, bullet: Bullet, prop: PropEntity
     prop.dead ||
     !prop.def.blocksBullets ||
     bullet.hit.includes(prop.id) ||
-    !circlesOverlap(bullet, bullet.radius, prop, prop.def.radius)
+    !bulletHitsCircle(bullet, prop, prop.def.radius)
   ) {
     return false;
   }
@@ -188,60 +212,90 @@ export function interceptShots(world: World): void {
     if (a.dead || a.interceptCd > 0) continue;
     for (const b of world.eBullets) {
       if (b.dead || b.interceptCd > 0) continue;
-      if (!circlesOverlap(a, a.radius, b, b.radius)) continue;
       // Two energy rounds pass through one another without a fake deflection.
       if (a.hp === 0 && b.hp === 0) continue;
+      if (!projectilesOverlap(a, b)) continue;
+      let bDestroyed = false;
       if (b.hp > 0) {
         b.hp--;
         if (b.hp <= 0) {
-          if (isProjectileBomb(b)) {
-            detonateProjectileBomb(world, b);
-          } else {
-            b.dead = true;
-            world.events.push({
-              t: 'kill',
-              x: b.x,
-              z: b.z,
-              kind: 'bullet',
-              color: b.color,
-              scale: 0.3,
-            });
-          }
+          destroyInterceptedBullet(world, b);
+          bDestroyed = true;
         }
       }
       // The attacker trades hits back unless it is an energy round.
+      let aDestroyed = false;
       if (a.hp > 0) {
         a.hp--;
         if (a.hp <= 0) {
-          if (isProjectileBomb(a)) {
-            detonateProjectileBomb(world, a);
-          } else {
-            a.dead = true;
-            world.events.push({
-              t: 'kill',
-              x: a.x,
-              z: a.z,
-              kind: 'bullet',
-              color: a.color,
-              scale: 0.3,
-            });
-          }
+          destroyInterceptedBullet(world, a);
+          aDestroyed = true;
         }
       }
       // One exchange per round-pair window: no shred-over-many-ticks.
       a.interceptCd = INTERCEPT_CD;
       b.interceptCd = INTERCEPT_CD;
       // A round that survives the trade deflects the other mid-air.
-      if (!a.dead || !b.dead) {
+      if (!aDestroyed || !bDestroyed) {
         world.events.push({
           t: 'deflect',
           x: (a.x + b.x) / 2,
           z: (a.z + b.z) / 2,
-          color: a.dead ? b.color : a.color,
+          color: aDestroyed ? b.color : a.color,
         });
       }
-      if (a.dead) break;
+      if (aDestroyed) break;
     }
+  }
+}
+
+function projectilesOverlap(a: Bullet, b: Bullet): boolean {
+  const aBehavior = behaviorOf(a);
+  const bBehavior = behaviorOf(b);
+  if (aBehavior === 'shockwave') {
+    return Math.abs(Math.hypot(b.x - a.x, b.z - a.z) - a.size) <= SHOCKWAVE_HALF_WIDTH + b.radius;
+  }
+  if (bBehavior === 'shockwave') {
+    return Math.abs(Math.hypot(a.x - b.x, a.z - b.z) - b.size) <= SHOCKWAVE_HALF_WIDTH + a.radius;
+  }
+  if (aBehavior === 'wave') return waveHitsCircle(a, b, b.radius);
+  if (bBehavior === 'wave') return waveHitsCircle(b, a, a.radius);
+  return circlesOverlap(a, a.radius, b, b.radius);
+}
+
+function destroyInterceptedBullet(world: World, bullet: Bullet): void {
+  if (isProjectileBomb(bullet)) {
+    detonateProjectileBomb(world, bullet);
+    return;
+  }
+  bullet.dead = true;
+  world.events.push({
+    t: 'kill',
+    x: bullet.x,
+    z: bullet.z,
+    kind: 'bullet',
+    color: bullet.color,
+    scale: 0.3,
+  });
+}
+
+/** Damage destructible opposing ordnance intersecting a sustained beam corridor. */
+export function interceptBeamOrdnance(
+  world: World,
+  owner: 'player' | 'enemy',
+  x: number,
+  minZ: number,
+  maxZ: number,
+  halfWidth: number,
+): void {
+  const pool = owner === 'player' ? world.eBullets : world.bullets;
+  for (const bullet of pool) {
+    if (bullet.dead || bullet.hp <= 0 || bullet.interceptCd > 0) continue;
+    if (Math.abs(bullet.x - x) > halfWidth + bullet.radius) continue;
+    if (bullet.z + bullet.radius < minZ || bullet.z - bullet.radius > maxZ) continue;
+    bullet.hp--;
+    bullet.interceptCd = INTERCEPT_CD;
+    if (bullet.hp <= 0) destroyInterceptedBullet(world, bullet);
   }
 }
 

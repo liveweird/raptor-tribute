@@ -5,6 +5,7 @@ import { ActorView } from '../src/render/actors';
 import { BulletPool, ROCKET_TRAIL_SEGMENTS } from '../src/render/pools';
 import { buildActorVisual } from '../src/render/ships';
 import { SpaceBackground } from '../src/render/space';
+import { spawnEnemy } from '../src/sim/director';
 import { spawnVolley } from '../src/sim/weapons';
 import { addPlayer, createWorld } from '../src/sim/world';
 
@@ -142,7 +143,7 @@ describe('render contracts', () => {
     expect(secondScene.children).toHaveLength(0);
   });
 
-  it('uses weapon behavior for enemy projectiles too', () => {
+  it('renders the Tidal Wave as one continuous collider-matched band per owner', () => {
     const world = createWorld(1);
     const wave = content.weapons.get('wave')!;
     spawnVolley(world, { x: 0, z: 0, angle: 0, weapon: wave, owner: 'player' });
@@ -151,11 +152,16 @@ describe('render contracts', () => {
 
     pool.sync(world.bullets, world.eBullets);
 
-    const playerFirst = new THREE.Matrix4();
-    const enemyFirst = new THREE.Matrix4();
-    pool.mesh.getMatrixAt(0, playerFirst);
-    pool.mesh.getMatrixAt(7, enemyFirst); // seven instances per wave
-    expect(enemyFirst.equals(playerFirst)).toBe(true);
+    expect(pool.waveMesh.geometry.index?.count).toBeGreaterThan(60);
+    expect(pool.waveMesh.material).toBeInstanceOf(THREE.MeshBasicMaterial);
+    const playerBand = new THREE.Matrix4();
+    const enemyBand = new THREE.Matrix4();
+    pool.waveMesh.getMatrixAt(0, playerBand);
+    pool.waveMesh.getMatrixAt(1, enemyBand);
+    expect(enemyBand.equals(playerBand)).toBe(true);
+    const bandScale = new THREE.Vector3();
+    playerBand.decompose(new THREE.Vector3(), new THREE.Quaternion(), bandScale);
+    expect(bandScale.x).toBeCloseTo(world.bullets[0]!.radius);
   });
 
   it('renders authored, oriented rocket bodies and trails for both owners', () => {
@@ -198,6 +204,52 @@ describe('render contracts', () => {
     expect(trailPosition.x).toBeLessThan(bodyPosition.x);
   });
 
+  it('separates guided missiles and timed bombs from unguided rockets', () => {
+    const world = createWorld(1);
+    spawnVolley(world, {
+      x: -2,
+      z: -3,
+      angle: 0,
+      weapon: content.weapons.get('rocket')!,
+      owner: 'player',
+      countMult: 1 / 6,
+    });
+    spawnVolley(world, {
+      x: 0,
+      z: -3,
+      angle: 0,
+      weapon: content.weapons.get('hunter')!,
+      owner: 'player',
+    });
+    spawnVolley(world, {
+      x: 2,
+      z: -3,
+      angle: 0,
+      weapon: content.weapons.get('bomb_missile')!,
+      owner: 'player',
+    });
+    const pool = new BulletPool(new THREE.Scene());
+    pool.sync(world.bullets, world.eBullets, 0.1);
+
+    expect(pool.rocketMesh.geometry.type).toBe('LatheGeometry');
+    expect(pool.guidedMesh.geometry.type).toBe('BufferGeometry');
+    expect(pool.bombMesh.geometry.type).toBe('DodecahedronGeometry');
+    const rocketBody = new THREE.Matrix4();
+    const guidedBody = new THREE.Matrix4();
+    const bombBody = new THREE.Matrix4();
+    const bombFuse = new THREE.Matrix4();
+    pool.rocketMesh.getMatrixAt(0, rocketBody);
+    pool.guidedMesh.getMatrixAt(0, guidedBody);
+    pool.bombMesh.getMatrixAt(0, bombBody);
+    pool.bombFuseMesh.getMatrixAt(0, bombFuse);
+    expect(new THREE.Vector3().setFromMatrixPosition(rocketBody).x).toBeCloseTo(-2);
+    expect(new THREE.Vector3().setFromMatrixPosition(guidedBody).x).toBeCloseTo(0);
+    expect(new THREE.Vector3().setFromMatrixPosition(bombBody).x).toBeCloseTo(2);
+    expect(new THREE.Vector3().setFromMatrixPosition(bombFuse).equals(new THREE.Vector3())).toBe(
+      false,
+    );
+  });
+
   it('keeps rails, lasers, mines, and torpedoes visually distinct', () => {
     const world = createWorld(1);
     for (const id of ['railgun', 'lance', 'mine', 'torpedo'] as const) {
@@ -213,7 +265,7 @@ describe('render contracts', () => {
     const pool = new BulletPool(new THREE.Scene());
     pool.sync(world.bullets, world.eBullets, 0.4);
 
-    expect(pool.railMesh.geometry.type).toBe('CylinderGeometry');
+    expect(pool.railMesh.geometry.type).toBe('LatheGeometry');
     expect(pool.railMesh.material).toBeInstanceOf(THREE.MeshStandardMaterial);
     expect(pool.laserMesh.geometry.type).toBe('CylinderGeometry');
     expect(pool.laserMesh.material).toBeInstanceOf(THREE.MeshBasicMaterial);
@@ -232,7 +284,44 @@ describe('render contracts', () => {
     rail.decompose(new THREE.Vector3(), new THREE.Quaternion(), railScale);
     laser.decompose(new THREE.Vector3(), new THREE.Quaternion(), laserScale);
     torpedo.decompose(new THREE.Vector3(), new THREE.Quaternion(), torpedoScale);
-    expect(railScale.y).toBeGreaterThan(laserScale.y);
+    const width = (mesh: THREE.InstancedMesh, scale: THREE.Vector3) => {
+      mesh.geometry.computeBoundingBox();
+      return mesh.geometry.boundingBox!.getSize(new THREE.Vector3()).x * scale.x;
+    };
+    expect(width(pool.railMesh, railScale)).toBeGreaterThan(width(pool.laserMesh, laserScale));
     expect(torpedoScale.x).toBeGreaterThan(laserScale.x);
+  });
+
+  it('uses the rail slug pool and an amber hairline warning for enemy railguns', () => {
+    const scene = new THREE.Scene();
+    const view = new ActorView(scene);
+    const world = createWorld(1);
+    const sentry = spawnEnemy(world, content.enemies.get('rail_sentry')!, 0, -8);
+    sentry.laserPhase = 1;
+    view.sync(world, 0);
+
+    const warning = scene.children.find(
+      (child): child is THREE.Mesh =>
+        child instanceof THREE.Mesh &&
+        child.visible &&
+        child.userData.weaponFamily === 'railgun' &&
+        child.material instanceof THREE.MeshBasicMaterial &&
+        child.material.color.getHexString() === 'ffb347',
+    );
+    expect(warning).toBeDefined();
+    expect(warning!.scale.x).toBeLessThan(content.weapons.get('e_rail')!.size * 2);
+
+    spawnVolley(world, {
+      x: 0,
+      z: -8,
+      angle: Math.PI / 2,
+      weapon: content.weapons.get('e_rail')!,
+      owner: 'enemy',
+    });
+    const pool = new BulletPool(scene);
+    pool.sync(world.bullets, world.eBullets);
+    const rail = new THREE.Matrix4();
+    pool.railMesh.getMatrixAt(0, rail);
+    expect(new THREE.Vector3().setFromMatrixPosition(rail).z).toBeCloseTo(-8);
   });
 });

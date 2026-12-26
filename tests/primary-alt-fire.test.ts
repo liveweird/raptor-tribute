@@ -20,8 +20,8 @@ function quietWorld() {
 }
 
 describe('ship primary alternate fire', () => {
-  it('publishes the five named, player-facing modes under rules 13', () => {
-    expect(SIM_RULES_VERSION).toBe(13);
+  it('publishes the five named, player-facing modes under rules 14', () => {
+    expect(SIM_RULES_VERSION).toBe(14);
     expect(
       ['vulcan', 'mining_laser', 'ship_mine', 'incinerator', 'seeker'].map(
         (id) => content.weapons.get(id)!.alt!.label,

@@ -31,6 +31,8 @@ export interface VolleyOpts {
   mineTriggerMult?: number | undefined;
   blastRadiusMult?: number | undefined;
   flashover?: { range: number; damage: number; duration: number } | undefined;
+  pattern?: 'fan' | 'ring' | undefined;
+  armingDelay?: number | undefined;
 }
 
 function makeBullet(opts: VolleyOpts, angle: number, w = opts.weapon): Bullet {
@@ -59,6 +61,8 @@ function makeBullet(opts: VolleyOpts, angle: number, w = opts.weapon): Bullet {
     interceptCd: 0,
     homing: w.kind === 'missile' ? w.homing : 0,
     hit: [],
+    ...(w.ricochetHits > 0 ? { ricochetsLeft: w.ricochetHits } : {}),
+    ...(opts.armingDelay !== undefined ? { armingDelay: opts.armingDelay } : {}),
     color: w.color,
     size,
     dead: false,
@@ -73,8 +77,11 @@ export function spawnVolley(world: World, opts: VolleyOpts): void {
   const count = Math.max(1, Math.round(w.count * (opts.countMult ?? 1)));
   const spread = w.spread + (opts.spreadAdd ?? 0);
   for (let i = 0; i < count; i++) {
-    const frac = count === 1 ? 0 : i / (count - 1) - 0.5;
-    const bullet = makeBullet(opts, opts.angle + frac * spread, w);
+    const angle =
+      opts.pattern === 'ring'
+        ? opts.angle + (i / count) * Math.PI * 2
+        : opts.angle + (count === 1 ? 0 : i / (count - 1) - 0.5) * spread;
+    const bullet = makeBullet(opts, angle, w);
     // Orbiting drones space themselves evenly around the ship.
     if (w.behavior === 'orbit') bullet.phase = (i / count) * Math.PI * 2;
     pool.push(bullet);

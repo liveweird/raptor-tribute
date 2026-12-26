@@ -6,6 +6,7 @@
 import { content } from '../content/registry';
 import { spawnVolley } from './weapons';
 import { damageBoss, damageEnemyPart, damageSegment, hurtPlayer } from './damage';
+import type { DamageProfile } from './shields';
 import type { Bullet, EnemyEntity, PlayerEntity, SegmentState, World } from './world';
 import { EXPLOSIVE_RADIUS, FREEZE_DURATION, POISON_DURATION } from './world';
 
@@ -41,11 +42,12 @@ export function damageAoEEnemy(
   radius: number,
   damage: number,
   shieldPierce = 0,
+  profile?: DamageProfile,
 ): number | null {
   if (e.segments.length === 0) {
     const r = radius + e.def.radius;
     if ((e.x - x) ** 2 + (e.z - z) ** 2 > r * r) return null;
-    return damageEnemyPart(world, e, damage, shieldPierce);
+    return damageEnemyPart(world, e, damage, shieldPierce, profile);
   }
   let target: SegmentState | null = null;
   let nearest = Number.POSITIVE_INFINITY;
@@ -58,7 +60,7 @@ export function damageAoEEnemy(
     target = s;
   }
   if (!target) return null;
-  return damageSegment(world, e, target, damage, shieldPierce);
+  return damageSegment(world, e, target, damage, shieldPierce, profile);
 }
 
 /**
@@ -79,6 +81,9 @@ export function detonateBlast(
     color: string;
     damage: number;
     shieldPierce?: number;
+    profile?: DamageProfile;
+    /** Direct-impact victim that must not receive the secondary blast again. */
+    excludeId?: number | string;
     /** 'player' blasts damage enemies and the boss; 'enemy' blasts scorch players. */
     side: 'player' | 'enemy';
     /** Anchor for enemy `hit` events: the blast centre or the enemy itself. */
@@ -92,16 +97,16 @@ export function detonateBlast(
   world.events.push({ t: 'blast', x, z, radius, color });
   if (opts.side === 'enemy') {
     for (const p of world.players) {
-      if (!p.alive) continue;
+      if (!p.alive || p.id === opts.excludeId) continue;
       const r = radius + p.ship.radius;
       if ((p.x - x) ** 2 + (p.z - z) ** 2 > r * r) continue;
-      hurtPlayer(world, p, damage);
+      hurtPlayer(world, p, damage, opts.profile);
     }
     return;
   }
   for (const e of world.enemies) {
-    if (e.dead) continue;
-    const dealt = damageAoEEnemy(world, e, x, z, radius, damage, shieldPierce);
+    if (e.dead || e.id === opts.excludeId) continue;
+    const dealt = damageAoEEnemy(world, e, x, z, radius, damage, shieldPierce, opts.profile);
     if (dealt === null || (opts.positiveOnly && dealt <= 0)) continue;
     world.events.push({
       t: 'hit',
@@ -114,10 +119,10 @@ export function detonateBlast(
   }
   if (!opts.hitsBoss) return;
   const boss = world.boss;
-  if (!boss || boss.dead) return;
+  if (!boss || boss.dead || boss.id === opts.excludeId) return;
   const r = radius + boss.def.radius;
   if ((boss.x - x) ** 2 + (boss.z - z) ** 2 > r * r) return;
-  const dealt = damageBoss(world, boss, damage, shieldPierce);
+  const dealt = damageBoss(world, boss, damage, shieldPierce, opts.profile);
   world.events.push({ t: 'hit', x: boss.x, z: boss.z, color, target: 'boss', dealt });
 }
 
@@ -143,15 +148,7 @@ export function vulcanBlast(
   });
 }
 
-/**
- * Opposing fire intercepts destructible projectiles. Energy rounds (hp 0)
- * are immune and simply carry on; ordnance trades hp with whatever it
- * intersects — rockets and torpedoes pop in a single hit, timed bombs
- * detonate their full blast, and mines soak a few. Works both ways: the CPU
- * shoots down the player's rockets, and the player can knock enemy missiles
- * out of the air.
- */
-
+/** Apply weapon burns and the firing pilot's draft effects to a direct hit. */
 export function applyPlayerHitEffects(
   world: World,
   shooter: PlayerEntity,
@@ -269,9 +266,10 @@ export function detonateMine(world: World, mine: Bullet): void {
 export function detonateProjectileBomb(world: World, bomb: Bullet): void {
   if (bomb.dead) return;
   bomb.dead = true;
-  // A cluster bomb bursts into smaller bombs in a fan around the blast.
-  if (bomb.weaponId === 'cluster_bomb') {
-    const child = content.weapons.get('clusterlet');
+  const parent = content.weapons.get(bomb.weaponId);
+  const split = parent?.split;
+  if (parent && split) {
+    const child = content.weapons.get(split.weapon);
     if (child) {
       spawnVolley(world, {
         x: bomb.x,
@@ -280,15 +278,19 @@ export function detonateProjectileBomb(world: World, bomb: Bullet): void {
         weapon: child,
         owner: bomb.owner,
         shooterId: bomb.shooterId,
-        countMult: 5,
-        spreadAdd: 1.2,
+        damageMult: bomb.damage / parent.damage,
+        shieldPierce: Math.max(0, bomb.shieldPierce - parent.shieldPierce),
+        countMult: split.count / child.count,
+        spreadAdd: split.spread - child.spread,
+        pattern: split.pattern,
+        armingDelay: split.armingDelay,
       });
     }
   }
   detonateBlast(world, {
     x: bomb.x,
     z: bomb.z,
-    radius: PROJECTILE_BOMB_BLAST,
+    radius: parent?.blastRadius ?? PROJECTILE_BOMB_BLAST,
     color: bomb.color,
     damage: bomb.damage,
     shieldPierce: bomb.shieldPierce,
@@ -296,6 +298,7 @@ export function detonateProjectileBomb(world: World, bomb: Bullet): void {
     hitAt: 'enemy',
     positiveOnly: false,
     hitsBoss: true,
+    ...(parent ? { profile: parent } : {}),
   });
 }
 

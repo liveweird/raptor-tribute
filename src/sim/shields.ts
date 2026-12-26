@@ -10,6 +10,47 @@ import type { BossEntity, EnemyEntity, World } from './world';
 
 type ShieldedEntity = EnemyEntity | BossEntity;
 
+/** Optional weapon-specific shaping for shield and exposed-hull damage. */
+export interface DamageProfile {
+  /** Ignore regenerating shield pools while preserving true invulnerability. */
+  shieldBypass?: boolean;
+  /** Shield points removed per point of raw damage eligible for absorption. */
+  shieldDamageMult?: number;
+  /** Hull damage dealt per point of raw damage left exposed after absorption. */
+  hullDamageMult?: number;
+}
+
+export interface ShieldDamageResult {
+  shieldDamage: number;
+  hullDamage: number;
+}
+
+/**
+ * Resolve raw damage against a shield pool without mutating game state.
+ *
+ * Flat piercing is measured in raw damage. Shield multipliers affect how
+ * quickly the pool is spent, and overflow is converted back to raw damage
+ * before the hull multiplier is applied exactly once.
+ */
+export function resolveShieldDamage(
+  shield: number,
+  damage: number,
+  shieldPierce = 0,
+  profile?: DamageProfile,
+): ShieldDamageResult {
+  if (damage <= 0) return { shieldDamage: 0, hullDamage: damage };
+
+  const bypass = profile?.shieldBypass ? damage : Math.min(damage, Math.max(0, shieldPierce));
+  const eligible = damage - bypass;
+  const shieldMult = Math.max(0, profile?.shieldDamageMult ?? 1);
+  const hullMult = Math.max(0, profile?.hullDamageMult ?? 1);
+  const shieldDamage = Math.min(Math.max(0, shield), eligible * shieldMult);
+  const absorbedRaw = shieldMult > 0 ? shieldDamage / shieldMult : 0;
+  const exposedRaw = bypass + eligible - absorbedRaw;
+
+  return { shieldDamage, hullDamage: exposedRaw * hullMult };
+}
+
 /** Restore a shield after its post-hit quiet period has elapsed. */
 export function rechargeShield(target: ShieldedEntity, dt: number): void {
   if (target.maxShield <= 0) return;
@@ -30,18 +71,16 @@ export function absorbShield(
   damage: number,
   shieldPierce: number,
   targetKind: 'enemy' | 'boss',
+  profile?: DamageProfile,
 ): number {
   if (damage <= 0) return damage;
-  if (target.maxShield <= 0) return damage;
+  if (target.maxShield <= 0) return damage * Math.max(0, profile?.hullDamageMult ?? 1);
 
   target.shieldDelay = Math.max(target.shieldDelay, target.def.shieldRegenDelay);
-  if (target.shield <= 0) return damage;
+  const resolved = resolveShieldDamage(target.shield, damage, shieldPierce, profile);
+  if (resolved.shieldDamage <= 0) return resolved.hullDamage;
 
-  const bypass = Math.min(damage, Math.max(0, shieldPierce));
-  const absorbed = Math.min(target.shield, damage - bypass);
-  if (absorbed <= 0) return damage;
-
-  target.shield -= absorbed;
+  target.shield -= resolved.shieldDamage;
   world.events.push({
     t: 'shieldHit',
     x: target.x,
@@ -49,5 +88,5 @@ export function absorbShield(
     target: targetKind,
     color: '#48dbfb',
   });
-  return damage - absorbed;
+  return resolved.hullDamage;
 }

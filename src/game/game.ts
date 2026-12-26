@@ -544,7 +544,8 @@ export class Game {
           }
           break;
         case 'deflect':
-          // Two rounds trading hits mid-air: the metallic tink.
+        case 'ricochet':
+          // Throttle projectile redirects and mid-air deflections together.
           if (ricochets++ === 0) this.audio.ricochet();
           break;
         case 'shieldHit':

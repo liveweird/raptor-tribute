@@ -109,6 +109,24 @@ function noBeam(kind: string, what: string, ref: string | undefined): void {
   }
 }
 
+function validateWeaponFamilies(): void {
+  const physical = new Set(['rocket', 'homing', 'bomb', 'mine', 'railgun', 'flak', 'drone']);
+  const energy = new Set(['laser', 'wave', 'torpedo', 'plasma']);
+  for (const weapon of WEAPONS) {
+    if (physical.has(weapon.family) && weapon.hp === 0)
+      fail('weapon', `${weapon.id} is physical and needs projectile HP`);
+    if (energy.has(weapon.family) && weapon.hp !== 0)
+      fail('weapon', `${weapon.id} is energy and cannot have projectile HP`);
+    if (weapon.family === 'homing' && (weapon.kind !== 'missile' || weapon.homing <= 0))
+      fail('weapon', `${weapon.id} needs missile steering`);
+    if (weapon.split) {
+      const child = weaponById.get(weapon.split.weapon);
+      if (weapon.behavior !== 'bomb' || !child || child.kind === 'beam' || child.split)
+        fail('weapon', `${weapon.id} needs a non-splitting projectile as its bomb payload`);
+    }
+  }
+}
+
 /** Cross-reference + invariant checks beyond per-entry schemas. */
 function validateCrossReferences(): void {
   uniqueIds(
@@ -220,6 +238,7 @@ function validateCrossReferences(): void {
 }
 
 validateCrossReferences();
+validateWeaponFamilies();
 
 const challengeById = new Map(CHALLENGES.map((c) => [c.id, c]));
 

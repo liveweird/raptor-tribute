@@ -4,7 +4,7 @@
  * detonations.ts; bullet lifecycle in bullets.ts.
  */
 import { grantXp } from './drafts';
-import { absorbShield } from './shields';
+import { absorbShield, resolveShieldDamage, type DamageProfile } from './shields';
 import { dropLoot, spawnPickup } from './loot';
 import type {
   BossEntity,
@@ -26,7 +26,12 @@ import {
 const INVULN_ON_HIT = 0.7;
 const REPAIR_VALUE = 25;
 
-export function hurtPlayer(world: World, p: PlayerEntity, damage: number): void {
+export function hurtPlayer(
+  world: World,
+  p: PlayerEntity,
+  damage: number,
+  profile?: DamageProfile,
+): void {
   if (!p.alive || p.invuln > 0) return;
   // Everything that hurts a player is enemy- or hazard-sourced: the
   // difficulty knob scales it all.
@@ -39,13 +44,17 @@ export function hurtPlayer(world: World, p: PlayerEntity, damage: number): void 
   }
   if (p.shield > 0) {
     // Aegis pool: soak what it can, spill the remainder into the hull.
-    const absorbed = Math.min(p.shield, damage);
-    p.shield -= absorbed;
-    damage -= absorbed;
-    p.shieldDelay = SHIELD_REGEN_DELAY;
-    world.events.push({ t: 'shieldHit', x: p.x, z: p.z });
-    if (damage <= 0) return;
+    const resolved = resolveShieldDamage(p.shield, damage, 0, profile);
+    if (resolved.shieldDamage > 0) {
+      p.shield -= resolved.shieldDamage;
+      p.shieldDelay = SHIELD_REGEN_DELAY;
+      world.events.push({ t: 'shieldHit', x: p.x, z: p.z });
+    }
+    damage = resolved.hullDamage;
+  } else {
+    damage *= Math.max(0, profile?.hullDamageMult ?? 1);
   }
+  if (damage <= 0) return;
   p.hull -= damage;
   p.bountyT = 0; // taking a hit breaks the bounty multiplier
   p.flash = 0.25;
@@ -69,15 +78,16 @@ export function damageEnemy(
   e: EnemyEntity,
   damage: number,
   shieldPierce = 0,
+  profile?: DamageProfile,
 ): number {
   if (e.dead) return 0;
   // Keep aggregate hull and segment hull in sync for every damage source.
   if (e.segments.length > 0) {
-    return damageEnemyPart(world, e, damage, shieldPierce);
+    return damageEnemyPart(world, e, damage, shieldPierce, profile);
   }
   // Armor soaks the hit whole: zero damage, the caller renders a ricochet.
   if (e.armor > 0) return 0;
-  const remaining = absorbShield(world, e, damage, shieldPierce, 'enemy');
+  const remaining = absorbShield(world, e, damage, shieldPierce, 'enemy', profile);
   e.hp -= remaining;
   e.flash = 0.12;
   e.hpBar = HP_BAR_DURATION;
@@ -122,9 +132,10 @@ export function damageSegment(
   s: SegmentState,
   damage: number,
   shieldPierce = 0,
+  profile?: DamageProfile,
 ): number {
   if (e.dead || s.dead || e.armor > 0) return 0;
-  const remaining = absorbShield(world, e, damage, shieldPierce, 'enemy');
+  const remaining = absorbShield(world, e, damage, shieldPierce, 'enemy', profile);
   s.hp -= remaining;
   s.flash = 0.12;
   s.hpBar = HP_BAR_DURATION;
@@ -177,11 +188,12 @@ export function damageEnemyPart(
   e: EnemyEntity,
   damage: number,
   shieldPierce = 0,
+  profile?: DamageProfile,
 ): number {
-  if (e.segments.length === 0) return damageEnemy(world, e, damage, shieldPierce);
+  if (e.segments.length === 0) return damageEnemy(world, e, damage, shieldPierce, profile);
   const s = e.segments.find((seg) => !seg.dead);
   if (!s) return 0;
-  return damageSegment(world, e, s, damage, shieldPierce);
+  return damageSegment(world, e, s, damage, shieldPierce, profile);
 }
 
 /**
@@ -219,11 +231,12 @@ export function damageBoss(
   boss: BossEntity,
   damage: number,
   shieldPierce = 0,
+  profile?: DamageProfile,
 ): number {
   if (boss.dead) return 0;
   // Phase-transition armor: brief ricochet-only window (see stepBoss).
   if (boss.armor > 0) return 0;
-  const remaining = absorbShield(world, boss, damage, shieldPierce, 'boss');
+  const remaining = absorbShield(world, boss, damage, shieldPierce, 'boss', profile);
   boss.hp -= remaining;
   boss.flash = 0.1;
   if (boss.hp > 0) return damage;

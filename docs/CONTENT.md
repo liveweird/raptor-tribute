@@ -30,22 +30,35 @@ Non-beam weapons need `fireRate` and `speed`; beams need `energy*`
 fields (0 = unlimited). Key fields:
 
 - `kind`: `bullet` | `laser` | `missile` | `beam`
-- `behavior`: `standard` | `mine` | `torpedo` | `wave` | `flak` |
-  `bomb` | `boomerang` | `bounce` | `orbit` — special flight/collision
-  rules handled in `sim/combat.ts` / `sim/weapons.ts`
-- `hp`: projectile hit points against opposing fire; `0` = energy round,
-  cannot be shot down
+- `family`: the visible weapon class. For example, guided missiles and timed
+  bombs can share a projectile transport while using different silhouettes
+  and trigger rules.
+- `behavior` selects special flight or collision rules such as `mine`,
+  `bomb`, `wave`, `shockwave`, or `bounce`. The handlers live in
+  `sim/bullets.ts`, `sim/collision.ts`, and `sim/weapons.ts`.
+- `hp`: projectile hit points against opposing fire. Physical ordnance has
+  positive HP. Energy ammunition uses `0` and cannot be shot down. Cannon
+  loads can use either rule.
 - `pierce`: passes through every target (`pierceLeft: Infinity`);
   distinct from `shieldPierce`, a flat damage amount that bypasses
   enemy/boss shields
 - `alt`: the alternate-fire pattern. All ship primaries have a `label` and
   `desc` for the hangar briefing. A projectile retains the mode it was
   fired in, including after the pilot releases the control.
+- `shieldBypass` passes through ordinary shield pools. `shieldDamageMult`
+  and `hullDamageMult` independently scale the damage spent on those pools
+  and on exposed hull. Both default to one.
+- `impactBlast` defines a secondary splash after an accepted direct hit.
+  `split` spawns a bounded fan or ring of child projectiles when a bomb
+  detonates. Split children cannot themselves carry a split payload.
+- `ricochetHits` caps redirects to unhit enemies within `ricochetRange`.
+  The `bounce` behavior separately reflects rounds at the sides of the field.
 
 To sell a weapon in the shop, add an `Upgrade` of `kind: 'weapon'`
 in `upgrades.ts` referencing it. Buying unlocks it; it enters play as
-a field drop, never auto-equipped. Enemy weapons must **not** be
-`kind: 'beam'` — `spawnVolley` silently drops beam volleys.
+a field drop, never auto-equipped. A telegraphed enemy beam uses the enemy's
+`laser` timing config so it fires through the corridor handler. Ordinary
+volleys spawn projectiles only.
 
 ## Ships — `src/content/data/ships.ts`
 

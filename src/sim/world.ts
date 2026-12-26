@@ -119,7 +119,7 @@ export const MAX_ENEMIES = 32;
 export const MAX_PROPS = 16;
 /** The only replayable simulation rules version. A bump drops the
  *  previous ruleset: older traces are rejected, never mis-replayed. */
-export const SIM_RULES_VERSION = 13;
+export const SIM_RULES_VERSION = 14;
 
 export interface Bullet {
   x: number;
@@ -160,6 +160,10 @@ export interface Bullet {
   homing: number;
   /** Ids already damaged by a piercing round. */
   hit: number[];
+  /** Remaining entity redirects for an authored ricochet projectile. */
+  ricochetsLeft?: number;
+  /** Seconds before a newly split projectile may contact ships or cover. */
+  armingDelay?: number;
   color: string;
   size: number;
   /** Position at the previous tick boundary — the renderer lerps px→x
@@ -432,6 +436,15 @@ export type GameEvent =
       t: 'deflect';
       x: number;
       z: number;
+      color: string;
+    }
+  | {
+      /** A projectile redirected from one victim toward another. */
+      t: 'ricochet';
+      x: number;
+      z: number;
+      targetX: number;
+      targetZ: number;
       color: string;
     }
   | {
