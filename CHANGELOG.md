@@ -6,6 +6,23 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-26
+
+### Added
+
+- Every primary weapon has a named alternate-fire mode shown in the hangar.
+  Shredder Burst punches through targets, Wide Cut sweeps a broader lane,
+  Wide Fuse covers more space with mines, Flashover spreads ignition, and
+  Double Rack launches a bigger guided salvo.
+
+### Fixed
+
+- An active burn keeps dealing damage when another rocket refreshes it.
+- Alternate fire now spends exactly three seconds of charge and refills after
+  five seconds of cooldown at the fixed simulation rate.
+- Mine and blast effects show their actual damage radius.
+- Simulation rules advanced to 13. Earlier replay traces are incompatible.
+
 ## [1.1.1] - 2026-12-26
 
 ### Fixed
