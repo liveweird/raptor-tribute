@@ -6,6 +6,13 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-26
+
+### Fixed
+
+- The title menu shows a distant orbital base above a planet.
+- Debris materials match each environment while keeping the three rock shapes distinct.
+
 ## [1.1.0] - 2026-12-26
 
 ### Added
