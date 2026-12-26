@@ -6,6 +6,45 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-26
+
+### Added
+
+- Orbital flight-deck menu with portraits of all five flyable hulls, visible
+  ship stats and abilities, and clickable sortie setup. Keyboard and gamepad
+  controls cover launch, local setup, accessibility, and opening the online lobby.
+- Eight detailed environments with galaxy, nebula, orbital, and planetary
+  surface artwork. Separate parallax star layers move over the space plates.
+- Silicate shards and fractured planetesimals join iron asteroids as destructible
+  cover. Size, durability, drift, and tumble differ across the three shapes.
+- Larger drops with pickup markers and equipment names, plus steady status
+  markers for timed buffs and debuffs.
+
+### Fixed
+
+- Retreating strafers clear the mission once their attack pass ends. Enemy fire
+  starts inside the playfield, and charging kamikazes stay visible.
+- Bosses enter and change phases along continuous paths, give players a fresh
+  windup before firing, and pay their bounty directly on victory.
+- Shockwaves show their hazardous rim, boss hitboxes fit the hulls more closely,
+  and narrow viewports keep the playable area in view.
+- Drafts suit the wing's weapons, beam damage responds to fire-rate boosts, and
+  Prism Lance cuts for its full duration. Shield capacity and overcharge follow
+  a consistent rule.
+- Both pilots can fund refits. The guest HUD follows the guest's ship, and beam
+  charge and timed effects are visible during play.
+
+### Changed
+
+- Missiles and rockets have solid bodies and exhaust. Lasers use narrow light
+  streaks or sustained beams, and the railgun fires a visible kinetic slug.
+- Weapon-specific muzzle effects, layered explosions, and distinct power-up
+  cues. Reduced flashes attenuates bursts, lights, and actor hit flashes.
+- Retuned the Cinder Run and Verdant Sweep wave schedules. Cinder Run has less
+  cover crowding and a lower-durability Iron Talon for the opening boss fight.
+  Surface rivers now scroll as single channels with the surrounding scenery.
+- Simulation rules advanced to 12. Earlier replay traces are incompatible.
+
 ## [1.0.0] - 2026-12-26
 
 ### Added
