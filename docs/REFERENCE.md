@@ -4,9 +4,9 @@ Generated from the parsed registries (`src/content/data/*.ts` via `src/content/r
 
 ## How weapons work
 
-- `kind` picks the firing model; `behavior` adds special rules on top. `damage` is per projectile (beams: per damage tick). `fireRate` is volleys/second (beams: ticks/second). `speed` is units/second. `count`/`spread` shape the volley (spread is total cone angle in radians). `life` is projectile lifetime in seconds; for `bomb` behavior it is the fuse.
+- `kind` picks the firing model and `behavior` adds special rules. Projectile `damage` is per round and `fireRate` is volleys per second. Player beams list damage per second. Their damage lands in fixed ticks and fire-rate bonuses scale damage output. The enemy targeting laser uses damage per tick. `speed` is units per second, `count` and `spread` shape the volley, and `life` is the projectile lifetime or bomb fuse in seconds.
 
-- `hp` is how many opposing hits a projectile survives before being shot down. `hp: 0` means an energy round that cannot be destroyed at all — shields can still absorb it.
+- `hp` sets how many opposing hits shoot down a projectile. `hp: 0` makes the projectile immune to interception. Target shields can still absorb its damage.
 
 - `pierce` lets a round pass through the first target it hits. `shieldPierce` is flat damage that bypasses a target's shield per hit. `homing` is missile turn rate in rad/s; `homingRange` (default 16) is the seeker acquisition range. `burnDps`/`burnDuration` apply damage-over-time on hit.
 
@@ -18,7 +18,7 @@ Generated from the parsed registries (`src/content/data/*.ts` via `src/content/r
 | ------------------------------ | ------------------ | ------ | ---- | ----- | ----- | ------ | ---- | --- | ------ | ------------ | -------------- | ---- | ----------- | ---------------------- | --------- |
 | **Vulcan Cannon** (`vulcan`)   | bullet / standard  | 6      | 5    | 36    | 1     | 0.02   | 0.8  | 0   | —      | —            | —              | —    | —           | rate ×2.2, spread 0.05 | `#7df9ff` |
 | **Scatter Shot** (`scatter`)   | bullet / standard  | 4      | 5    | 30    | 5     | 0.55   | 2.5  | 1   | —      | —            | —              | —    | —           | spread 0.9             | `#ffd166` |
-| **Lance Beam** (`lance`)       | laser / standard   | 24     | 2.2  | 62    | 1     | 0      | 1.4  | 0   | yes    | 4            | —              | —    | —           | size ×1.7              | `#ff5d8f` |
+| **Piercing Laser** (`lance`)   | laser / standard   | 24     | 2.2  | 62    | 1     | 0      | 1.4  | 0   | yes    | 4            | —              | —    | —           | size ×1.7              | `#ff5d8f` |
 | **Swarm Missiles** (`swarm`)   | missile / standard | 16     | 1.5  | 22    | 2     | 0.7    | 3.5  | 0   | —      | —            | 2.8 rad/s / 16 | —    | —           | count ×2, spread 0.15  | `#b3ff66` |
 | **Prism Laser** (`ray`)        | beam / standard    | 62     | 10   | —     | 1     | 0      | 2.5  | 0   | —      | 4            | —              | —    | 100/40/25/2 | size ×1.5              | `#ff3b6b` |
 | **Hornet Mines** (`mine`)      | bullet / mine      | 48     | 0.9  | 7     | 2     | 0.6    | 6.5  | 3   | —      | —            | —              | —    | —           | rate ×2.4              | `#f6b93b` |
@@ -29,13 +29,13 @@ Generated from the parsed registries (`src/content/data/*.ts` via `src/content/r
 
 - **Vulcan Cannon** (`vulcan`): Projectile fired up-field. Default `life` 2.5s unless set.
 - **Scatter Shot** (`scatter`): Projectile fired up-field. Default `life` 2.5s unless set.
-- **Lance Beam** (`lance`): Thin fast energy bolt; rendered as a streak, hitbox unchanged.
+- **Piercing Laser** (`lance`): Fast, narrow laser pulses that penetrate targets and bypass part of their shields.
 - **Swarm Missiles** (`swarm`): Guided projectile: turns toward targets at `homing` rad/s within `homingRange` (default 16).
 - **Prism Laser** (`ray`): Sustained corridor up-field, ticking `damage` `fireRate`×/s. Drains `energy`; locks out for `cooldown`s when empty, then recharges at `energyRegen`/s.
 - **Hornet Mines** (`mine`): Projectile fired up-field. Default `life` 2.5s unless set. Decelerates, hovers, then proximity-detonates. Bomber mines fly forth; Hornet Mines trail behind the ship.
 - **Hunter Missiles** (`hunter`): Guided projectile: turns toward targets at `homing` rad/s within `homingRange` (default 16).
-- **Rocket Salvo** (`rocket`): Projectile fired up-field. Default `life` 2.5s unless set.
-- **Wisp Torpedoes** (`torpedo`): Projectile fired up-field. Default `life` 2.5s unless set. Heavy slow energy torpedo; shimmers and fades near end of flight.
+- **Rocket Salvo** (`rocket`): Six unguided rockets fan out from the ship, each with a visible exhaust trail.
+- **Wisp Torpedoes** (`torpedo`): Heavy slow energy torpedo; shimmers and fades at its 1.5s maximum range.
 - **Tidal Wave** (`wave`): Projectile fired up-field. Default `life` 2.5s unless set. Wide piercing wall; hits everything it sweeps over once.
 
 ## Weapons — Ship primaries
@@ -51,30 +51,30 @@ Generated from the parsed registries (`src/content/data/*.ts` via `src/content/r
 
 - **Mining Laser** (`mining_laser`): Sustained corridor up-field, ticking `damage` `fireRate`×/s. Drains `energy`; locks out for `cooldown`s when empty, then recharges at `energyRegen`/s.
 - **Demolisher Mines** (`ship_mine`): Projectile fired up-field. Default `life` 2.5s unless set. Decelerates, hovers, then proximity-detonates. Bomber mines fly forth; Hornet Mines trail behind the ship.
-- **Incinerating Rockets** (`incinerator`): Projectile fired up-field. Default `life` 2.5s unless set.
+- **Incinerating Rockets** (`incinerator`): Unguided rockets that set enemies ablaze on impact.
 - **Seeker Missiles** (`seeker`): Guided projectile: turns toward targets at `homing` rad/s within `homingRange` (default 16).
-- **Cluster Bomb** (`cluster_bomb`): Guided projectile: turns toward targets at `homing` rad/s within `homingRange` (default 16). Timed/shot detonation: explodes after `life` (its fuse) or when shot down, in a blast radius. `cluster_bomb` bursts into five `clusterlet` bombs.
-- **Cluster Bomblet** (`clusterlet`): Guided projectile: turns toward targets at `homing` rad/s within `homingRange` (default 16). Timed/shot detonation: explodes after `life` (its fuse) or when shot down, in a blast radius. `cluster_bomb` bursts into five `clusterlet` bombs.
+- **Cluster Bomb** (`cluster_bomb`): Flies straight and releases five bomblets when its fuse expires or it is shot down.
+- **Cluster Bomblet** (`clusterlet`): Fans out from the parent bomb and detonates on its own short fuse or when shot down.
 
 ## Weapons — Wild weapons
 
-| Weapon                                  | Kind / behavior    | Damage | Rate | Speed | Count | Spread | Life | HP  | Pierce | ShieldPierce | Homing / range | Burn | Beam energy | Alt fire              | Colour    |
-| --------------------------------------- | ------------------ | ------ | ---- | ----- | ----- | ------ | ---- | --- | ------ | ------------ | -------------- | ---- | ----------- | --------------------- | --------- |
-| **Railgun** (`railgun`)                 | bullet / standard  | 30     | 0.9  | 55    | 1     | 0      | 2    | 0   | yes    | 12           | —              | —    | —           | rate ×1.2, size ×1.35 | `#7efaed` |
-| **Flak Burst** (`flak`)                 | bullet / flak      | 24     | 1.5  | 24    | 3     | 0.5    | 1.4  | 1   | —      | —            | —              | —    | —           | count ×2, spread 0.25 | `#ffd166` |
-| **Boomerang Plasma** (`boomerang`)      | bullet / boomerang | 18     | 1.1  | 22    | 1     | 0      | 2.2  | 0   | yes    | —            | —              | —    | —           | rate ×1.3, count ×2   | `#ff9ff3` |
-| **Ricochet Laser** (`ricochet`)         | laser / bounce     | 16     | 1.8  | 40    | 3     | 0.6    | 2    | 0   | —      | —            | —              | —    | —           | spread 0.5            | `#00d2ff` |
-| **Orbiting Drones** (`orbiters`)        | bullet / orbit     | 10     | 0.4  | 8     | 3     | 0      | 4    | 0   | —      | —            | —              | —    | —           | count ×2              | `#7efad9` |
-| **Drone Missiles** (`companion`)        | missile / standard | 18     | 1    | 21    | 1     | 0      | 3.2  | 0   | —      | —            | 3.2 rad/s / 16 | —    | —           | —                     | `#7efad9` |
-| **Timed Bomb Missile** (`bomb_missile`) | missile / bomb     | 60     | 0.7  | 9     | 1     | 0      | 2.4  | 1   | —      | —            | —              | —    | —           | rate ×1.2, size ×1.15 | `#ff9f43` |
+| Weapon                                 | Kind / behavior    | Damage | Rate | Speed | Count | Spread | Life | HP  | Pierce | ShieldPierce | Homing / range | Burn | Beam energy | Alt fire              | Colour    |
+| -------------------------------------- | ------------------ | ------ | ---- | ----- | ----- | ------ | ---- | --- | ------ | ------------ | -------------- | ---- | ----------- | --------------------- | --------- |
+| **Railgun** (`railgun`)                | bullet / standard  | 30     | 0.9  | 55    | 1     | 0      | 2    | 0   | yes    | 12           | —              | —    | —           | rate ×1.2, size ×1.35 | `#7efaed` |
+| **Flak Burst** (`flak`)                | bullet / flak      | 24     | 1.5  | 24    | 3     | 0.5    | 1.4  | 1   | —      | —            | —              | —    | —           | count ×2, spread 0.25 | `#ffd166` |
+| **Boomerang Plasma** (`boomerang`)     | bullet / boomerang | 18     | 1.1  | 22    | 1     | 0      | 2.2  | 0   | yes    | —            | —              | —    | —           | rate ×1.3, count ×2   | `#ff9ff3` |
+| **Ricochet Laser** (`ricochet`)        | laser / bounce     | 16     | 1.8  | 40    | 3     | 0.6    | 2    | 0   | —      | —            | —              | —    | —           | spread 0.5            | `#00d2ff` |
+| **Orbiting Drones** (`orbiters`)       | bullet / orbit     | 10     | 0.4  | 8     | 3     | 0      | 4    | 0   | —      | —            | —              | —    | —           | count ×2              | `#7efad9` |
+| **Drone Missiles** (`companion`)       | missile / standard | 18     | 1    | 21    | 1     | 0      | 3.2  | 0   | —      | —            | 3.2 rad/s / 16 | —    | —           | —                     | `#7efad9` |
+| **Timed Rocket Bomb** (`bomb_missile`) | missile / bomb     | 60     | 0.7  | 9     | 1     | 0      | 2.4  | 1   | —      | —            | —              | —    | —           | rate ×1.2, size ×1.15 | `#ff9f43` |
 
-- **Railgun** (`railgun`): Projectile fired up-field. Default `life` 2.5s unless set.
+- **Railgun** (`railgun`): Hypervelocity metallic slug; rendered as an opaque kinetic streak that pierces targets and shields.
 - **Flak Burst** (`flak`): Projectile fired up-field. Default `life` 2.5s unless set. Shell that airbursts over the first target it closes with, scorching everything in the blast. Enemy flak arms on the player.
 - **Boomerang Plasma** (`boomerang`): Projectile fired up-field. Default `life` 2.5s unless set. Hurls up-field, turns at the top and sweeps back through what it passed.
 - **Ricochet Laser** (`ricochet`): Thin fast energy bolt; rendered as a streak, hitbox unchanged. Bounces off the field walls instead of dying on them.
 - **Orbiting Drones** (`orbiters`): Projectile fired up-field. Default `life` 2.5s unless set. Drones that take up a guarding orbit around the ship and grind whatever touches them.
 - **Drone Missiles** (`companion`): Guided projectile: turns toward targets at `homing` rad/s within `homingRange` (default 16).
-- **Timed Bomb Missile** (`bomb_missile`): Guided projectile: turns toward targets at `homing` rad/s within `homingRange` (default 16). Timed/shot detonation: explodes after `life` (its fuse) or when shot down, in a blast radius. `cluster_bomb` bursts into five `clusterlet` bombs.
+- **Timed Rocket Bomb** (`bomb_missile`): Slow, straight-flying rocket that explodes when its fuse expires or it is shot down.
 
 ## Weapons — Enemy arms
 
@@ -102,7 +102,11 @@ Generated from the parsed registries (`src/content/data/*.ts` via `src/content/r
 
 ## Roguelite drafts
 
-Kills feed an XP bar; every level-up freezes the field and offers three random, non-maxed drafts. Tiers stack linearly (`per` × level, `per2` × level for the secondary) and survive the whole run — missions, retries and sector loops alike. Applied in `computeStats` (`src/sim/economy.ts`) on top of the ship base and shop upgrades.
+Kills feed an XP bar. On level-up, the field freezes and offers up to three
+non-maxed drafts that help the living wing's current loadout. Tiers stack
+linearly (`per` × level, `per2` × level for the secondary) and last for the
+run across missions, retries, and sector loops. `computeStats` applies
+them alongside the ship's base stats and shop upgrades.
 
 | Draft                                     | Stat              | Per tier | Secondary | Max tier |
 | ----------------------------------------- | ----------------- | -------- | --------- | -------- |
@@ -134,27 +138,27 @@ Kills feed an XP bar; every level-up freezes the field and offers three random, 
 
 Stat upgrades scale by level (cost = `baseCost × growth^level`); weapon upgrades are one-time unlocks that add a gun to the weapon set.
 
-| Upgrade                              | Kind   | Effect                                                            | Per level | Base cost | Growth | Max level |
-| ------------------------------------ | ------ | ----------------------------------------------------------------- | --------- | --------- | ------ | --------- |
-| **Ablative Armor** (`armor`)         | stat   | +25 hull per level.                                               | 25        | 150       | 1.7    | 4         |
-| **Vector Nozzles** (`engine`)        | stat   | +1.2 speed per level.                                             | 1.2       | 200       | 1.7    | 4         |
-| **Cryo Coolant** (`coolant`)         | stat   | +10% fire rate per level.                                         | 0.1       | 250       | 1.8    | 5         |
-| **Depleted Slugs** (`munitions`)     | stat   | +12% damage per level.                                            | 0.12      | 250       | 1.8    | 5         |
-| **Scatter Shot** (`w_scatter`)       | weapon | Unlock the 5-pellet scatter gun.                                  | —         | 400       | 1      | 1         |
-| **Lance Beam** (`w_lance`)           | weapon | Unlock the piercing lance.                                        | —         | 900       | 1      | 1         |
-| **Swarm Missiles** (`w_swarm`)       | weapon | Unlock homing missile pods.                                       | —         | 1400      | 1      | 1         |
-| **Hornet Mines** (`w_mine`)          | weapon | Unlock proximity mines that hover and blast.                      | —         | 550       | 1      | 1         |
-| **Rocket Salvo** (`w_rocket`)        | weapon | Unlock a six-rocket wave per volley.                              | —         | 650       | 1      | 1         |
-| **Hunter Missiles** (`w_hunter`)     | weapon | Unlock heavy single-shot homing missiles.                         | —         | 750       | 1      | 1         |
-| **Wisp Torpedoes** (`w_torpedo`)     | weapon | Unlock shimmering torpedoes that vanish mid-flight.               | —         | 850       | 1      | 1         |
-| **Tidal Wave** (`w_wave`)            | weapon | Unlock a sweeping wall of piercing energy.                        | —         | 950       | 1      | 1         |
-| **Prism Laser** (`w_ray`)            | weapon | Unlock a sustained cutting beam.                                  | —         | 1100      | 1      | 1         |
-| **Railgun** (`w_railgun`)            | weapon | Unlock an unshootable-down piercing energy lance.                 | —         | 1000      | 1      | 1         |
-| **Flak Burst** (`w_flak`)            | weapon | Unlock shells that airburst over their targets.                   | —         | 900       | 1      | 1         |
-| **Boomerang Plasma** (`w_boomerang`) | weapon | Unlock plasma that sweeps out and back.                           | —         | 900       | 1      | 1         |
-| **Ricochet Laser** (`w_ricochet`)    | weapon | Unlock lasers that rebound off the field walls.                   | —         | 850       | 1      | 1         |
-| **Orbiting Drones** (`w_orbiters`)   | weapon | Unlock drones that guard an orbit around your ship.               | —         | 1200      | 1      | 1         |
-| **Timed Bomb Missiles** (`w_bomb`)   | weapon | Unlock slow, straight-flying bombs with timed or shot detonation. | —         | 800       | 1      | 1         |
+| Upgrade                              | Kind   | Effect                                                                 | Per level | Base cost | Growth | Max level |
+| ------------------------------------ | ------ | ---------------------------------------------------------------------- | --------- | --------- | ------ | --------- |
+| **Ablative Armor** (`armor`)         | stat   | +25 hull per level.                                                    | 25        | 150       | 1.7    | 4         |
+| **Vector Nozzles** (`engine`)        | stat   | +1.2 speed per level.                                                  | 1.2       | 200       | 1.7    | 4         |
+| **Cryo Coolant** (`coolant`)         | stat   | +10% fire rate per level.                                              | 0.1       | 250       | 1.8    | 5         |
+| **Depleted Slugs** (`munitions`)     | stat   | +12% damage per level.                                                 | 0.12      | 250       | 1.8    | 5         |
+| **Scatter Shot** (`w_scatter`)       | weapon | Unlock the 5-pellet scatter gun.                                       | —         | 400       | 1      | 1         |
+| **Piercing Laser** (`w_lance`)       | weapon | Unlock fast laser pulses that pierce every target in their lane.       | —         | 900       | 1      | 1         |
+| **Swarm Missiles** (`w_swarm`)       | weapon | Unlock homing missile pods.                                            | —         | 1400      | 1      | 1         |
+| **Hornet Mines** (`w_mine`)          | weapon | Unlock proximity mines that hover and blast.                           | —         | 550       | 1      | 1         |
+| **Rocket Salvo** (`w_rocket`)        | weapon | Unlock a six-rocket wave per volley.                                   | —         | 650       | 1      | 1         |
+| **Hunter Missiles** (`w_hunter`)     | weapon | Unlock heavy single-shot homing missiles.                              | —         | 750       | 1      | 1         |
+| **Wisp Torpedoes** (`w_torpedo`)     | weapon | Unlock slow, heavy energy torpedoes that fade at maximum range.        | —         | 850       | 1      | 1         |
+| **Tidal Wave** (`w_wave`)            | weapon | Unlock a sweeping wall of piercing energy.                             | —         | 950       | 1      | 1         |
+| **Prism Laser** (`w_ray`)            | weapon | Unlock a sustained cutting beam.                                       | —         | 1100      | 1      | 1         |
+| **Railgun** (`w_railgun`)            | weapon | Unlock a hypervelocity metallic slug that pierces targets and shields. | —         | 1000      | 1      | 1         |
+| **Flak Burst** (`w_flak`)            | weapon | Unlock shells that airburst over their targets.                        | —         | 900       | 1      | 1         |
+| **Boomerang Plasma** (`w_boomerang`) | weapon | Unlock plasma that sweeps out and back.                                | —         | 900       | 1      | 1         |
+| **Ricochet Laser** (`w_ricochet`)    | weapon | Unlock lasers that rebound off the field walls.                        | —         | 850       | 1      | 1         |
+| **Orbiting Drones** (`w_orbiters`)   | weapon | Unlock drones that guard an orbit around your ship.                    | —         | 1200      | 1      | 1         |
+| **Timed Rocket Bombs** (`w_bomb`)    | weapon | Unlock slow, straight-flying bombs with timed or shot detonation.      | —         | 800       | 1      | 1         |
 
 ## Power-ups
 
@@ -175,15 +179,15 @@ Power-ups fire **immediately on pickup** — there are no carried charges and no
 | **Bounty Multiplier** (`bounty`)                | 15s      | `#f06bd8` | `powerup_bounty`       | BM     |
 | **Scrap-to-Shield Converter** (`scrap_shield`)  | 10s      | `#9fd8ff` | `powerup_scrap_shield` | SS     |
 
-- **Aegis Field** (`field`): Force field: total damage absorption for 5s.
-- **Concussion Bomb** (`bomb`): Detonates: heavy damage, enemy fire swept.
+- **Aegis Field** (`field`): Blocks all incoming damage for 5s.
+- **Concussion Bomb** (`bomb`): Detonates immediately, damaging enemies and sweeping away hostile fire.
 - **Cloaking Suite** (`cloak`): Enemies hold their aimed fire and missiles lose lock for 4s.
-- **Prism Lance** (`ray`): A sustained laser corridor for 6s.
-- **Regenerating Energy Shield** (`regen_shield`): A 30-point regenerating shield pool for 10s.
-- **Phase Dash** (`phase`): Brief invulnerability: slip through bullet walls.
-- **EMP Pulse** (`emp`): Vaporizes all enemy projectiles into score gems.
+- **Prism Lance** (`ray`): A sustained laser corridor for 6s. The pickup powers the beam while the equipped Prism Laser's energy tank recovers.
+- **Regenerating Energy Shield** (`regen_shield`): Adds 30 overcharge capacity and regenerates shields at 10/s for 10s.
+- **Phase Dash** (`phase`): Grants brief invulnerability to slip through bullet walls.
+- **EMP Pulse** (`emp`): Clears enemy fire and adds 25 score per projectile.
 - **Magnet Field** (`magnet`): Dramatically widened pickup radius for 10s.
 - **Repair Nanobots** (`repair`): Restores 40% hull, or +500 score at full health.
-- **Hyper-Core** (`hyper`): Berserk: double fire rate and movement speed for 8s.
-- **Bounty Multiplier** (`bounty`): Double score and credit drops for 15s; resets if you take a hit.
+- **Hyper-Core** (`hyper`): Doubles fire rate and movement speed for 8s.
+- **Bounty Multiplier** (`bounty`): Doubles team score from enemies and credits you collect for 15s. Ends on hull damage.
 - **Scrap-to-Shield Converter** (`scrap_shield`): Collecting currency restores shield energy for 10s.

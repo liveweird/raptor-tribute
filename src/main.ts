@@ -3,6 +3,7 @@
  */
 import './base.css';
 import './ui/ui.css';
+import './ui/menu.css';
 import { Game } from './game/game';
 
 const container = document.getElementById('app');

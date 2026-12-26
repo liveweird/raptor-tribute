@@ -37,6 +37,8 @@ export const PLAY_BOUNDS: Bounds = { minX: -13, maxX: 13, minZ: -24, maxZ: 11 };
 
 /** Overhead health bar: seconds it stays lit after the last hit taken. */
 export const HP_BAR_DURATION = 3;
+/** World-space half-width of an expanding shockwave's dangerous front. */
+export const SHOCKWAVE_HALF_WIDTH = 0.7;
 /** Boss phase-transition armor window (seconds of ricochet-only hits). */
 export const PHASE_INVULN = 0.9;
 /** Speed boost: seconds and multiplier. */
@@ -115,7 +117,7 @@ export const MAX_ENEMIES = 32;
 export const MAX_PROPS = 16;
 /** The only replayable simulation rules version. A bump drops the
  *  previous ruleset: older traces are rejected, never mis-replayed. */
-export const SIM_RULES_VERSION = 11;
+export const SIM_RULES_VERSION = 12;
 
 export interface Bullet {
   x: number;
@@ -267,6 +269,9 @@ export interface BossEntity {
   baseX: number;
   baseZ: number;
   t: number;
+  phaseT: number;
+  transitionFromX: number;
+  transitionFromZ: number;
   hp: number;
   maxHp: number;
   /** Entity-level shield pool and recharge state. */
@@ -602,12 +607,10 @@ export function addPlayer(world: World, playerId: string, shipId: string): Playe
   return player;
 }
 
-/**
- * Effective shield-pool cap: the drafted Aegis max, or — without the
- * draft — the flat shield-cell allowance scavenged pickups carry.
- */
+/** Effective shield capacity: the scavenged base pool, permanent Aegis
+ * expansion, and (while active) the regenerating shield's overcharge. */
 export const shieldCap = (p: PlayerEntity): number =>
-  p.stats.shieldMax > 0 ? p.stats.shieldMax : SHIELD_PICKUP;
+  SHIELD_PICKUP + p.stats.shieldMax + (p.shieldBoostT > 0 ? SHIELD_PICKUP : 0);
 
 /** Re-derive player stats after an upgrade purchase (mid-run safe). */
 export function refreshPlayerStats(world: World): void {

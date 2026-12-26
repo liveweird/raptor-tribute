@@ -77,16 +77,26 @@ hit-stop.
 ## Biomes — `src/content/data/biomes.ts`
 
 Owns the palette, `scrollSpeed`, scenery (`decorKind`: `rock` |
-`dune` | `crystal` | `wreck`), the destructible-cover mix (`props`:
-prop id + density per 100 units of depth), optional deep-space
-backdrop (`space`: stars, nebula, planet, parallax), and generative
-music (`bpm`, MIDI `root`).
+`dune` | `crystal` | `wreck` | `tree`), the destructible-cover mix
+(`props`: prop ID and density per unit of field depth), optional
+deep-space backdrop, and generative music (`bpm`, MIDI `root`).
+
+## Cover — `src/content/data/props.ts`
+
+Iron asteroids, silicate shards, and fractured planetesimals use distinct
+meshes, collision radii, hull strengths, and ram damage. `drift.speed`
+multiplies the baseline downward speed. `drift.sway` sets the lateral
+amplitude in world units. The director seeds and replenishes each prop
+by its own biome density and keeps drifting colliders separate.
 
 ## Missions — `src/content/data/missions.ts`
 
 A `biome` + a `boss` + time-ascending `waves`, each spawning
 `{ enemy, count, formation }` (`line` | `vee` | `random`). Runs cycle
 through missions and scale up by sector.
+
+`bossDurability` scales the boss's hull, shields, and shield regeneration
+for one mission. It defaults to 1.
 
 ## Upgrades and drafts
 

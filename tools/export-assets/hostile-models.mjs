@@ -460,7 +460,66 @@ function rock() {
   model.add(fracture, box(0.055, 0.03, 0.68, 0.24, 1.03, 0.2).rotateY(0.72));
   model.add(mineral, sphere(0.18, 7, 5, 0.44, 1, -0.4));
   model.add(mineral, sphere(0.13, 7, 5, -0.5, 0.93, 0.34));
-  return model.finish();
+  return fitRock(model.finish());
+}
+
+/** Match the swept radius of the tumbling model to its circular collider. */
+function fitRock(group) {
+  let radius = 0;
+  const point = new THREE.Vector3();
+  for (const mesh of group.children) {
+    const positions = mesh.geometry.getAttribute('position');
+    for (let i = 0; i < positions.count; i++) {
+      radius = Math.max(radius, point.fromBufferAttribute(positions, i).length());
+    }
+  }
+  for (const mesh of group.children) mesh.geometry.scale(1 / radius, 1 / radius, 1 / radius);
+  return group;
+}
+
+function crag(width, height, length, phase, detail = 1) {
+  const geometry = new THREE.IcosahedronGeometry(1, detail);
+  const positions = geometry.getAttribute('position');
+  for (let i = 0; i < positions.count; i++) {
+    const x = positions.getX(i);
+    const y = positions.getY(i);
+    const z = positions.getZ(i);
+    const offset = 0.9 + 0.11 * Math.sin(x * 13 + y * 7 - z * 9 + phase);
+    positions.setXYZ(i, width * x * offset, height * y * offset, length * z * offset);
+  }
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+function rockShard() {
+  const model = createModel('Silicate shard');
+  const matrix = surface('Blue silicate matrix', '#48636b', 0.32, 0.74, '#14282d', 0.22);
+  const quartz = surface('Weathered quartz planes', '#a8d1d1', 0.35, 0.29, '#3a676a', 0.22);
+  const glass = surface('Sharp obsidian edges', '#2a414b', 0.58, 0.47, '#101e20', 0.14);
+  model.add(matrix, crag(0.7, 0.58, 1, 0.4).rotateY(0.3));
+  model.add(quartz, crag(0.25, 0.35, 0.61, 2, 0).rotateY(-0.2).translate(0.09, 0.42, 0.06));
+  model.add(glass, crag(0.25, 0.25, 0.69, 3, 0).rotateY(0.5).translate(-0.33, 0.03, -0.02));
+  model.add(quartz, crag(0.16, 0.2, 0.38, 4, 0).rotateY(0.8).translate(0.39, 0.18, 0.24));
+  return fitRock(model.finish());
+}
+
+function rockBoulder() {
+  const model = createModel('Fractured planetesimal');
+  const crust = surface('Weathered umber crust', '#817467', 0.05, 0.94);
+  const darkCrust = surface('Iron-rich lower crust', '#51413b', 0.15, 0.9);
+  const strata = surface('Exposed ochre strata', '#bf8854', 0.18, 0.78);
+  const crystals = surface('Pale ore inclusions', '#ddbc96', 0.48, 0.54, '#805132', 0.25);
+  model.add(crust, crag(0.7, 0.74, 0.98, 1.7, 2).rotateY(-0.44).translate(-0.32, 0.05, -0.03));
+  model.add(darkCrust, crag(0.64, 0.62, 0.81, 5.1, 1).rotateY(0.32).translate(0.35, -0.13, 0.14));
+  model.add(strata, crag(0.21, 0.49, 0.64, 0.8, 1).rotateY(-0.7).translate(0.19, 0.25, 0.14));
+  for (const [x, y, z] of [
+    [-0.18, 0.6, 0.18],
+    [0.09, 0.49, -0.38],
+    [0.58, 0.26, 0.48],
+  ]) {
+    model.add(crystals, crag(0.14, 0.14, 0.19, x + z, 0).translate(x, y, z));
+  }
+  return fitRock(model.finish());
 }
 
 function crate() {
@@ -517,4 +576,6 @@ export const hostileModels = {
   queen,
   obelisk,
   rock,
+  rock_shard: rockShard,
+  rock_boulder: rockBoulder,
 };

@@ -54,14 +54,18 @@ input:focus-visible {
   backdrop-filter: blur(6px);
 }
 
-.hud-tl,
-.hud-seat2 {
-  width: 210px;
-}
-
-.hud-tl {
+.hud-pilots {
+  position: absolute;
   top: 20px;
   left: 20px;
+  display: flex;
+  align-items: flex-start;
+  gap: 20px;
+}
+
+.hud-pilots .hud-corner {
+  position: relative;
+  width: 210px;
 }
 
 .hud-tr {
@@ -69,12 +73,6 @@ input:focus-visible {
   right: 20px;
   min-width: 150px;
   text-align: right;
-}
-
-/* Co-op seat two stays beside seat one on wide displays. */
-.hud-seat2 {
-  top: 20px;
-  left: 250px;
 }
 
 .hud-bl {
@@ -110,48 +108,11 @@ input:focus-visible {
   background: linear-gradient(90deg, #ff4d4d, #ff9f43);
 }
 
-.hud-buffs {
-  display: flex;
-  gap: 9px;
-  align-items: center;
-  margin-top: 9px;
-}
-
-.buff {
-  width: 11px;
-  height: 11px;
-  border-radius: 50%;
-  opacity: 0.16;
-  border: 1px solid rgba(255, 255, 255, 0.4);
-}
-
-.buff.field {
-  background: #48dbfb;
-}
-.buff.cloak {
-  background: #a29bfe;
-}
-.buff.ray {
-  background: #ff3b6b;
-}
-.buff.speed {
-  background: #fbc531;
-}
-.buff.field.on {
-  opacity: 1;
-  box-shadow: 0 0 9px #48dbfb;
-}
-.buff.cloak.on {
-  opacity: 1;
-  box-shadow: 0 0 9px #a29bfe;
-}
-.buff.ray.on {
-  opacity: 1;
-  box-shadow: 0 0 9px #ff3b6b;
-}
-.buff.speed.on {
-  opacity: 1;
-  box-shadow: 0 0 9px #fbc531;
+.hud-detail {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.4;
 }
 
 .hud-powerups {
@@ -268,6 +229,7 @@ input:focus-visible {
   font-size: 10px;
   letter-spacing: 0.12em;
   color: #7efad9;
+  white-space: nowrap;
 }
 
 .xp-bar {
@@ -982,15 +944,16 @@ input:focus-visible {
     width: auto;
   }
 
-  .hud-tl,
-  .hud-seat2 {
+  .hud-pilots .hud-corner {
     width: 160px;
     padding: 8px;
   }
 
-  .hud-tl {
+  .hud-pilots {
     top: 12px;
     left: 12px;
+    flex-direction: column;
+    gap: 8px;
   }
 
   .hud-tr {
@@ -998,11 +961,6 @@ input:focus-visible {
     right: 12px;
     min-width: 120px;
     padding: 8px;
-  }
-
-  .hud-seat2 {
-    top: 184px;
-    left: 12px;
   }
 
   .hud-score {

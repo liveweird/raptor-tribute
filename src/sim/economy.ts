@@ -45,6 +45,11 @@ export function upgradeCost(def: Upgrade, level: number): number {
   return Math.round(def.baseCost * Math.pow(def.growth, level));
 }
 
+/** An upgrade benefits the entire wing and can use any seat's credits. */
+export function teamCredits(players: readonly { readonly credits: number }[]): number {
+  return players.reduce((total, player) => total + player.credits, 0);
+}
+
 /** Ship base stats + shop upgrades + drafted tier upgrades. */
 export function computeStats(
   ship: Ship,

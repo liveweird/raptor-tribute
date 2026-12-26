@@ -2,7 +2,7 @@
  * Minimal HUD: hull, score/credits, weapon list, boss bar, transient
  * messages and a low-hull vignette. Pure DOM over the sim state.
  */
-import type { World } from '../sim/world';
+import type { PlayerEntity, World } from '../sim/world';
 import {
   ABILITY_BOMB_CD,
   COMBO_WINDOW,
@@ -16,9 +16,59 @@ import {
 } from '../sim/world';
 import { content } from '../content/registry';
 import { xpNeeded } from '../sim/drafts';
+import { teamCredits } from '../sim/economy';
+
+function abilityStatus(p: PlayerEntity): string {
+  if (p.ship.ability === 'debris') return 'PASSIVE';
+  if (p.ship.ability === 'shield' && p.shieldT > 0) return 'ACTIVE';
+  if (p.ship.ability === 'cloak' && p.cloakT > 0) return 'ACTIVE';
+  return p.abilityCd > 0 ? `COOLING ${Math.ceil(p.abilityCd)}s` : 'READY';
+}
+
+function weaponStatus(p: PlayerEntity): { names: string; charge: string } {
+  const names: string[] = [];
+  const meters: string[] = [];
+  for (const id of p.weapons) {
+    const weapon = content.weapons.get(id);
+    names.push(weapon?.name ?? id);
+    if (weapon?.kind !== 'beam' || weapon.energy <= 0) continue;
+    const cooldown = p.beamCooldowns[id] ?? 0;
+    const energy = p.beamEnergy[id] ?? weapon.energy;
+    const meter =
+      cooldown > 0
+        ? `recharging ${Math.ceil(cooldown)}s`
+        : `${Math.ceil((energy / weapon.energy) * 100)}%`;
+    meters.push(`${weapon.name}: ${meter}`);
+  }
+  return { names: names.join(' · '), charge: meters.join(' · ') };
+}
+
+function effectStatus(p: PlayerEntity): string {
+  const effects: [string, number][] = [
+    ['Aegis Field', p.shieldT],
+    ['Cloak', p.cloakT],
+    ['Prism Lance', p.rayT],
+    ['Overdrive', p.speedT],
+    ['Shield Boost', p.shieldBoostT],
+    ['Magnet', p.magnetT],
+    ['Hyper-Core', p.hyperT],
+    ['Bounty', p.bountyT],
+    ['Scrap Shield', p.scrapShieldT],
+  ];
+  return effects
+    .filter(([, duration]) => duration > 0)
+    .map(([name, duration]) => `${name} ${Math.ceil(duration)}s`)
+    .join(' · ');
+}
+
+function setStatus(element: HTMLElement, value: string): void {
+  if (element.textContent !== value) element.textContent = value;
+  element.hidden = value === '';
+}
 
 export class Hud {
   private root: HTMLElement;
+  private pilotLabel: HTMLElement;
   private hullFill: HTMLElement;
   private hullBar: HTMLElement;
   private shieldBar: HTMLElement;
@@ -29,10 +79,8 @@ export class Hud {
   private comboFill: HTMLElement;
   private credits: HTMLElement;
   private weapons: HTMLElement;
-  private buffField: HTMLElement;
-  private buffCloak: HTMLElement;
-  private buffRay: HTMLElement;
-  private buffSpeed: HTMLElement;
+  private weaponCharge: HTMLElement;
+  private buffs: HTMLElement;
   private altBar: HTMLElement;
   private altFill: HTMLElement;
   private abilityBar: HTMLElement;
@@ -46,59 +94,67 @@ export class Hud {
   private message: HTMLElement;
   private vignette: HTMLElement;
   private messageTtl = 0;
-  /** Co-op seat two: a compact hull + wallet panel under seat one. */
+  /** The other wing member's compact status panel. */
   private seat2: HTMLElement;
+  private seat2Label: HTMLElement;
   private seat2HullFill: HTMLElement;
   private seat2HullBar: HTMLElement;
-  private seat2Credits: HTMLElement;
+  private seat2Status: HTMLElement;
+  private seat2Weapons: HTMLElement;
+  private seat2Charge: HTMLElement;
+  private seat2Buffs: HTMLElement;
 
   constructor(parent: HTMLElement) {
     this.root = document.createElement('div');
     this.root.className = 'hud';
     this.root.innerHTML = `
-      <div class="hud-corner hud-tl">
-        <div class="hud-label">HULL</div>
-        <div class="bar hull-bar"><div class="fill"></div></div>
-        <div class="bar shield-bar"><div class="fill"></div></div>
-        <div class="hud-buffs">
-          <span class="buff field" title="Aegis Field — force field"></span>
-          <span class="buff cloak" title="Cloaking Suite"></span>
-          <span class="buff ray" title="Prism Lance"></span>
-          <span class="buff speed" title="Overdrive"></span>
+      <div class="hud-pilots">
+        <div class="hud-corner hud-tl">
+          <div class="hud-label">HULL</div>
+          <div class="bar hull-bar"><div class="fill"></div></div>
+          <div class="bar shield-bar"><div class="fill"></div></div>
+          <div class="hud-alt" title="Alt-fire charge">
+            <span class="hud-alt-label">ALT</span>
+            <div class="bar alt-bar"><div class="fill"></div></div>
+          </div>
+          <div class="hud-ability" title="Ship ability status">
+            <span class="hud-ability-label">ABILITY</span>
+            <div class="bar ability-bar"><div class="fill"></div></div>
+          </div>
+          <div class="hud-xp">
+            <span class="hud-xp-level">LV 1</span>
+            <div class="bar xp-bar"><div class="fill"></div></div>
+          </div>
+          <div class="hud-effects hud-detail" hidden></div>
         </div>
-        <div class="hud-alt" title="Alt fire — hold K: every gun overruns, on a budget">
-          <span class="hud-alt-label">ALT</span>
-          <div class="bar alt-bar"><div class="fill"></div></div>
+        <div class="hud-corner hud-seat2 hidden">
+          <div class="hud-label">P2 HULL</div>
+          <div class="bar hull-bar"><div class="fill"></div></div>
+          <div class="hud-wing-status hud-detail"></div>
+          <div class="hud-wing-weapons hud-detail"></div>
+          <div class="hud-wing-charge hud-detail" hidden></div>
+          <div class="hud-wing-effects hud-detail" hidden></div>
         </div>
-        <div class="hud-ability" title="Ship ability — SPACE: ready, active or cooling down">
-          <span class="hud-ability-label">ABILITY</span>
-          <div class="bar ability-bar"><div class="fill"></div></div>
-        </div>
-        <div class="hud-xp">
-          <span class="hud-xp-level">LV 1</span>
-          <div class="bar xp-bar"><div class="fill"></div></div>
-        </div>
-      </div>
-      <div class="hud-corner hud-seat2 hidden">
-        <div class="hud-label">P2</div>
-        <div class="bar hull-bar"><div class="fill"></div></div>
-        <div class="hud-credits">&#9672; 0</div>
       </div>
       <div class="hud-corner hud-tr">
         <div class="hud-score">0</div>
         <div class="hud-combo"></div>
         <div class="bar combo-bar"><div class="fill"></div></div>
-        <div class="hud-credits">&#9672; 0</div>
+        <div class="hud-credits" title="Credits available to the wing">&#9672; 0</div>
       </div>
       <div class="hud-boss">
         <div class="hud-boss-name"></div>
         <div class="bar boss-bar"><div class="fill"></div></div>
       </div>
-      <div class="hud-corner hud-bl"><div class="hud-weapons"></div></div>
+      <div class="hud-corner hud-bl">
+        <div class="hud-weapons"></div>
+        <div class="hud-weapon-charge hud-detail" hidden></div>
+      </div>
       <div class="hud-message" role="status" aria-live="polite"></div>
       <div class="hud-vignette"></div>`;
     parent.appendChild(this.root);
 
+    this.pilotLabel = this.root.querySelector('.hud-tl .hud-label')!;
     this.hullFill = this.root.querySelector('.hull-bar .fill')!;
     this.hullBar = this.root.querySelector('.hull-bar')!;
     this.shieldBar = this.root.querySelector('.shield-bar')!;
@@ -109,10 +165,8 @@ export class Hud {
     this.comboFill = this.root.querySelector('.combo-bar .fill')!;
     this.credits = this.root.querySelector('.hud-tr .hud-credits')!;
     this.weapons = this.root.querySelector('.hud-weapons')!;
-    this.buffField = this.root.querySelector('.buff.field')!;
-    this.buffCloak = this.root.querySelector('.buff.cloak')!;
-    this.buffRay = this.root.querySelector('.buff.ray')!;
-    this.buffSpeed = this.root.querySelector('.buff.speed')!;
+    this.weaponCharge = this.root.querySelector('.hud-weapon-charge')!;
+    this.buffs = this.root.querySelector('.hud-effects')!;
     this.altBar = this.root.querySelector('.alt-bar')!;
     this.altFill = this.root.querySelector('.alt-bar .fill')!;
     this.abilityBar = this.root.querySelector('.ability-bar')!;
@@ -126,9 +180,13 @@ export class Hud {
     this.message = this.root.querySelector('.hud-message')!;
     this.vignette = this.root.querySelector('.hud-vignette')!;
     this.seat2 = this.root.querySelector('.hud-seat2')!;
+    this.seat2Label = this.seat2.querySelector('.hud-label')!;
     this.seat2HullFill = this.seat2.querySelector('.hull-bar .fill')!;
     this.seat2HullBar = this.seat2.querySelector('.hull-bar')!;
-    this.seat2Credits = this.seat2.querySelector('.hud-seat2 .hud-credits')!;
+    this.seat2Status = this.seat2.querySelector('.hud-wing-status')!;
+    this.seat2Weapons = this.seat2.querySelector('.hud-wing-weapons')!;
+    this.seat2Charge = this.seat2.querySelector('.hud-wing-charge')!;
+    this.seat2Buffs = this.seat2.querySelector('.hud-wing-effects')!;
   }
 
   showMessage(text: string, seconds: number): void {
@@ -141,9 +199,10 @@ export class Hud {
     this.root.style.display = on ? '' : 'none';
   }
 
-  update(world: World, dt: number): void {
-    const p = world.players[0];
+  update(world: World, dt: number, localSeat: 0 | 1 = 0): void {
+    const p = world.players[localSeat];
     if (p) {
+      setStatus(this.pilotLabel, world.players.length > 1 ? `P${localSeat + 1} HULL` : 'HULL');
       const frac = Math.max(0, p.hull / p.maxHull);
       this.hullFill.style.width = `${frac * 100}%`;
       this.hullBar.classList.toggle('low', frac < 0.3);
@@ -153,13 +212,10 @@ export class Hud {
       const hasPool = p.stats.shieldMax > 0 || p.shield > 0;
       this.shieldBar.style.display = hasPool ? '' : 'none';
       this.shieldFill.style.width = `${hasPool && cap > 0 ? Math.min(1, p.shield / cap) * 100 : 0}%`;
-      const names = p.weapons.map((id) => content.weapons.get(id)?.name ?? id).join(' · ');
-      if (this.weapons.textContent !== names) this.weapons.textContent = names;
-      // Buff indicators lit while their system burns.
-      this.buffField.classList.toggle('on', p.shieldT > 0);
-      this.buffCloak.classList.toggle('on', p.cloakT > 0);
-      this.buffRay.classList.toggle('on', p.rayT > 0);
-      this.buffSpeed.classList.toggle('on', p.speedT > 0);
+      const { names, charge } = weaponStatus(p);
+      setStatus(this.weapons, names);
+      setStatus(this.weaponCharge, charge);
+      setStatus(this.buffs, effectStatus(p));
       // Ship ability: passive hulls need no meter; active effects
       // (shield/cloak) light the bar, cooldowns fill back to ready.
       const abilityCdMax =
@@ -170,17 +226,8 @@ export class Hud {
             : p.ship.ability === 'cloak'
               ? ABILITY_CLOAK_CD
               : ABILITY_FREEZE_CD;
-      const activeEffect =
-        (p.ship.ability === 'shield' && p.shieldT > 0) ||
-        (p.ship.ability === 'cloak' && p.cloakT > 0);
-      const abilityText =
-        p.ship.ability === 'debris'
-          ? 'PASSIVE'
-          : activeEffect
-            ? 'ACTIVE'
-            : p.abilityCd > 0
-              ? `COOLING ${p.abilityCd.toFixed(0)}s`
-              : 'READY';
+      const abilityText = abilityStatus(p);
+      const activeEffect = abilityText === 'ACTIVE';
       if (this.abilityLabel.textContent !== abilityText) {
         this.abilityLabel.textContent = abilityText;
       }
@@ -218,15 +265,24 @@ export class Hud {
     }
     this.comboBar.classList.toggle('show', world.run.comboT > 0);
     this.comboFill.style.width = `${Math.max(0, Math.min(1, world.run.comboT / COMBO_WINDOW)) * 100}%`;
-    this.credits.innerHTML = `&#9672; ${(p?.credits ?? 0).toLocaleString('en-US')}`;
-    // Co-op: seat two gets its own hull bar and wallet.
-    const p2 = world.players[1];
-    this.seat2.classList.toggle('hidden', !p2);
-    if (p2) {
-      const frac2 = Math.max(0, p2.hull / p2.maxHull);
+    setStatus(this.credits, `◈ ${teamCredits(world.players).toLocaleString('en-US')}`);
+    const wingmate = world.players[1 - localSeat];
+    this.seat2.classList.toggle('hidden', !wingmate);
+    if (wingmate) {
+      setStatus(this.seat2Label, `P${2 - localSeat} HULL`);
+      const frac2 = Math.max(0, wingmate.hull / wingmate.maxHull);
       this.seat2HullFill.style.width = `${frac2 * 100}%`;
       this.seat2HullBar.classList.toggle('low', frac2 < 0.3);
-      this.seat2Credits.innerHTML = `&#9672; ${p2.credits.toLocaleString('en-US')}`;
+      const alt =
+        wingmate.altCd > 0
+          ? `ALT ${Math.ceil(wingmate.altCd)}s`
+          : `ALT ${Math.ceil((wingmate.altCharge / ALT_DURATION) * 100)}%`;
+      const shield = wingmate.shield > 0 ? ` · SHIELD ${Math.ceil(wingmate.shield)}` : '';
+      setStatus(this.seat2Status, `${abilityStatus(wingmate)} · ${alt}${shield}`);
+      const { names, charge } = weaponStatus(wingmate);
+      setStatus(this.seat2Weapons, names);
+      setStatus(this.seat2Charge, charge);
+      setStatus(this.seat2Buffs, effectStatus(wingmate));
     }
 
     const boss = world.boss;

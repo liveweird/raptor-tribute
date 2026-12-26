@@ -8,12 +8,14 @@ import type { Biome } from '../content/schemas';
 import { SpaceBackground } from './space';
 
 const GROUND_W = 90;
+/** Extra lateral bleed prevents perspective-camera sky wedges at the far edge. */
+const GROUND_RENDER_W = 120;
 const GROUND_H = 320;
 const TILE = 10; // world units per texture repeat
 const DECOR_SPAN = 110; // recycling window depth
 const EMBER_COUNT = 260;
 /** Semi-transparent atmosphere layer — the one layer allowed above action. */
-const CLOUD_COUNT = 14;
+const CLOUD_COUNT = 8;
 /** Ambient dust lives BELOW the action plane (ships hover at y≈0.55). */
 const DUST_Y_MIN = 0.08;
 const DUST_Y_MAX = 0.5;
@@ -21,6 +23,28 @@ const DUST_Y_MAX = 0.5;
  *  action plane (ship y≈0.55). Dodecahedron vertex tops sit ≈ 0.22s up. */
 const DECOR_SCALE_MIN = 0.5;
 const DECOR_SCALE_MAX = 1.6;
+
+/** Local, authored plates. The procedural canvas remains the loading/error fallback. */
+export const BACKDROP_ASSET_BY_BIOME: Readonly<Record<string, string>> = {
+  cinder_reach: 'art/cinder-deep.webp',
+  ice_ring: 'art/ice-orbit.webp',
+  toxic_hive: 'art/toxic-nebula.webp',
+  void_sector: 'art/close-orbit.webp',
+  verdant_world: 'art/verdant-terrain.webp',
+  ember_world: 'art/ember-terrain.webp',
+  acid_moor: 'art/acid-terrain.webp',
+  frost_world: 'art/frost-terrain.webp',
+};
+
+export function backdropAssetUrl(biome: Biome): string | undefined {
+  const asset = BACKDROP_ASSET_BY_BIOME[biome.id];
+  return asset ? `${import.meta.env.BASE_URL}${asset}` : undefined;
+}
+
+/** World-space size of one UV tile; used by both tiling and scroll speed. */
+export function groundTileWorldSize(biome: Biome): number {
+  return biome.surface ? GROUND_W : TILE;
+}
 
 /** Soft radial puff used by the atmosphere sprites. */
 function smokeTexture(): THREE.CanvasTexture {
@@ -49,9 +73,11 @@ function groundTexture(biome: Biome): THREE.CanvasTexture {
   if (surface) {
     // Craters: dark bowl, bright rim.
     for (let i = 0; i < 26; i++) {
-      const x = Math.random() * size;
-      const y = Math.random() * size;
       const r = 8 + Math.random() * 30;
+      // Keep bowls clear of texture edges: clipped circles made the tile
+      // boundary and its repeated columns conspicuous in motion.
+      const x = r + Math.random() * (size - r * 2);
+      const y = r + Math.random() * (size - r * 2);
       ctx.fillStyle = 'rgba(0,0,0,0.28)';
       ctx.beginPath();
       ctx.arc(x, y, r, 0, Math.PI * 2);
@@ -72,22 +98,24 @@ function groundTexture(biome: Biome): THREE.CanvasTexture {
       ctx.lineWidth = width;
       ctx.lineJoin = 'round';
       ctx.beginPath();
-      for (let y = 0; y <= size; y += 8) {
+      // Extend past both tile edges so the periodic curve is clipped mid-line,
+      // never at a visible stroke cap when adjacent repeats meet.
+      for (let y = -8; y <= size + 8; y += 8) {
         const x = riverX(y);
-        if (y === 0) ctx.moveTo(x, y);
+        if (y === -8) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       }
       ctx.stroke();
     };
     drawRiver(38, 'rgba(0,0,0,0.25)');
     drawRiver(32, surface.river);
-    if (surface.riverGlow) drawRiver(14, 'rgba(255,255,255,0.85)');
-    else drawRiver(10, 'rgba(255,255,255,0.35)');
+    if (surface.riverGlow) drawRiver(11, 'rgba(255,255,255,0.3)');
+    else drawRiver(9, 'rgba(255,255,255,0.2)');
   }
   // Speckle + strata so the scroll reads as motion.
   for (let i = 0; i < 900; i++) {
-    const x = Math.random() * 256;
-    const y = Math.random() * 256;
+    const x = Math.random() * size;
+    const y = Math.random() * size;
     const r = Math.random() * 2.2 + 0.4;
     ctx.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.16)';
     ctx.beginPath();
@@ -97,14 +125,15 @@ function groundTexture(biome: Biome): THREE.CanvasTexture {
   ctx.strokeStyle = 'rgba(255,255,255,0.03)';
   for (let i = 0; i < 7; i++) {
     ctx.beginPath();
-    const y = Math.random() * 256;
+    const y = Math.random() * size;
     ctx.moveTo(0, y);
-    ctx.bezierCurveTo(85, y + 14, 170, y - 14, 256, y + 6);
+    ctx.bezierCurveTo(size / 3, y + 14, (size * 2) / 3, y - 14, size, y + 6);
     ctx.stroke();
   }
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(GROUND_W / (surface ? 30 : TILE), GROUND_H / (surface ? 30 : TILE));
+  const worldTile = groundTileWorldSize(biome);
+  tex.repeat.set(GROUND_W / worldTile, GROUND_H / worldTile);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
@@ -132,7 +161,11 @@ const _scl = new THREE.Vector3();
 
 export class Background {
   private ground: THREE.Mesh;
-  private tex: THREE.CanvasTexture;
+  private groundMaterial: THREE.MeshBasicMaterial;
+  private tex: THREE.Texture;
+  private pendingTex?: THREE.Texture | undefined;
+  private usingAuthoredTexture = false;
+  private disposed = false;
   private decor: THREE.InstancedMesh;
   private decorState: { x: number; z: number; s: number; rot: number }[] = [];
   private embers: THREE.Points;
@@ -147,9 +180,14 @@ export class Background {
     this.biome = biome;
 
     this.tex = groundTexture(biome);
+    this.groundMaterial = new THREE.MeshBasicMaterial({
+      map: this.tex,
+      fog: false,
+      toneMapped: false,
+    });
     this.ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(GROUND_W, GROUND_H),
-      new THREE.MeshStandardMaterial({ map: this.tex, roughness: 1, metalness: 0 }),
+      new THREE.PlaneGeometry(GROUND_RENDER_W, GROUND_H),
+      this.groundMaterial,
     );
     this.ground.rotation.x = -Math.PI / 2;
     this.ground.position.z = -40; // centered on the long scroll span
@@ -200,9 +238,9 @@ export class Background {
       geo,
       new THREE.PointsMaterial({
         color: biome.palette.accent,
-        size: 0.16,
+        size: 0.14,
         transparent: true,
-        opacity: 0.8,
+        opacity: 0.5,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
         toneMapped: false,
@@ -217,7 +255,8 @@ export class Background {
     const smoke = biome.surface
       ? new THREE.Color(biome.surface.cloud)
       : new THREE.Color(biome.palette.fog).lerp(new THREE.Color('#cdd6e0'), 0.7);
-    for (let i = 0; i < CLOUD_COUNT; i++) {
+    const cloudCount = biome.surface ? CLOUD_COUNT : 0;
+    for (let i = 0; i < cloudCount; i++) {
       const mat = new THREE.SpriteMaterial({
         map: this.cloudTex,
         color: smoke,
@@ -236,6 +275,47 @@ export class Background {
       scene.add(sprite);
       this.clouds.push(sprite);
     }
+
+    const authoredUrl = backdropAssetUrl(biome);
+    if (authoredUrl) this.loadAuthoredTexture(authoredUrl);
+  }
+
+  private loadAuthoredTexture(url: string): void {
+    const authored = new THREE.TextureLoader().load(
+      url,
+      (texture) => {
+        if (this.disposed) {
+          texture.dispose();
+          return;
+        }
+        const previous = this.tex;
+        texture.colorSpace = THREE.SRGBColorSpace;
+        texture.minFilter = THREE.LinearMipmapLinearFilter;
+        texture.magFilter = THREE.LinearFilter;
+        texture.generateMipmaps = true;
+        if (this.space) {
+          this.space.setAuthoredPlate(texture);
+          this.ground.visible = this.decor.visible = this.embers.visible = false;
+        } else {
+          texture.wrapS = texture.wrapT = THREE.MirroredRepeatWrapping;
+          texture.offset.copy(previous.offset);
+          texture.repeat.set(1, GROUND_H / GROUND_W);
+          this.groundMaterial.map = texture;
+          this.groundMaterial.needsUpdate = true;
+        }
+        texture.needsUpdate = true;
+        this.tex = texture;
+        this.pendingTex = undefined;
+        this.usingAuthoredTexture = true;
+        previous.dispose();
+      },
+      undefined,
+      () => {
+        authored.dispose();
+        if (!this.disposed) this.pendingTex = undefined;
+      },
+    );
+    this.pendingTex = authored;
   }
 
   update(dt: number): void {
@@ -243,8 +323,9 @@ export class Background {
 
     // Ground streams toward +z (past the player). UV v runs toward -z,
     // so raising offset.y moves painted features down-field.
-    this.tex.offset.y += (speed * dt) / TILE;
     this.space?.update(dt, speed);
+    if (this.usingAuthoredTexture && this.space) return;
+    this.tex.offset.y += (speed * dt) / groundTileWorldSize(this.biome);
 
     // Scenery recycling: low ground rocks streaming past below the ships.
     for (let i = 0; i < this.decorState.length; i++) {
@@ -291,13 +372,25 @@ export class Background {
   }
 
   dispose(scene: THREE.Scene): void {
+    this.disposed = true;
     this.space?.dispose(scene);
     this.space = undefined;
     scene.remove(this.ground, this.decor, this.embers);
     this.ground.geometry.dispose();
     this.tex.dispose();
+    if (this.pendingTex && this.pendingTex !== this.tex) this.pendingTex.dispose();
+    this.pendingTex = undefined;
+    this.groundMaterial.dispose();
     this.decor.geometry.dispose();
+    const decorMaterials = Array.isArray(this.decor.material)
+      ? this.decor.material
+      : [this.decor.material];
+    for (const material of decorMaterials) material.dispose();
     this.embers.geometry.dispose();
+    const emberMaterials = Array.isArray(this.embers.material)
+      ? this.embers.material
+      : [this.embers.material];
+    for (const material of emberMaterials) material.dispose();
     for (const cloud of this.clouds) {
       scene.remove(cloud);
       cloud.material.dispose();

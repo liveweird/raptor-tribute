@@ -30,6 +30,7 @@ room and shares the five-character code; the other joins from their browser.
 The host presses **Enter** when the guest connects. Host controls P1 with WASD;
 the guest controls P2 with the arrow keys and `, / . / ;`. Pause, drafts, shop
 purchases, retries, and mission transitions are synchronized by the host.
+Either pilot's credits can be spent in the shared refit shop.
 
 For a local non-Docker relay, run `npm run relay` and use the Vite server's
 same-origin `/ws` proxy. Set `VITE_RELAY_URL` to override the browser relay URL.
@@ -63,20 +64,20 @@ Guns are autofire — the fire binding exists for future trigger guns.
 In local co-op, P1 keeps WASD only and P2 takes the arrows (see
 `src/game/input.ts` for the full binding sets, including gamepads).
 
-| Action   | Keys                       |
-| -------- | -------------------------- |
-| Move     | `WASD` / arrow keys (solo) |
-| Alt fire | `K` / left `Shift` (hold)  |
-| Power-up | `Space`                    |
-| Confirm  | `Enter`                    |
-| Pause    | `P` / `Esc`                |
-| Mute     | `M`                        |
+| Action       | Keys                       |
+| ------------ | -------------------------- |
+| Move         | `WASD` / arrow keys (solo) |
+| Alt fire     | `K` / left `Shift` (hold)  |
+| Ship ability | `Space`                    |
+| Confirm      | `Enter`                    |
+| Pause        | `P` / `Esc`                |
+| Mute         | `M`                        |
 
-Title screen: difficulty `←` `→` / `1`–`3`, hull `V`, loadout `B`,
+Title screen: difficulty `←` `→` / `1`–`3`, hull `V`,
 challenge `X`, local co-op `C`, online co-op `O`, replay check `R`,
 screen shake `H`, reduced flashes `F` (persisted).
 Online guest: arrows + numpad `1`/`2`/`3` (or `,` / `.` / `;`) for
-fire / alt fire / power-up.
+fire / alt fire / ship ability.
 
 ## Project layout
 

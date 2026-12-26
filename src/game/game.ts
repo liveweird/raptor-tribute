@@ -24,7 +24,7 @@ import { STEP, stepSim } from '../sim/sim';
 import { addPlayer, createWorld, type InputState, type World } from '../sim/world';
 import { Hud } from '../ui/hud';
 import { OnlineLobby } from '../ui/online';
-import { Screens } from '../ui/screens';
+import { Screens, type TitleAction } from '../ui/screens';
 import { ShopView } from '../ui/shop';
 import { InputManager } from './input';
 import { OnlineController, type SessionFactory } from './onlineController';
@@ -127,6 +127,9 @@ export class Game {
       (id) => {
         this.requestDraft(id);
       },
+      (action) => {
+        this.applyTitleAction(action);
+      },
     );
     this.onlineLobby = new OnlineLobby(container, {
       onHost: () => {
@@ -218,6 +221,52 @@ export class Game {
 
   // ------------------------------------------------------------- loop
 
+  /** Mouse/focus counterpart to the title screen's global shortcuts. */
+  private applyTitleAction(action: TitleAction): void {
+    if (this.state !== 'title') return;
+    switch (action.kind) {
+      case 'difficulty':
+        if (!content.difficulties.has(action.id)) return;
+        this.difficultyId = action.id;
+        this.screens.setDifficulty(action.id);
+        this.saveDifficulty();
+        break;
+      case 'ship':
+        if (!content.ships.has(action.id)) return;
+        this.hangarShip = action.id;
+        this.screens.setHangar(action.id);
+        this.saveHangar();
+        break;
+      case 'challenge':
+        if (!content.challenges.has(action.id)) return;
+        this.challengeId = action.id;
+        this.screens.setChallenge(action.id);
+        break;
+      case 'coop':
+        this.coop = !this.coop;
+        this.input.setCoop(this.coop);
+        this.screens.setCoop(this.coop);
+        break;
+      case 'shake':
+        this.shakeEnabled = !this.shakeEnabled;
+        this.vfx.setShakeEnabled(this.shakeEnabled);
+        this.screens.setShake(this.shakeEnabled);
+        this.saveAccessibility();
+        break;
+      case 'flash':
+        this.flashReduced = !this.flashReduced;
+        this.vfx.setFlashReduced(this.flashReduced);
+        this.actors.setFlashReduced(this.flashReduced);
+        this.screens.setFlashReduced(this.flashReduced);
+        this.saveAccessibility();
+        break;
+      case 'launch':
+        this.beginRun();
+        return;
+    }
+    this.audio.ui();
+  }
+
   private frame = (now: number): void => {
     requestAnimationFrame(this.frame);
     const realDt = Math.min(0.1, (now - this.last) / 1000);
@@ -258,10 +307,11 @@ export class Game {
           this.screens.setCoop(this.coop);
           this.audio.ui();
         }
-        if (this.input.hullToggle()) {
+        const hullDir = this.input.hullDirection();
+        if (hullDir !== 0) {
           const ids = content.allShips.map((s) => s.id);
           const i = ids.indexOf(this.hangarShip);
-          this.hangarShip = ids[(i + 1) % ids.length]!;
+          this.hangarShip = ids[(i + hullDir + ids.length) % ids.length]!;
           this.screens.setHangar(this.hangarShip);
           this.saveHangar();
           this.audio.ui();
@@ -283,6 +333,7 @@ export class Game {
         if (this.input.flashToggle()) {
           this.flashReduced = !this.flashReduced;
           this.vfx.setFlashReduced(this.flashReduced);
+          this.actors.setFlashReduced(this.flashReduced);
           this.screens.setFlashReduced(this.flashReduced);
           this.saveAccessibility();
           this.audio.ui();
@@ -292,8 +343,12 @@ export class Game {
         break;
       }
       case 'online': {
-        if (this.input.pause()) {
+        if (this.input.onlineBack()) {
           this.leaveOnline();
+          break;
+        }
+        if (this.input.onlineHost()) {
+          this.controller.hostOrLaunch();
           break;
         }
         if (this.controller.peerReady && this.controller.role === 'host' && this.input.confirm()) {
@@ -798,6 +853,7 @@ export class Game {
     if (saved.flashReduced !== undefined) this.flashReduced = saved.flashReduced;
     this.vfx.setShakeEnabled(this.shakeEnabled);
     this.vfx.setFlashReduced(this.flashReduced);
+    this.actors.setFlashReduced(this.flashReduced);
     this.screens.setShake(this.shakeEnabled);
     this.screens.setFlashReduced(this.flashReduced);
   }
@@ -831,7 +887,8 @@ export class Game {
     this.rig.setShake(shake.x, shake.y, shake.z);
     this.rig.render();
     if (this.state === 'playing' || this.state === 'paused') {
-      this.hud.update(this.world, realDt);
+      const localSeat = this.controller.active && this.controller.role === 'guest' ? 1 : 0;
+      this.hud.update(this.world, realDt, localSeat);
     }
   }
 }

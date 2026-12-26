@@ -7,7 +7,9 @@ import { content } from '../content/registry';
 import { interpPos } from '../core/math';
 import type { World } from '../sim/world';
 import { GltfModelCache } from './gltf';
+import { PickupMarkers, pickupStyle } from './pickups';
 import { buildActorVisual, yawForAngle, type ActorVisual } from './ships';
+import { StatusMarkers } from './status';
 
 const SHIP_Y = 0.55;
 // Enough for every enemy plus the boss and spawn-armor telegraphs.
@@ -56,11 +58,16 @@ export class ActorView {
   private tethers: THREE.Line[] = [];
   /** Orbiting companion drones (Missile Drones draft). */
   private drones: THREE.Mesh[] = [];
+  private readonly pickupMarkers: PickupMarkers;
+  private readonly statusMarkers: StatusMarkers;
+  private flashScale = 1;
   private t = 0;
 
   constructor(scene: THREE.Scene, models?: GltfModelCache) {
     this.scene = scene;
     this.models = models;
+    this.pickupMarkers = new PickupMarkers(scene);
+    this.statusMarkers = new StatusMarkers(scene);
     const geo = new THREE.IcosahedronGeometry(1, 1);
     for (let i = 0; i < SHIELD_CAP; i++) {
       const mat = new THREE.MeshBasicMaterial({
@@ -187,7 +194,7 @@ export class ActorView {
     visual.group.position.set(x, y, z);
     visual.group.rotation.set(0, yaw, 0);
     for (const mat of visual.flashMats) {
-      mat.emissiveIntensity = (mat.userData.baseEmissive as number) + flash * 9;
+      mat.emissiveIntensity = (mat.userData.baseEmissive as number) + flash * 9 * this.flashScale;
     }
   }
 
@@ -215,23 +222,20 @@ export class ActorView {
         this.playerViews.set(p.id, slot);
       }
       const visual = slot.visual;
-      visual.group.visible = p.alive && !(p.invuln > 0 && Math.floor(this.t * 14) % 2 === 0);
+      const steadyInvulnerability = this.flashScale < 1 && p.invuln > 0;
+      const blink = !steadyInvulnerability && p.invuln > 0 && Math.floor(this.t * 14) % 2 === 0;
+      visual.group.visible = p.alive && !blink;
       visual.group.position.set(px, SHIP_Y, pz);
       visual.group.rotation.set(0, 0, -p.bank);
       // Cloak: fade the hull so the player can see the cloak state.
       for (const mat of visual.flashMats) {
-        mat.transparent = p.cloakT > 0;
-        mat.opacity = p.cloakT > 0 ? 0.35 : 1;
-        mat.depthWrite = p.cloakT <= 0;
+        mat.opacity = p.cloakT > 0 ? 0.35 : steadyInvulnerability ? 0.68 : 1;
+        mat.transparent = mat.opacity < 1;
+        mat.depthWrite = !mat.transparent;
       }
       this.calm(visual);
       if (p.flash > 0) {
-        for (const mat of visual.flashMats) mat.emissiveIntensity += p.flash * 7;
-      }
-      // Hyper-Core berserk: a pulsing orange aura while active.
-      if (p.hyperT > 0) {
-        for (const mat of visual.flashMats)
-          mat.emissiveIntensity += 2.5 + Math.sin(this.t * 18) * 1.2;
+        for (const mat of visual.flashMats) mat.emissiveIntensity += p.flash * 7 * this.flashScale;
       }
       // Aegis Field and the regenerating pool share a blue bubble. The
       // temporary field remains total immunity; the pool can spill to hull.
@@ -239,11 +243,11 @@ export class ActorView {
       if (field) {
         field.mesh.visible = p.alive && (p.shieldT > 0 || p.shield > 0);
         if (field.mesh.visible) {
-          const pulse = 1 + 0.06 * Math.sin(this.t * 7);
+          const pulse = 1 + 0.06 * this.flashScale * Math.sin(this.t * 7);
           field.mesh.position.set(px, SHIP_Y, pz);
           field.mesh.scale.setScalar(p.ship.radius * 2.2 * pulse);
           field.mat.color.set(p.shieldT > 0 ? 0x48dbfb : 0x9fd8ff);
-          field.mat.opacity = 0.14 + 0.1 * (0.5 + 0.5 * Math.sin(this.t * 9));
+          field.mat.opacity = 0.11 + 0.09 * this.flashScale * (0.5 + 0.5 * Math.sin(this.t * 9));
           field.mesh.rotation.y = this.t * 0.8;
         }
       }
@@ -303,12 +307,6 @@ export class ActorView {
       pos.needsUpdate = true;
       line.visible = true;
     }
-    // Kamikaze telegraph: blink while still in the approach delay.
-    for (const e of world.enemies) {
-      if (e.def.pattern.kind !== 'charge' || e.charging) continue;
-      const slot = this.live.get(e.id);
-      if (slot) slot.visual.group.visible = Math.floor(this.t * 6) % 2 === 0;
-    }
     // Frozen enemies flash an icy tint (Cryo Rounds draft).
     const ICE = '#9be8ff';
     track(
@@ -320,6 +318,17 @@ export class ActorView {
       (e) => yawForAngle(e.aimAngle),
       (e) => e.flash,
     );
+
+    // Kamikaze telegraph: blink while still in the approach delay, then
+    // become steadily visible for the charge. Explicitly restoring visibility
+    // matters when the last warning blink happened to be an "off" frame.
+    for (const e of world.enemies) {
+      if (e.def.pattern.kind !== 'charge') continue;
+      const slot = this.live.get(e.id);
+      if (slot) {
+        slot.visual.group.visible = e.charging || Math.floor(this.t * 6) % 2 === 0;
+      }
+    }
 
     // Segmented mobs: every living piece gets its own pooled visual.
     track(
@@ -348,51 +357,53 @@ export class ActorView {
     }
 
     track(
-      world.props,
+      world.props.filter((p) => !p.dead),
       (p) => p.def.mesh,
       (p) => p.def.color,
       (p) => interpPos(p.px, p.x, alpha),
       (p) => interpPos(p.pz, p.z, alpha),
       () => 0,
       (p) => p.flash,
-      0,
-      (p) => p.def.radius * (p.def.mesh === 'rock' ? 1.15 : 1),
+      (p) => Math.min(p.def.radius * 0.6, 0.82),
+      (p) => p.def.radius,
     );
-    // Cover tumbles slowly on all three axes — per-prop seeded speeds.
+    // Shards spin quickly, larger rocks precess, and crates stay nearly upright.
     for (const pr of world.props) {
       const slot = this.live.get(pr.id);
       if (!slot) continue;
-      const s1 = ((pr.id * 37) % 10) / 10;
-      const s2 = ((pr.id * 53) % 10) / 10;
-      const s3 = ((pr.id * 71) % 10) / 10;
+      const phase = pr.id * 2.4;
+      const direction = pr.id % 2 === 0 ? 1 : -1;
+      if (!pr.def.drift) {
+        const rock = 0.21 * Math.sin(this.t * 0.8 + phase);
+        slot.visual.group.rotation.set(rock, phase + direction * this.t * 0.23, -rock);
+        continue;
+      }
+      const spin = pr.def.drift.speed;
       slot.visual.group.rotation.set(
-        this.t * (0.25 + s1 * 0.45),
-        this.t * (0.3 + s2 * 0.5),
-        this.t * (0.2 + s3 * 0.4),
+        phase + this.t * spin * 0.58,
+        phase * 0.7 + direction * this.t * spin * 0.82,
+        phase * 0.4 + this.t * spin * 0.24,
       );
     }
 
     track(
-      world.pickups,
-      (k) =>
-        k.kind === 'powerup' && k.powerUpId
-          ? (content.powerUps.get(k.powerUpId)?.mesh ?? k.kind)
-          : k.kind,
-      (k) =>
-        k.kind === 'powerup' && k.powerUpId
-          ? (content.powerUps.get(k.powerUpId)?.color ?? '#ffffff')
-          : '#ffffff',
+      world.pickups.filter((k) => !k.dead),
+      (k) => pickupStyle(k).mesh,
+      (k) => pickupStyle(k).color,
       (k) => interpPos(k.px, k.x, alpha),
       (k) => interpPos(k.pz, k.z, alpha),
-      () => this.t * 2.4,
+      (k) => Math.sin(this.t * 1.65 + k.id) * 0.38,
       () => 0,
-      0.55,
+      (k) => 0.63 + Math.sin(this.t * 2.8 + k.id) * 0.11,
+      (k) => pickupStyle(k).scale,
     );
-    // Bobbing pickups.
-    for (const k of world.pickups) {
-      const slot = this.live.get(k.id);
-      if (slot) slot.visual.group.position.y = 0.55 + Math.sin(this.t * 3 + k.id) * 0.14;
+    for (const pickup of world.pickups) {
+      const visual = this.live.get(pickup.id)?.visual;
+      if (!visual) continue;
+      // Keep the 3D symbols legible at the larger scale under the combat bloom.
+      for (const mat of visual.flashMats) mat.emissiveIntensity *= 0.45;
     }
+    this.pickupMarkers.sync(world.pickups, alpha);
 
     // Release views whose entities are gone.
     for (const [id, slot] of this.live) {
@@ -405,6 +416,11 @@ export class ActorView {
     this.syncShields(world, alpha);
     this.syncBeams(world, alpha);
     this.syncDrones(world, alpha);
+    this.statusMarkers.sync(world, this.t, alpha);
+  }
+
+  setFlashReduced(on: boolean): void {
+    this.flashScale = on ? 0.3 : 1;
   }
 
   /** Companion drones: orbiting octahedra, one per drafted tier. */
@@ -519,6 +535,8 @@ export class ActorView {
 
   /** Clear all views (mission restart). */
   reset(): void {
+    this.pickupMarkers.reset();
+    this.statusMarkers.reset();
     for (const slot of this.live.values()) this.release(slot);
     this.live.clear();
     for (const slot of this.playerViews.values()) this.release(slot);

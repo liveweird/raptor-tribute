@@ -3,12 +3,44 @@ import { content } from '../src/content/registry';
 import { PropSchema } from '../src/content/schemas';
 import { collide } from '../src/sim/collision';
 import { stepBullets } from '../src/sim/bullets';
-import { spawnEnemy } from '../src/sim/director';
+import { spawnEnemy, stepProps } from '../src/sim/director';
 import { STEP } from '../src/sim/sim';
 import { addPlayer, createWorld, HP_BAR_DURATION } from '../src/sim/world';
 import { tick, freshWorld, hasEvent, bulletAt, disarm } from './helpers';
 
 describe('destructible cover', () => {
+  it('seeds three collider sizes with space between them and distinct drift profiles', () => {
+    const world = freshWorld();
+    const mirror = freshWorld();
+    const seeded = world.props.map(({ def, x, z }) => ({ def, x, z }));
+    const rocks = seeded.filter((p) => p.def.drift);
+    expect(new Set(rocks.map((p) => p.def.radius)).size).toBe(3);
+    expect(rocks).toHaveLength(5);
+    for (let i = 0; i < seeded.length; i++) {
+      const { x, z, def } = seeded[i]!;
+      expect(x - def.radius).toBeGreaterThan(world.bounds.minX);
+      expect(x + def.radius).toBeLessThan(world.bounds.maxX);
+      for (const other of seeded.slice(i + 1)) {
+        expect(Math.hypot(x - other.x, z - other.z)).toBeGreaterThan(def.radius + other.def.radius);
+      }
+    }
+
+    for (let i = 0; i < 60; i++) {
+      world.time += STEP;
+      mirror.time += STEP;
+      stepProps(world, STEP);
+      stepProps(mirror, STEP);
+    }
+    expect(world.props).toEqual(mirror.props);
+    const travel = (id: string) => {
+      const index = seeded.findIndex((p) => p.def.id === id);
+      expect(world.props[index]!.x).not.toBe(seeded[index]!.x);
+      return world.props[index]!.z - seeded[index]!.z;
+    };
+    expect(travel('rock_shard')).toBeGreaterThan(travel('rock'));
+    expect(travel('rock')).toBeGreaterThan(travel('rock_boulder'));
+  });
+
   it('cover drifts down-field and is replenished from the top', () => {
     const world = freshWorld();
     disarm(world);
@@ -24,6 +56,24 @@ describe('destructible cover', () => {
     tick(world, 1);
     expect(world.props.length).toBe(count);
     expect(world.props.some((p) => p.z < world.bounds.minZ)).toBe(true);
+  });
+
+  it('keeps drifting colliders separate when a shard catches a boulder', () => {
+    const world = freshWorld();
+    const shard = world.props.find((p) => p.def.id === 'rock_shard')!;
+    const boulder = world.props.find((p) => p.def.id === 'rock_boulder')!;
+    shard.x = boulder.x = 0;
+    boulder.z = -5;
+    const separation = shard.def.radius + boulder.def.radius;
+    shard.z = boulder.z - separation - 0.1;
+    world.props = [boulder, shard];
+    for (let i = 0; i < 180; i++) {
+      world.time += STEP;
+      stepProps(world, STEP);
+      expect(Math.hypot(shard.x - boulder.x, shard.z - boulder.z)).toBeGreaterThanOrEqual(
+        separation - 1e-8,
+      );
+    }
   });
 
   it('cover lights an energy bar when hit and lets it fade', () => {

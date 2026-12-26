@@ -89,6 +89,35 @@ describe('Hud', () => {
     expect(document.querySelector('.hud-seat2')!.classList.contains('hidden')).toBe(false);
   });
 
+  it('shows the local seat weapon charge and timed effects on the main HUD', () => {
+    const world = freshWorld();
+    const hud = mount((p) => new Hud(p));
+    const host = world.players[0]!;
+    const guest = addPlayer(world, 'p2', 'engineering');
+    host.credits = 60;
+    host.abilityCd = 11;
+    guest.credits = 120;
+    guest.weapons.push('scatter');
+    guest.beamCooldowns.mining_laser = 1.2;
+    guest.hyperT = 3.2;
+
+    hud.update(world, 0.016, 1);
+    expect(document.querySelector('.hud-tl .hud-label')!.textContent).toBe('P2 HULL');
+    expect(document.querySelector('.hud-weapons')!.textContent).toBe('Mining Laser · Scatter Shot');
+    expect(document.querySelector('.hud-weapon-charge')!.textContent).toContain('recharging 2s');
+    expect(document.querySelector('.hud-effects')!.textContent).toContain('Hyper-Core 4s');
+    expect(document.querySelector('.hud-ability-label')!.textContent).toBe('PASSIVE');
+    expect(document.querySelector('.hud-wing-status')!.textContent).toContain('COOLING 11s');
+    expect(document.querySelector('.hud-credits')!.textContent).toContain('180');
+
+    hud.update(world, 0.016);
+    expect(document.querySelector('.hud-weapons')!.textContent).toBe('Vulcan Cannon');
+    expect(document.querySelector('.hud-wing-weapons')!.textContent).toBe(
+      'Mining Laser · Scatter Shot',
+    );
+    expect(document.querySelector('.hud-wing-charge')!.textContent).toContain('recharging 2s');
+  });
+
   it('expires transient messages after their TTL', () => {
     const world = freshWorld();
     const hud = mount((p) => new Hud(p));
@@ -133,6 +162,21 @@ describe('ShopView', () => {
     expect(document.querySelector('.shop-credits span')!.textContent).toBe('1,234');
   });
 
+  it('uses the wing total for credits and affordability', () => {
+    const world = freshWorld();
+    world.players[0]!.credits = 60;
+    addPlayer(world, 'p2', 'engineering').credits = 100;
+    const shop = mount(
+      (p) => new ShopView(p, { onBuy: () => undefined, onContinue: () => undefined }),
+    );
+    shop.open(world);
+    const armor = content.allUpgrades.findIndex((u) => u.id === 'armor');
+    expect(document.querySelector('.shop-credits span')!.textContent).toBe('160');
+    expect(
+      document.querySelector(`.shop-card[data-index="${armor}"]`)?.classList.contains('afford'),
+    ).toBe(true);
+  });
+
   it('marks maxed and unlocked cards and wires buy/continue clicks', () => {
     const world = freshWorld();
     const onBuy = vi.fn();
@@ -174,28 +218,75 @@ describe('ShopView', () => {
 describe('Screens', () => {
   it('selects difficulty, hangar, challenge, and toggles on the title', () => {
     const screens = mount((p) => new Screens(p));
-    expect(document.querySelectorAll('.diff-chip.selected')).toHaveLength(1);
+    expect(document.querySelectorAll('.diff-row .diff-chip.selected')).toHaveLength(1);
     screens.setDifficulty('ace');
     const chips = Array.from(document.querySelectorAll<HTMLElement>('.diff-row .diff-chip'));
     expect(chips.filter((c) => c.classList.contains('selected'))).toHaveLength(1);
-    expect(chips.find((c) => c.classList.contains('selected'))!.textContent).toContain('ACE');
+    expect(chips.find((c) => c.classList.contains('selected'))!.textContent).toContain('Ace');
+    chips[0]!.focus();
+    screens.setDifficulty('pilot');
+    expect(document.activeElement).toBe(chips[0]);
 
     screens.setHangar('allrounder');
     expect(document.querySelector('.hangar-row.ships .diff-chip.selected')!.textContent).toBe(
-      'ALLROUNDER',
+      'AR-1',
     );
+    expect(document.querySelector('.ship-name')!.textContent).toContain('Allrounder');
+    expect(document.querySelector('.ship-weapon')!.textContent).toBe('Vulcan Cannon');
+    expect(document.querySelector('.hull-stat')!.textContent).toBe('100');
     const challenge = content.allChallenges[0]!;
     screens.setChallenge(challenge.id);
     expect(document.querySelector('.hangar-row.challenges .diff-chip.selected')).not.toBeNull();
 
     screens.setCoop(true);
-    expect(document.querySelector('.coop-row')!.textContent).toBe('2P CO-OP — ON');
+    expect(document.querySelector('.coop-row b')!.textContent).toBe('Two pilots');
+    expect(document.querySelector('.coop-row')!.getAttribute('aria-pressed')).toBe('true');
     screens.setCoop(false);
-    expect(document.querySelector('.coop-row')!.textContent).toBe('2P CO-OP — C');
+    expect(document.querySelector('.coop-row b')!.textContent).toBe('Solo');
     screens.setShake(false);
     expect(document.querySelector('.shake-row')!.classList.contains('on')).toBe(false);
     screens.setFlashReduced(true);
     expect(document.querySelector('.flash-row')!.classList.contains('on')).toBe(true);
+  });
+
+  it('reports clickable sortie setup and launch actions', () => {
+    const onTitleAction = vi.fn();
+    mount((p) => new Screens(p, undefined, undefined, onTitleAction));
+
+    document.querySelector<HTMLButtonElement>('[data-title-id="ace"]')!.click();
+    document.querySelector<HTMLButtonElement>('[data-title-id="interceptor"]')!.click();
+    document.querySelector<HTMLButtonElement>('[data-title-id="bounty"]')!.click();
+    document.querySelector<HTMLButtonElement>('[data-title-action="coop"]')!.click();
+    document.querySelector<HTMLButtonElement>('[data-title-action="launch"]')!.click();
+
+    expect(onTitleAction).toHaveBeenNthCalledWith(1, { kind: 'difficulty', id: 'ace' });
+    expect(onTitleAction).toHaveBeenNthCalledWith(2, { kind: 'ship', id: 'interceptor' });
+    expect(onTitleAction).toHaveBeenNthCalledWith(3, { kind: 'challenge', id: 'bounty' });
+    expect(onTitleAction).toHaveBeenNthCalledWith(4, { kind: 'coop' });
+    expect(onTitleAction).toHaveBeenNthCalledWith(5, { kind: 'launch' });
+  });
+
+  it('places launch and online buttons before the setup options in tab order', () => {
+    mount((p) => new Screens(p));
+    const buttons = Array.from(
+      document.querySelectorAll<HTMLButtonElement>('.sortie-console button'),
+    );
+    expect(buttons[0]!.classList.contains('launch-sortie')).toBe(true);
+    expect(buttons[1]!.classList.contains('online-open')).toBe(true);
+    expect(buttons[2]!.dataset.titleAction).toBe('difficulty');
+  });
+
+  it('updates the visible hull briefing from content', () => {
+    const screens = mount((p) => new Screens(p));
+    screens.setHangar('interceptor');
+
+    expect(document.querySelector('.ship-name')!.textContent).toContain('Interceptor');
+    expect(document.querySelector('.ship-weapon')!.textContent).toBe('Incinerating Rockets');
+    expect(document.querySelector('.ship-ability')!.textContent).toBe('Signal cloak');
+    expect(document.querySelector('.speed-stat')!.textContent).toBe('13.5');
+    expect(document.querySelector<HTMLImageElement>('.ship-preview')!.src).toContain(
+      '/art/ships/interceptor.webp',
+    );
   });
 
   it('shows pause, game over, and hides everything', () => {

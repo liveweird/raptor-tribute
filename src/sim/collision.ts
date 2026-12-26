@@ -15,6 +15,7 @@ import {
   shooterOf,
 } from './bullets';
 import { damageBoss, damageEnemy, damageEnemyPart, damageSegment, hurtPlayer } from './damage';
+import { bossIsTransitioning } from './movement';
 import {
   applyPlayerHitEffects,
   detonateFlak,
@@ -24,7 +25,7 @@ import {
   mineArmed,
 } from './detonations';
 import type { Bullet, SegmentState, World } from './world';
-import { BOSS_FREEZE } from './world';
+import { BOSS_FREEZE, SHOCKWAVE_HALF_WIDTH } from './world';
 
 const CONTACT_DAMAGE = 14;
 const CONTACT_BOSS_DAMAGE = 24;
@@ -239,7 +240,7 @@ function collideEnemyBullet(world: World, bullet: Bullet): void {
     for (const [seat, p] of world.players.entries()) {
       if (!p.alive || p.invuln > 0 || bullet.hit.includes(seat)) continue;
       const d = Math.hypot(p.x - bullet.x, p.z - bullet.z);
-      if (Math.abs(d - bullet.size) <= 0.7 + p.ship.radius * 0.5) {
+      if (Math.abs(d - bullet.size) <= SHOCKWAVE_HALF_WIDTH + p.ship.radius * 0.5) {
         bullet.hit.push(seat);
         hurtPlayer(world, p, bullet.damage);
       }
@@ -281,7 +282,7 @@ function collideContact(world: World): void {
     }
   }
   const boss = world.boss;
-  if (boss && !boss.dead) {
+  if (boss && !boss.dead && boss.armor <= 0 && !bossIsTransitioning(boss)) {
     for (const p of world.players) {
       if (!p.alive || p.invuln > 0) continue;
       if (!circlesOverlap(boss, boss.def.radius, p, p.ship.radius)) continue;

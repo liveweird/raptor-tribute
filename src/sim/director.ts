@@ -171,7 +171,7 @@ export function spawnBoss(world: World): void {
   const mission = currentMission(world);
   const def = content.bosses.get(mission.boss);
   if (!def) return;
-  const scale = hpScale(world) * world.difficulty.hp;
+  const scale = hpScale(world) * world.difficulty.hp * mission.bossDurability;
   const hp = Math.round(def.hull * scale);
   const maxShield = Math.round(def.shield * scale);
   const shieldRegen = def.shieldRegen * scale;
@@ -184,6 +184,9 @@ export function spawnBoss(world: World): void {
     baseX: 0,
     baseZ: z,
     t: 0,
+    phaseT: 0,
+    transitionFromX: 0,
+    transitionFromZ: z,
     hp,
     maxHp: hp,
     shield: maxShield,
@@ -191,7 +194,9 @@ export function spawnBoss(world: World): void {
     shieldRegen,
     shieldDelay: 0,
     phaseIndex: 0,
-    fireTimer: 1.4,
+    // Held during the entrance blend; then grants a readable half-second
+    // before the first volley.
+    fireTimer: 0.55,
     burstQueue: 0,
     burstTimer: 0,
     flash: 0,
@@ -207,11 +212,14 @@ export function spawnBoss(world: World): void {
 }
 
 /** Place one prop piece at a random, uncrowded spot inside the field. */
-function spawnProp(world: World, def: Prop, z?: number): void {
+function spawnProp(world: World, def: Prop, z?: number): boolean {
+  const inset = def.radius + 0.6;
   for (let attempt = 0; attempt < 8; attempt++) {
-    const x = world.rng.range(world.bounds.minX + 2, world.bounds.maxX - 2);
+    const x = world.rng.range(world.bounds.minX + inset, world.bounds.maxX - inset);
     const pz = z ?? world.rng.range(world.bounds.minZ + 4, world.bounds.maxZ - 9);
-    const crowded = world.props.some((p) => (p.x - x) ** 2 + (p.z - pz) ** 2 < 9);
+    const crowded = world.props.some(
+      (p) => !p.dead && (p.x - x) ** 2 + (p.z - pz) ** 2 < (p.def.radius + inset) ** 2,
+    );
     if (crowded) continue;
     world.props.push({
       id: world.nextId++,
@@ -224,8 +232,9 @@ function spawnProp(world: World, def: Prop, z?: number): void {
       hpBar: 0,
       dead: false,
     });
-    return;
+    return true;
   }
+  return false;
 }
 
 /** Scatter destructible cover according to the biome's prop mix. */
@@ -242,6 +251,32 @@ function seedProps(world: World, biome: Biome): void {
   }
 }
 
+function driftProp(p: World['props'][number], world: World, dt: number): void {
+  const drift = p.def.drift;
+  const { x, z } = p;
+  p.z += PROP_DRIFT * (drift?.speed ?? 1) * dt;
+  if (drift) {
+    const phase = p.id * 2.4;
+    const tempo = 0.53 + (p.id % 5) * 0.09;
+    const t = world.time * tempo + phase;
+    const offset = drift.sway * (Math.sin(t) - Math.sin(t - dt * tempo));
+    p.x = clamp(p.x + offset, world.bounds.minX + p.def.radius, world.bounds.maxX - p.def.radius);
+  }
+  // Process in spawn order so fast debris can slide laterally past slower pieces
+  // or match their pace without creating hidden, overlapping hitboxes.
+  const blocked = () =>
+    world.props.some(
+      (other) =>
+        p !== other &&
+        !other.dead &&
+        (other.x - p.x) ** 2 + (other.z - p.z) ** 2 < (other.def.radius + p.def.radius) ** 2,
+    );
+  if (blocked()) {
+    p.z = z;
+    if (blocked()) p.x = x;
+  }
+}
+
 /**
  * Cover drifts slowly down-field and is replenished from the top edge, so
  * the field keeps its cover density for the whole sortie.
@@ -250,7 +285,7 @@ export function stepProps(world: World, dt: number): void {
   const b = world.bounds;
   for (const p of world.props) {
     if (p.dead) continue;
-    p.z += PROP_DRIFT * dt;
+    driftProp(p, world, dt);
     p.flash = Math.max(0, p.flash - dt);
     p.hpBar = Math.max(0, p.hpBar - dt);
     if (p.z > b.maxZ + 4) p.dead = true;
@@ -270,7 +305,7 @@ export function stepProps(world: World, dt: number): void {
     const want = Math.round(entry.density * depth);
     const have = world.props.filter((p) => !p.dead && p.def.id === def.id).length;
     for (let i = have; i < want && replenished < 2 && alive < cap; i++) {
-      spawnProp(world, def, b.minZ - 2);
+      if (!spawnProp(world, def, b.minZ - def.radius - 0.6)) break;
       replenished++;
       alive++;
     }

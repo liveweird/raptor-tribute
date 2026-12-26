@@ -15,6 +15,8 @@
   "queen": "queen.glb",
   "obelisk": "obelisk.glb",
   "rock": "rock.glb",
+  "rock_shard": "rock_shard.glb",
+  "rock_boulder": "rock_boulder.glb",
   "powerup_field": "powerup_field.glb",
   "powerup_bomb": "powerup_bomb.glb",
   "powerup_cloak": "powerup_cloak.glb",

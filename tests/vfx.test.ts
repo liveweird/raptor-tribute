@@ -29,6 +29,37 @@ function visibleRingOpacity(scene: THREE.Scene): number {
   return opacity;
 }
 
+function activeParticles(scene: THREE.Scene): number {
+  const points = scene.children.find(
+    (child): child is THREE.Points => child instanceof THREE.Points,
+  );
+  if (!points) return 0;
+  const positions = points.geometry.attributes.position!.array as ArrayLike<number>;
+  let active = 0;
+  for (let i = 1; i < positions.length; i += 3) if (positions[i]! > -900) active++;
+  return active;
+}
+
+function visibleRings(scene: THREE.Scene): number {
+  return scene.children.filter(
+    (child) =>
+      child instanceof THREE.Mesh && child.geometry.type === 'RingGeometry' && child.visible,
+  ).length;
+}
+
+function maxParticleEnergy(scene: THREE.Scene): number {
+  const points = scene.children.find(
+    (child): child is THREE.Points => child instanceof THREE.Points,
+  );
+  if (!points) return 0;
+  const colors = points.geometry.attributes.color!.array as ArrayLike<number>;
+  let max = 0;
+  for (let i = 0; i < colors.length; i += 3) {
+    max = Math.max(max, colors[i]! + colors[i + 1]! + colors[i + 2]!);
+  }
+  return max;
+}
+
 describe('Vfx accessibility toggles', () => {
   it('shakes by default once trauma accumulates', () => {
     const { vfx } = makeVfx();
@@ -68,5 +99,34 @@ describe('Vfx accessibility toggles', () => {
 
     expect(visibleRingOpacity(full.scene)).toBeCloseTo(0.95, 6);
     expect(visibleRingOpacity(reduced.scene)).toBeCloseTo(0.95 * 0.35, 6);
+
+    // Populate the particle color attribute from the freshly spawned bases.
+    full.vfx.update(0.001);
+    reduced.vfx.update(0.001);
+    expect(activeParticles(reduced.scene)).toBe(activeParticles(full.scene));
+    expect(maxParticleEnergy(reduced.scene)).toBeLessThan(maxParticleEnergy(full.scene) * 0.4);
+  });
+});
+
+describe('Vfx identity language', () => {
+  it('gives missiles a denser exhaust burst than ordinary cannon fire', () => {
+    const cannon = makeVfx();
+    cannon.vfx.handleEvents([{ t: 'shot', x: 0, z: 0, weaponId: 'vulcan', owner: 'player' }]);
+    const missile = makeVfx();
+    missile.vfx.handleEvents([{ t: 'shot', x: 0, z: 0, weaponId: 'swarm', owner: 'player' }]);
+
+    expect(activeParticles(cannon.scene)).toBe(4);
+    expect(activeParticles(missile.scene)).toBe(10);
+  });
+
+  it('uses layered shield activation rings while leaving other buffs concise', () => {
+    const shield = makeVfx();
+    shield.vfx.handleEvents([{ t: 'powerUp', x: 0, z: 0, powerUpId: 'field' }]);
+    const magnet = makeVfx();
+    magnet.vfx.handleEvents([{ t: 'powerUp', x: 0, z: 0, powerUpId: 'magnet' }]);
+
+    expect(visibleRings(shield.scene)).toBe(2);
+    expect(visibleRings(magnet.scene)).toBe(1);
+    expect(activeParticles(shield.scene)).toBeGreaterThan(activeParticles(magnet.scene));
   });
 });

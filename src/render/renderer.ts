@@ -8,9 +8,49 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import type { Biome } from '../content/schemas';
+import { PLAY_BOUNDS } from '../sim/world';
 
 const CAM_POS = new THREE.Vector3(0, 33, 17);
 const CAM_TARGET = new THREE.Vector3(0, 0, -5);
+const CAM_OFFSET = CAM_POS.clone().sub(CAM_TARGET);
+const VIEW_MARGIN = 0.92;
+const PLAYFIELD_CORNERS = [
+  new THREE.Vector3(PLAY_BOUNDS.minX, 0.55, PLAY_BOUNDS.minZ),
+  new THREE.Vector3(PLAY_BOUNDS.maxX, 0.55, PLAY_BOUNDS.minZ),
+  new THREE.Vector3(PLAY_BOUNDS.minX, 0.55, PLAY_BOUNDS.maxZ),
+  new THREE.Vector3(PLAY_BOUNDS.maxX, 0.55, PLAY_BOUNDS.maxZ),
+];
+const _projected = new THREE.Vector3();
+
+/**
+ * Fit the unchanged simulation playfield into a perspective viewport.
+ * Narrow screens pull the presentation camera back instead of hiding legal
+ * player positions or changing the rules of movement.
+ */
+export function frameCamera(camera: THREE.PerspectiveCamera, width: number, height: number): void {
+  camera.aspect = Math.max(1, width) / Math.max(1, height);
+  camera.updateProjectionMatrix();
+
+  const fits = (scale: number): boolean => {
+    camera.position.copy(CAM_TARGET).addScaledVector(CAM_OFFSET, scale);
+    camera.lookAt(CAM_TARGET);
+    camera.updateMatrixWorld(true);
+    return PLAYFIELD_CORNERS.every((corner) => {
+      _projected.copy(corner).project(camera);
+      return Math.abs(_projected.x) <= VIEW_MARGIN && Math.abs(_projected.y) <= VIEW_MARGIN;
+    });
+  };
+
+  let low = 1;
+  let high = 1;
+  while (!fits(high)) high *= 2;
+  for (let i = 0; i < 24; i++) {
+    const mid = (low + high) / 2;
+    if (fits(mid)) high = mid;
+    else low = mid;
+  }
+  fits(high);
+}
 
 export class SceneRig {
   readonly renderer: THREE.WebGLRenderer;
@@ -18,6 +58,7 @@ export class SceneRig {
   readonly camera: THREE.PerspectiveCamera;
   private composer: EffectComposer;
   private shake = new THREE.Vector3();
+  private cameraPosition = CAM_POS.clone();
 
   constructor(container: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({
@@ -63,19 +104,19 @@ export class SceneRig {
   }
 
   resize(): void {
-    const w = window.innerWidth;
-    const h = window.innerHeight;
-    this.camera.aspect = w / h;
-    this.camera.updateProjectionMatrix();
+    const w = Math.max(1, window.innerWidth);
+    const h = Math.max(1, window.innerHeight);
+    frameCamera(this.camera, w, h);
+    this.cameraPosition.copy(this.camera.position);
     this.renderer.setSize(w, h);
     this.composer.setSize(w, h);
   }
 
   render(): void {
     this.camera.position.set(
-      CAM_POS.x + this.shake.x,
-      CAM_POS.y + this.shake.y,
-      CAM_POS.z + this.shake.z,
+      this.cameraPosition.x + this.shake.x,
+      this.cameraPosition.y + this.shake.y,
+      this.cameraPosition.z + this.shake.z,
     );
     this.camera.lookAt(CAM_TARGET);
     this.composer.render();

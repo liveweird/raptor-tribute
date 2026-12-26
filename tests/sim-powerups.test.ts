@@ -4,7 +4,7 @@ import { hurtPlayer } from '../src/sim/damage';
 import { spawnEnemy } from '../src/sim/director';
 import { STEP } from '../src/sim/sim';
 import { spawnVolley } from '../src/sim/weapons';
-import { refreshPlayerStats, SHIELD_PICKUP, XP_PICKUP } from '../src/sim/world';
+import { refreshPlayerStats, shieldCap, SHIELD_PICKUP, XP_PICKUP } from '../src/sim/world';
 import { tick, freshWorld, hasEvent, disarm, pickupAt } from './helpers';
 
 describe('power-ups', () => {
@@ -20,7 +20,7 @@ describe('power-ups', () => {
     // With the Aegis draft the pool grows and the cell tops it up.
     world.run.draftLevels.aegis = 1;
     refreshPlayerStats(world);
-    const cap = p.stats.shieldMax;
+    const cap = shieldCap(p);
     p.shield = Math.max(0, cap - 10);
     pickupAt(world, 'shield', p.x + 0.02, p.z);
     tick(world, STEP);

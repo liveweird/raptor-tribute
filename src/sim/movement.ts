@@ -25,8 +25,8 @@ export interface Mover {
 type SplinePattern = Extract<MovePattern, { kind: 'spline' }>;
 
 interface PathData {
-  /** Cumulative arc length at each waypoint (closing segment included when looping). */
-  cum: number[];
+  /** Dense Catmull-Rom samples used as an arc-length lookup table. */
+  samples: { seg: number; t: number; distance: number }[];
   total: number;
 }
 
@@ -38,15 +38,33 @@ function pathData(pattern: SplinePattern): PathData {
   const pts = pattern.points;
   const n = pts.length;
   const segCount = pattern.loop ? n : n - 1;
-  const cum: number[] = [0];
+  const samples: PathData['samples'] = [{ seg: 0, t: 0, distance: 0 }];
   let total = 0;
+  let prevX = pts[0]![0];
+  let prevZ = pts[0]![1];
+  const idx = (i: number) => {
+    if (pattern.loop) return ((i % n) + n) % n;
+    return Math.max(0, Math.min(n - 1, i));
+  };
   for (let i = 0; i < segCount; i++) {
-    const a = pts[i % n]!;
-    const b = pts[(i + 1) % n]!;
-    total += Math.hypot(b[0] - a[0], b[1] - a[1]);
-    cum.push(total);
+    const p0 = pts[idx(i - 1)]!;
+    const p1 = pts[idx(i)]!;
+    const p2 = pts[idx(i + 1)]!;
+    const p3 = pts[idx(i + 2)]!;
+    // 32 intervals per segment keeps the speed error comfortably below what
+    // is visible at simulation tick rates, while this work happens once per
+    // stable registry object.
+    for (let step = 1; step <= 32; step++) {
+      const t = step / 32;
+      const x = catmullRom(p0[0], p1[0], p2[0], p3[0], t);
+      const z = catmullRom(p0[1], p1[1], p2[1], p3[1], t);
+      total += Math.hypot(x - prevX, z - prevZ);
+      samples.push({ seg: i, t, distance: total });
+      prevX = x;
+      prevZ = z;
+    }
   }
-  const data = { cum, total };
+  const data = { samples, total };
   pathCache.set(pattern, data);
   return data;
 }
@@ -63,6 +81,13 @@ function catmullRom(p0: number, p1: number, p2: number, p3: number, t: number): 
   );
 }
 
+function catmullDerivative(p0: number, p1: number, p2: number, p3: number, t: number): number {
+  return (
+    0.5 *
+    (-p0 + p2 + 2 * (2 * p0 - 5 * p1 + 4 * p2 - p3) * t + 3 * (-p0 + 3 * p1 - 3 * p2 + p3) * t * t)
+  );
+}
+
 export interface SplineSample {
   x: number;
   z: number;
@@ -74,17 +99,33 @@ export function sampleSpline(pattern: SplinePattern, dist: number, out: SplineSa
   const data = pathData(pattern);
   const pts = pattern.points;
   const n = pts.length;
+  if (data.total <= 1e-8) {
+    out.x = pts[0]![0];
+    out.z = pts[0]![1];
+    out.angle = 0;
+    return;
+  }
   let d = dist;
   if (pattern.loop) {
     d = ((d % data.total) + data.total) % data.total;
   } else {
-    d = Math.min(d, data.total - 1e-4);
+    d = Math.max(0, Math.min(d, data.total));
   }
-  // Find the segment containing d.
-  let seg = 0;
-  while (seg < data.cum.length - 2 && data.cum[seg + 1]! < d) seg++;
-  const span = data.cum[seg + 1]! - data.cum[seg]!;
-  const local = span > 0 ? (d - data.cum[seg]!) / span : 0;
+  // Binary-search the dense arc table, then interpolate its spline parameter.
+  let lo = 0;
+  let hi = data.samples.length - 1;
+  while (lo + 1 < hi) {
+    const mid = (lo + hi) >> 1;
+    if (data.samples[mid]!.distance <= d) lo = mid;
+    else hi = mid;
+  }
+  const before = data.samples[lo]!;
+  const after = data.samples[hi]!;
+  const span = after.distance - before.distance;
+  const mix = span > 1e-8 ? (d - before.distance) / span : 0;
+  const seg = after.seg;
+  const beforeT = before.seg === seg ? before.t : 0;
+  const local = beforeT + (after.t - beforeT) * mix;
 
   const idx = (i: number) => {
     if (pattern.loop) return ((i % n) + n) % n;
@@ -98,14 +139,10 @@ export function sampleSpline(pattern: SplinePattern, dist: number, out: SplineSa
   out.x = catmullRom(p0[0], p1[0], p2[0], p3[0], local);
   out.z = catmullRom(p0[1], p1[1], p2[1], p3[1], local);
 
-  // Facing = direction of travel (finite difference just ahead).
-  const ahead = Math.min(local + 0.02, 1);
-  const ax = catmullRom(p0[0], p1[0], p2[0], p3[0], ahead);
-  const az = catmullRom(p0[1], p1[1], p2[1], p3[1], ahead);
-  const dx = ax - out.x;
-  const dz = az - out.z;
-  if (dx * dx + dz * dz > 1e-10) out.angle = Math.atan2(dz, dx);
-  if (!Number.isFinite(out.angle)) out.angle = 0;
+  const dx = catmullDerivative(p0[0], p1[0], p2[0], p3[0], local);
+  const dz = catmullDerivative(p0[1], p1[1], p2[1], p3[1], local);
+  out.angle =
+    dx * dx + dz * dz > 1e-10 ? Math.atan2(dz, dx) : Math.atan2(p2[1] - p1[1], p2[0] - p1[0]);
 }
 
 /**
@@ -129,7 +166,7 @@ const nearestPlayerAngle = (world: World, x: number, z: number): number | null =
 
 /**
  * Advance `mover` along `pattern`. `speed` is the entity's base speed;
- * each pattern interprets it its own way.
+ * each pattern interprets it its own way. Returns true when the mover exits.
  */
 export function movePatterned(
   mover: Mover,
@@ -137,7 +174,7 @@ export function movePatterned(
   speed: number,
   dt: number,
   world: World,
-): void {
+): boolean {
   switch (pattern.kind) {
     case 'straight': {
       mover.z += speed * dt;
@@ -212,8 +249,10 @@ export function movePatterned(
       break;
     }
     case 'strafe': {
-      // Slide horizontally across the field, then retreat back up-field.
-      const cycle = mover.t % (pattern.period * 2);
+      // One attack pass and one retreat. Completing the retreat is an
+      // ordinary despawn, not a kill: it grants no score, XP, or loot.
+      if (mover.t >= pattern.period * 2) return true;
+      const cycle = mover.t;
       const ph = cycle / pattern.period;
       const tri = ph < 1 ? -1 + 2 * ph : 1 - 2 * (ph - 1); // -1..1..-1
       mover.x = mover.baseX + pattern.amp * tri;
@@ -242,6 +281,7 @@ export function movePatterned(
       throw new Error(`unknown move pattern: ${String(exhaustive)}`);
     }
   }
+  return false;
 }
 
 const SPLINE_TMP: SplineSample = { x: 0, z: 0, angle: 0 };
@@ -260,7 +300,19 @@ export interface BossMover {
   baseX: number;
   baseZ: number;
   t: number;
+  phaseT: number;
+  phaseIndex: number;
+  transitionFromX: number;
+  transitionFromZ: number;
   aimAngle: number;
+}
+
+export const BOSS_ENTRY_DURATION = 2;
+export const BOSS_PHASE_BLEND_DURATION = 0.9;
+
+export function bossIsTransitioning(boss: Pick<BossMover, 'phaseIndex' | 'phaseT'>): boolean {
+  const duration = boss.phaseIndex === 0 ? BOSS_ENTRY_DURATION : BOSS_PHASE_BLEND_DURATION;
+  return boss.phaseT < duration;
 }
 
 /**
@@ -270,27 +322,32 @@ export interface BossMover {
  * else as a plain hover. The caller advances `mover.t` first.
  */
 export function moveBoss(mover: BossMover, pattern: MovePattern): void {
-  const anchorZ = mover.baseZ + 7 * easeOut(Math.min(1, mover.t / 2));
+  const phaseT = mover.phaseT;
+  const anchorZ = mover.baseZ + 7;
+  let targetX = mover.baseX;
+  let targetZ = anchorZ;
   switch (pattern.kind) {
     case 'spline': {
-      sampleSpline(pattern, mover.t * pattern.speed, SPLINE_TMP);
-      mover.x = mover.baseX + SPLINE_TMP.x;
-      mover.z = anchorZ + SPLINE_TMP.z;
+      sampleSpline(pattern, phaseT * pattern.speed, SPLINE_TMP);
+      targetX += SPLINE_TMP.x;
+      targetZ += SPLINE_TMP.z;
       mover.aimAngle = SPLINE_TMP.angle;
       break;
     }
     case 'sine': {
-      mover.x = mover.baseX + sineX(pattern, mover.t);
-      mover.z = anchorZ + 1.2 * Math.sin(mover.t * 0.6);
+      targetX += sineX(pattern, phaseT);
+      targetZ += 1.2 * Math.sin(phaseT * 0.6);
       mover.aimAngle = Math.PI / 2;
       break;
     }
     default: {
-      mover.x = mover.baseX;
-      mover.z = anchorZ;
       mover.aimAngle = Math.PI / 2;
     }
   }
+  const duration = mover.phaseIndex === 0 ? BOSS_ENTRY_DURATION : BOSS_PHASE_BLEND_DURATION;
+  const blend = easeOut(Math.min(1, phaseT / duration));
+  mover.x = mover.transitionFromX + (targetX - mover.transitionFromX) * blend;
+  mover.z = mover.transitionFromZ + (targetZ - mover.transitionFromZ) * blend;
 }
 
 export { nearestPlayerAngle };

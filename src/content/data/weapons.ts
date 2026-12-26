@@ -40,7 +40,7 @@ export const WEAPONS: Weapon[] = [
   },
   {
     id: 'lance',
-    name: 'Lance Beam',
+    name: 'Piercing Laser',
     kind: 'laser',
     damage: 24,
     fireRate: 2.2,
@@ -143,7 +143,7 @@ export const WEAPONS: Weapon[] = [
     life: 1.3,
   },
   {
-    // Slow heavy energy torpedo that shimmers and vanishes mid-flight.
+    // Slow heavy energy torpedo that shimmers and fades at maximum range.
     id: 'torpedo',
     name: 'Wisp Torpedoes',
     kind: 'bullet',
@@ -276,8 +276,8 @@ export const WEAPONS: Weapon[] = [
   },
   // --- wild weapons ---
   {
-    // Railgun: a slow, unshootable-down energy lance that punches through
-    // everything in its lane. Big hit, short pause between shots.
+    // Railgun: a hypervelocity metallic slug that punches through everything
+    // in its lane. Big hit, short pause between shots.
     id: 'railgun',
     name: 'Railgun',
     kind: 'bullet',
@@ -386,7 +386,7 @@ export const WEAPONS: Weapon[] = [
     // A separate projectile weapon, not the instant-use Concussion Bomb.
     // Its life is a fixed fuse; Range Finder does not extend it.
     id: 'bomb_missile',
-    name: 'Timed Bomb Missile',
+    name: 'Timed Rocket Bomb',
     kind: 'missile',
     behavior: 'bomb',
     damage: 60,

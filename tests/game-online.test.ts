@@ -27,6 +27,7 @@ vi.mock('../src/render/actors', () => ({
   ActorView: class {
     reset(): void {}
     sync(): void {}
+    setFlashReduced(): void {}
   },
 }));
 vi.mock('../src/render/background', () => ({

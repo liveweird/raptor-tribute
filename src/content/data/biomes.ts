@@ -19,8 +19,10 @@ export const BIOMES: Biome[] = [
     decorCount: 150,
     decorKind: 'rock',
     props: [
-      { prop: 'rock', density: 0.25 },
-      { prop: 'crate', density: 0.15 },
+      { prop: 'rock', density: 0.06 },
+      { prop: 'rock_shard', density: 0.055 },
+      { prop: 'rock_boulder', density: 0.025 },
+      { prop: 'crate', density: 0.08 },
     ],
     space: {
       starCount: 180,
@@ -46,7 +48,9 @@ export const BIOMES: Biome[] = [
     decorCount: 130,
     decorKind: 'crystal',
     props: [
-      { prop: 'rock', density: 0.22 },
+      { prop: 'rock', density: 0.06 },
+      { prop: 'rock_shard', density: 0.115 },
+      { prop: 'rock_boulder', density: 0.045 },
       { prop: 'crate', density: 0.12 },
     ],
     space: {
@@ -73,7 +77,9 @@ export const BIOMES: Biome[] = [
     decorCount: 140,
     decorKind: 'dune',
     props: [
-      { prop: 'rock', density: 0.2 },
+      { prop: 'rock', density: 0.085 },
+      { prop: 'rock_shard', density: 0.055 },
+      { prop: 'rock_boulder', density: 0.06 },
       { prop: 'crate', density: 0.18 },
     ],
     space: {
@@ -124,7 +130,9 @@ export const BIOMES: Biome[] = [
     decorCount: 170,
     decorKind: 'tree',
     props: [
-      { prop: 'rock', density: 0.18 },
+      { prop: 'rock', density: 0.065 },
+      { prop: 'rock_shard', density: 0.06 },
+      { prop: 'rock_boulder', density: 0.055 },
       { prop: 'crate', density: 0.1 },
     ],
     surface: {
@@ -149,7 +157,9 @@ export const BIOMES: Biome[] = [
     decorCount: 150,
     decorKind: 'tree',
     props: [
-      { prop: 'rock', density: 0.22 },
+      { prop: 'rock', density: 0.085 },
+      { prop: 'rock_shard', density: 0.055 },
+      { prop: 'rock_boulder', density: 0.08 },
       { prop: 'crate', density: 0.12 },
     ],
     surface: {
@@ -175,7 +185,9 @@ export const BIOMES: Biome[] = [
     decorCount: 160,
     decorKind: 'tree',
     props: [
-      { prop: 'rock', density: 0.2 },
+      { prop: 'rock', density: 0.085 },
+      { prop: 'rock_shard', density: 0.055 },
+      { prop: 'rock_boulder', density: 0.06 },
       { prop: 'crate', density: 0.14 },
     ],
     surface: {
@@ -201,7 +213,9 @@ export const BIOMES: Biome[] = [
     decorCount: 160,
     decorKind: 'tree',
     props: [
-      { prop: 'rock', density: 0.2 },
+      { prop: 'rock', density: 0.055 },
+      { prop: 'rock_shard', density: 0.115 },
+      { prop: 'rock_boulder', density: 0.03 },
       { prop: 'crate', density: 0.1 },
     ],
     surface: {

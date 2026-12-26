@@ -239,7 +239,12 @@ export function damageBoss(
     scale: boss.def.radius * 2,
   });
   world.events.push({ t: 'missionComplete', x: boss.x, z: boss.z });
-  dropLoot(world, boss.x, boss.z, boss.def.credits, []);
+  // Mission completion freezes the simulation immediately, so a physical
+  // purse can never be collected. Settle the bounded bounty directly into
+  // the existing team wallet before entering the terminal state.
+  const bounty = world.rng.int(boss.def.credits[0], boss.def.credits[1]);
+  const ledger = world.players.find((player) => player.alive) ?? world.players[0];
+  if (ledger) ledger.credits += bounty;
   world.hitStop = Math.max(world.hitStop, 0.35);
   world.over = 'mission_complete';
   return damage;

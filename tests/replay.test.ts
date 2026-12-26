@@ -50,10 +50,15 @@ function playSession(steps: number): { world: World; data: ReplayData } {
   return { world, data: rec.data() };
 }
 
-function playUntilTerminal(world: World, rec: ReplayRecorder, maxSteps: number): number {
+function playUntilTerminal(
+  world: World,
+  rec: ReplayRecorder,
+  maxSteps: number,
+  getInput: () => InputState = () => NO_INPUT,
+): number {
   let steps = 0;
   while (world.over === 'none' && steps < maxSteps) {
-    const inputs = { p1: NO_INPUT };
+    const inputs = { p1: getInput() };
     rec.capture(inputs);
     stepSim(world, STEP, inputs);
     steps++;
@@ -134,7 +139,8 @@ describe('replay verification', () => {
 
   it('replays a mid-mission draft pick in lockstep', () => {
     const world = createWorld(99);
-    addPlayer(world, 'p1', 'allrounder');
+    const player = addPlayer(world, 'p1', 'allrounder');
+    player.stats.damageMult = 12;
     const rec = ReplayRecorder.begin(world, 99, 'pilot');
     startMission(world);
     // Park a staggered stream of wasps in the autofire lane: each is
@@ -563,11 +569,14 @@ describe('replay verification', () => {
 
   it('records and replays the terminal game-over step', () => {
     const world = createWorld(1);
-    addPlayer(world, 'p1', 'allrounder');
+    const player = addPlayer(world, 'p1', 'allrounder');
+    player.maxHull = 10;
+    player.weapons.length = 0;
     const rec = ReplayRecorder.begin(world, 1, 'pilot');
     startMission(world);
+    rec.recordSpawn('wasp', 0, -11);
 
-    const steps = playUntilTerminal(world, rec, 2500);
+    const steps = playUntilTerminal(world, rec, 300);
     // The game drains events and lets hit-stop expire before saving.
     world.events.length = 0;
     world.hitStop = 0;
@@ -583,8 +592,8 @@ describe('replay verification', () => {
   it('records and replays the terminal mission-complete step', () => {
     const world = createWorld(1);
     const player = addPlayer(world, 'p1', 'allrounder');
-    // Avoid depending on random spline anchors crossing the Vulcan's x=0 lane.
-    // Keep the artificial fire rate modest so coverage instrumentation stays fast.
+    // Speed up the fixture but still steer and destroy the real stage actors
+    // through recorded inputs, including the stationary hangar in the last wave.
     player.weapons = ['scatter'];
     player.cooldowns.scatter = 0;
     player.maxHull = 100000;
@@ -594,7 +603,11 @@ describe('replay verification', () => {
     const rec = ReplayRecorder.begin(world, 1, 'pilot');
     startMission(world);
 
-    const steps = playUntilTerminal(world, rec, 5000);
+    const steps = playUntilTerminal(world, rec, 5000, () => {
+      const target = world.boss ?? world.enemies[0];
+      const offset = (target?.x ?? 0) - player.x;
+      return { ...NO_INPUT, left: offset < -0.5, right: offset > 0.5 };
+    });
     // The game drains events and lets hit-stop expire before saving.
     world.events.length = 0;
     world.hitStop = 0;

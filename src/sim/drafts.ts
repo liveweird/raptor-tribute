@@ -5,6 +5,7 @@
  * sector loop, and reset only when a brand-new run begins.
  */
 import { content } from '../content/registry';
+import type { Draft } from '../content/schemas';
 import { refreshPlayerStats, type World } from './world';
 
 /** XP needed to advance *from* `level` to the next one. The first draft
@@ -25,7 +26,31 @@ export function grantXp(world: World, amount: number): void {
 
 /** Pick three distinct, non-maxed draft ids with the run RNG. */
 export function rollDraftOptions(world: World): string[] {
-  const bag = content.allDrafts.filter((d) => (world.run.draftLevels[d.id] ?? 0) < d.maxTier);
+  const living = world.players.filter((p) => p.alive);
+  const benefitsLivingLoadout = (draft: Draft): boolean => {
+    // A draft is a team choice: in co-op it is useful when at least one
+    // surviving seat can turn it into real value with its equipped guns.
+    if (living.length === 0) return true;
+    switch (draft.stat) {
+      case 'range':
+        return living.some((p) =>
+          p.weapons.some((id) => {
+            const weapon = content.weapons.get(id);
+            return weapon?.kind !== 'beam' && weapon?.behavior !== 'bomb';
+          }),
+        );
+      case 'poison':
+      case 'explosive':
+        return living.some((p) => p.weapons.includes('vulcan'));
+      case 'freeze':
+        return living.some((p) => p.weapons.some((id) => content.weapons.get(id)?.kind !== 'beam'));
+      default:
+        return true;
+    }
+  };
+  const bag = content.allDrafts.filter(
+    (d) => (world.run.draftLevels[d.id] ?? 0) < d.maxTier && benefitsLivingLoadout(d),
+  );
   const options: string[] = [];
   while (options.length < 3 && bag.length > 0) {
     const i = world.rng.int(0, bag.length - 1);

@@ -6,7 +6,7 @@
  */
 import { content } from '../content/registry';
 import { applyDraft, rollDraftOptions } from '../sim/drafts';
-import { tryPurchase } from '../sim/economy';
+import { teamCredits, tryPurchase } from '../sim/economy';
 import { refreshPlayerStats, type World } from '../sim/world';
 import type { OnlineAction } from './online';
 import type { GameState } from './types';
@@ -27,8 +27,8 @@ export interface ShopDraftEffects {
 }
 
 /**
- * Apply upgrade index `i` from the registry list. The shop seat pays:
- * seat one operates the hangar. Weapon upgrades unlock only — the
+ * Apply upgrade index `i` from the registry list. The shared shop draws
+ * credits from the wing in seat order. Weapon upgrades unlock only — the
  * weapon enters the field as a drop, never auto-equips.
  */
 export function buyUpgrade(world: World, index: number, effects: ShopDraftEffects): boolean {
@@ -36,15 +36,20 @@ export function buyUpgrade(world: World, index: number, effects: ShopDraftEffect
   if (index < 0 || index >= ups.length) return false;
   const def = ups[index];
   if (!def) return false;
-  const seat = world.players[0];
-  if (!seat) return false;
+  if (world.players.length === 0) return false;
   const level = world.run.upgradeLevels[def.id] ?? 0;
-  const result = tryPurchase(seat.credits, def, level);
+  const credits = teamCredits(world.players);
+  const result = tryPurchase(credits, def, level);
   if (result.reason !== 'ok') {
     effects.denied();
     return false;
   }
-  seat.credits = result.credits;
+  let cost = credits - result.credits;
+  for (const seat of world.players) {
+    const paid = Math.min(seat.credits, cost);
+    seat.credits -= paid;
+    cost -= paid;
+  }
   world.run.upgradeLevels[def.id] = result.level;
   effects.confirm();
 

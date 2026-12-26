@@ -29,9 +29,9 @@ export class OnlineLobby {
           spellcheck="false" placeholder="ROOM CODE" aria-label="Room code" />
         <button class="online-join" type="button">JOIN ROOM</button>
       </div>
-      <p class="online-help">HOST: ENTER LAUNCHES WHEN YOUR FRIEND JOINS<br/>
+      <p class="online-help">HOST: A HOSTS · ENTER / START LAUNCHES WHEN YOUR FRIEND JOINS<br/>
         GUEST: CONTROLS ARE ARROWS + , / . / ;</p>
-      <button class="online-back" type="button">BACK</button>`;
+      <button class="online-back" type="button">BACK <kbd>B</kbd></button>`;
     parent.appendChild(this.root);
     this.root.addEventListener('keydown', keepButtonKeysFromGame);
     this.root.addEventListener('keydown', (event) => {

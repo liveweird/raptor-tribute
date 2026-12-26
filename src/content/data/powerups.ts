@@ -9,7 +9,7 @@ export const POWERUPS: PowerUp[] = [
   {
     id: 'field',
     name: 'Aegis Field',
-    desc: 'Force field: total damage absorption for 5s.',
+    desc: 'Blocks all incoming damage for 5s.',
     duration: 5,
     color: '#48dbfb',
     mesh: 'powerup_field',
@@ -18,7 +18,7 @@ export const POWERUPS: PowerUp[] = [
   {
     id: 'bomb',
     name: 'Concussion Bomb',
-    desc: 'Detonates: heavy damage, enemy fire swept.',
+    desc: 'Detonates immediately, damaging enemies and sweeping away hostile fire.',
     duration: 0,
     color: '#ff4d4d',
     mesh: 'powerup_bomb',
@@ -45,7 +45,7 @@ export const POWERUPS: PowerUp[] = [
   {
     id: 'regen_shield',
     name: 'Regenerating Energy Shield',
-    desc: 'A 30-point regenerating shield pool for 10s.',
+    desc: 'Adds 30 overcharge capacity and regenerates shields at 10/s for 10s.',
     duration: 10,
     color: '#48dbfb',
     mesh: 'powerup_regen_shield',
@@ -54,7 +54,7 @@ export const POWERUPS: PowerUp[] = [
   {
     id: 'phase',
     name: 'Phase Dash',
-    desc: 'Brief invulnerability: slip through bullet walls.',
+    desc: 'Grants brief invulnerability to slip through bullet walls.',
     duration: 1.2,
     color: '#c8f542',
     mesh: 'powerup_phase',
@@ -63,7 +63,7 @@ export const POWERUPS: PowerUp[] = [
   {
     id: 'emp',
     name: 'EMP Pulse',
-    desc: 'Vaporizes all enemy projectiles into score gems.',
+    desc: 'Clears enemy fire and adds 25 score per projectile.',
     duration: 0,
     color: '#ffd166',
     mesh: 'powerup_emp',
@@ -90,7 +90,7 @@ export const POWERUPS: PowerUp[] = [
   {
     id: 'hyper',
     name: 'Hyper-Core',
-    desc: 'Berserk: double fire rate and movement speed for 8s.',
+    desc: 'Doubles fire rate and movement speed for 8s.',
     duration: 8,
     color: '#ff9f43',
     mesh: 'powerup_hyper',
@@ -99,7 +99,7 @@ export const POWERUPS: PowerUp[] = [
   {
     id: 'bounty',
     name: 'Bounty Multiplier',
-    desc: 'Double score and credit drops for 15s; resets if you take a hit.',
+    desc: 'Double team score from enemies and credits you collect for 15s; resets on hull damage.',
     duration: 15,
     color: '#f06bd8',
     mesh: 'powerup_bounty',

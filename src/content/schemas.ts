@@ -394,8 +394,14 @@ export const PropSchema = z.object({
   name: z.string().min(1),
   hull: z.number().positive(),
   radius: z.number().positive(),
-  mesh: z.enum(['rock', 'crate', 'pillar']),
+  mesh: z.enum(['rock', 'rock_shard', 'rock_boulder', 'crate', 'pillar']),
   color: Color,
+  drift: z
+    .object({
+      speed: z.number().positive(),
+      sway: z.number().nonnegative(),
+    })
+    .optional(),
   /** Hull damage dealt when a player rams the prop; 0 bursts harmlessly. */
   ramDamage: z.number().min(0).default(0),
   /** Cover: blocks ballistic bullets (including mines/drones) from both sides. */
@@ -545,6 +551,8 @@ export const MissionSchema = z.object({
   name: z.string().min(1),
   biome: Id,
   boss: Id,
+  /** Multiplier for boss hull, shield capacity and shield regeneration. */
+  bossDurability: z.number().positive().default(1),
   waves: z.array(WaveSchema).min(1),
 });
 export type Mission = z.infer<typeof MissionSchema>;

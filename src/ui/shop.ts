@@ -3,7 +3,7 @@
  * purchase math lives in sim/economy.ts, this only presents it.
  */
 import { content } from '../content/registry';
-import { tryPurchase, upgradeCost } from '../sim/economy';
+import { teamCredits, tryPurchase, upgradeCost } from '../sim/economy';
 import type { World } from '../sim/world';
 import { keepButtonKeysFromGame } from './keyboard';
 
@@ -26,7 +26,7 @@ export class ShopView {
     this.root.innerHTML = `
       <div class="shop-panel">
         <h2>REFIT — CINDER HANGAR</h2>
-        <p class="shop-credits">&#9672; <span>0</span></p>
+        <p class="shop-credits" title="Credits available to the wing">&#9672; <span>0</span></p>
         <div class="shop-grid"></div>
         <button class="shop-launch" type="button">LAUNCH NEXT SORTIE — ENTER</button>
       </div>`;
@@ -75,9 +75,8 @@ export class ShopView {
   }
 
   refresh(world: World): void {
-    const seat = world.players[0];
-    if (!seat) return;
-    this.creditsEl.textContent = seat.credits.toLocaleString('en-US');
+    const credits = teamCredits(world.players);
+    this.creditsEl.textContent = credits.toLocaleString('en-US');
     for (const card of Array.from(this.grid.children) as HTMLElement[]) {
       const i = Number(card.dataset.index);
       const u = content.allUpgrades[i];
@@ -91,7 +90,7 @@ export class ShopView {
         card.classList.remove('afford', 'maxed');
         continue;
       }
-      const r = tryPurchase(seat.credits, u, level);
+      const r = tryPurchase(credits, u, level);
       if (r.reason === 'maxed') {
         costEl.textContent = 'MAX';
         card.classList.add('maxed');

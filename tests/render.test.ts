@@ -158,7 +158,7 @@ describe('render contracts', () => {
     expect(enemyFirst.equals(playerFirst)).toBe(true);
   });
 
-  it('renders solid oriented rocket bodies and trails for both owners', () => {
+  it('renders authored, oriented rocket bodies and trails for both owners', () => {
     const world = createWorld(1);
     const rocket = content.weapons.get('rocket')!;
     for (const owner of ['player', 'enemy'] as const) {
@@ -174,7 +174,7 @@ describe('render contracts', () => {
     const pool = new BulletPool(new THREE.Scene());
     pool.sync(world.bullets, world.eBullets);
 
-    expect(pool.rocketMesh.geometry.type).toBe('ConeGeometry');
+    expect(pool.rocketMesh.geometry.type).toBe('LatheGeometry');
     expect(pool.rocketMesh.material).toBeInstanceOf(THREE.MeshStandardMaterial);
     const playerBody = new THREE.Matrix4();
     const enemyBody = new THREE.Matrix4();
@@ -196,5 +196,43 @@ describe('render contracts', () => {
     const bodyPosition = new THREE.Vector3().setFromMatrixPosition(playerBody);
     const trailPosition = new THREE.Vector3().setFromMatrixPosition(playerTrail);
     expect(trailPosition.x).toBeLessThan(bodyPosition.x);
+  });
+
+  it('keeps rails, lasers, mines, and torpedoes visually distinct', () => {
+    const world = createWorld(1);
+    for (const id of ['railgun', 'lance', 'mine', 'torpedo'] as const) {
+      spawnVolley(world, {
+        x: 0,
+        z: 0,
+        angle: 0,
+        weapon: content.weapons.get(id)!,
+        owner: 'player',
+        countMult: id === 'mine' ? 0.5 : 1,
+      });
+    }
+    const pool = new BulletPool(new THREE.Scene());
+    pool.sync(world.bullets, world.eBullets, 0.4);
+
+    expect(pool.railMesh.geometry.type).toBe('CylinderGeometry');
+    expect(pool.railMesh.material).toBeInstanceOf(THREE.MeshStandardMaterial);
+    expect(pool.laserMesh.geometry.type).toBe('CylinderGeometry');
+    expect(pool.laserMesh.material).toBeInstanceOf(THREE.MeshBasicMaterial);
+    expect(pool.mineMesh.geometry.type).toBe('OctahedronGeometry');
+    expect(pool.torpedoMesh.geometry.type).toBe('CapsuleGeometry');
+
+    const rail = new THREE.Matrix4();
+    const laser = new THREE.Matrix4();
+    const torpedo = new THREE.Matrix4();
+    pool.railMesh.getMatrixAt(0, rail);
+    pool.laserMesh.getMatrixAt(0, laser);
+    pool.torpedoMesh.getMatrixAt(0, torpedo);
+    const railScale = new THREE.Vector3();
+    const laserScale = new THREE.Vector3();
+    const torpedoScale = new THREE.Vector3();
+    rail.decompose(new THREE.Vector3(), new THREE.Quaternion(), railScale);
+    laser.decompose(new THREE.Vector3(), new THREE.Quaternion(), laserScale);
+    torpedo.decompose(new THREE.Vector3(), new THREE.Quaternion(), torpedoScale);
+    expect(railScale.y).toBeGreaterThan(laserScale.y);
+    expect(torpedoScale.x).toBeGreaterThan(laserScale.x);
   });
 });

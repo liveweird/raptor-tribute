@@ -30,6 +30,7 @@ export class Vfx {
   private debris: DebrisPool;
   private lights: LightSlot[] = [];
   private rings: RingSlot[] = [];
+  private dimColor = new THREE.Color();
   private trauma = 0;
   private t = 0;
   /** Accessibility toggles (title screen, persisted): shake off means no
@@ -120,32 +121,114 @@ export class Vfx {
     this.trauma = Math.min(1, this.trauma + amount);
   }
 
+  /**
+   * Particles communicate direction and event type, so reduced-flash mode
+   * preserves their count, motion and hue while lowering additive color
+   * energy to roughly the same level as reduced lights and rings.
+   */
+  private burst(...args: Parameters<ParticleSystem['burst']>): void {
+    if (!this.flashReduced) {
+      this.particles.burst(...args);
+      return;
+    }
+    const [x, y, z, count, color, speed, life, upBias] = args;
+    const reducedColor = `#${this.dimColor.set(color).multiplyScalar(0.28).getHexString()}`;
+    this.particles.burst(x, y, z, count, reducedColor, speed, life, upBias);
+  }
+
+  private shot(ev: Extract<GameEvent, { t: 'shot' }>): void {
+    const weapon = content.weapons.get(ev.weaponId);
+    const color = weapon?.color ?? (ev.owner === 'player' ? '#9eefff' : '#ff766d');
+    const hostileCore = ev.owner === 'enemy' ? '#ffd0ca' : '#f2fcff';
+    // Each family has a firing signature: hot exhaust for ordnance,
+    // needle sparks for a rail slug, and a clean flash for laser pulses.
+    if (weapon?.kind === 'missile' || ev.weaponId === 'rocket' || ev.weaponId === 'incinerator') {
+      this.burst(ev.x, 0.55, ev.z, 7, '#ff9f43', 4.8, 0.22, 0.1);
+      this.burst(ev.x, 0.55, ev.z, 3, hostileCore, 3.2, 0.1, 0.05);
+    } else if (ev.weaponId === 'railgun') {
+      this.burst(ev.x, 0.55, ev.z, 11, color, 8.5, 0.16, 0.05);
+      this.burst(ev.x, 0.55, ev.z, 4, hostileCore, 4, 0.08, 0);
+      this.flashLight(ev.x, ev.z, color, 13, 0.09);
+    } else if (weapon?.kind === 'laser') {
+      this.burst(ev.x, 0.55, ev.z, 4, color, 5, 0.1, 0.02);
+      this.burst(ev.x, 0.55, ev.z, 2, hostileCore, 3, 0.07, 0);
+    } else if (weapon?.behavior === 'mine' || weapon?.behavior === 'flak') {
+      this.burst(ev.x, 0.55, ev.z, 6, '#ffd166', 4.5, 0.18, 0.12);
+    } else {
+      const muzzle = ev.owner === 'player' ? 4 : 3;
+      this.burst(ev.x, 0.55, ev.z, muzzle, color, 3.5, 0.11, 0.05);
+    }
+  }
+
+  private powerUp(ev: Extract<GameEvent, { t: 'powerUp' }>): void {
+    // Instant effects and timed buffs use distinct activation rhythms.
+    // The actor renderer owns sustained status cues; these announce the
+    // exact moment the pickup takes hold.
+    const color = content.powerUps.get(ev.powerUpId)?.color ?? '#ffffff';
+    switch (ev.powerUpId) {
+      case 'field':
+      case 'regen_shield':
+      case 'scrap_shield':
+        this.shockwave(ev.x, ev.z, color, 5, 0.42, 0.8, 0.68);
+        this.shockwave(ev.x, ev.z, '#e8fbff', 3, 0.24, 0.55, 0.5);
+        this.burst(ev.x, 0.65, ev.z, 12, color, 3.2, 0.42, 0.5);
+        break;
+      case 'cloak':
+      case 'phase':
+        this.shockwave(ev.x, ev.z, color, 11, 0.22, 0.35, 0.52);
+        this.burst(ev.x, 0.6, ev.z, 16, color, 7.5, 0.22, 0.05);
+        break;
+      case 'emp':
+        this.shockwave(ev.x, ev.z, color, 24, 0.5, 0.8, 0.75);
+        this.shockwave(ev.x, ev.z, '#ffffff', 16, 0.28, 0.5, 0.58);
+        this.burst(ev.x, 0.6, ev.z, 22, color, 8, 0.35, 0.1);
+        break;
+      case 'ray':
+        this.shockwave(ev.x, ev.z, color, 8, 0.28, 0.45, 0.68);
+        this.burst(ev.x, 0.65, ev.z, 18, color, 6, 0.32, 0.45);
+        this.flashLight(ev.x, ev.z, color, 18, 0.16);
+        break;
+      case 'repair':
+        this.shockwave(ev.x, ev.z, color, 4, 0.42, 0.7, 0.62);
+        this.burst(ev.x, 0.6, ev.z, 18, color, 3.8, 0.55, 0.8);
+        break;
+      case 'hyper':
+      case 'bounty':
+        this.shockwave(ev.x, ev.z, color, 10, 0.28, 0.5, 0.72);
+        this.burst(ev.x, 0.6, ev.z, 20, color, 7, 0.4, 0.25);
+        this.flashLight(ev.x, ev.z, color, 14, 0.14);
+        break;
+      default:
+        this.shockwave(ev.x, ev.z, color, 7, 0.3, 0.5, 0.7);
+        this.burst(ev.x, 0.6, ev.z, 10, color, 5, 0.25, 0.35);
+    }
+  }
+
   handleEvents(events: readonly GameEvent[]): void {
     for (const ev of events) {
       switch (ev.t) {
         case 'shot': {
-          const muzzle = ev.owner === 'player' ? 3 : 2;
-          this.particles.burst(ev.x, 0.55, ev.z, muzzle, '#cfe8ff', 3.5, 0.1, 0.05);
+          this.shot(ev);
           break;
         }
         case 'hit': {
           if (ev.dealt === 0) {
             // Ricochet: armor / i-frames ate the round — quick metallic
             // sparks, deliberately not the "damage" language.
-            this.particles.burst(ev.x, 0.55, ev.z, 5, '#fff3c4', 6, 0.13, 0.3);
-            this.particles.burst(ev.x, 0.55, ev.z, 2, '#bfe9ff', 4, 0.1, 0.3);
+            this.burst(ev.x, 0.55, ev.z, 5, '#fff3c4', 6, 0.13, 0.3);
+            this.burst(ev.x, 0.55, ev.z, 2, '#bfe9ff', 4, 0.1, 0.3);
             this.addTrauma(0.02);
           } else if (ev.target === 'prop') {
             // Cover impact: scenery absorbs the round — a dust puff in the
             // cover's own color plus a couple of chips-off sparks.
-            this.particles.burst(ev.x, 0.45, ev.z, 6, ev.color, 2.6, 0.38, 0.55);
-            this.particles.burst(ev.x, 0.55, ev.z, 3, '#ffe9b8', 4.5, 0.14, 0.25);
+            this.burst(ev.x, 0.45, ev.z, 6, ev.color, 2.6, 0.38, 0.55);
+            this.burst(ev.x, 0.55, ev.z, 3, '#ffe9b8', 4.5, 0.14, 0.25);
             this.addTrauma(0.012);
           } else {
             // Damaging hit on an enemy / boss: hot spark burst with a
             // white-hot core and a tight impact ring.
-            this.particles.burst(ev.x, 0.55, ev.z, 9, ev.color, 7.5, 0.2, 0.22);
-            this.particles.burst(ev.x, 0.55, ev.z, 4, '#fff7e0', 4.5, 0.12, 0.3);
+            this.burst(ev.x, 0.55, ev.z, 9, ev.color, 7.5, 0.2, 0.22);
+            this.burst(ev.x, 0.55, ev.z, 4, '#fff7e0', 4.5, 0.12, 0.3);
             this.shockwave(ev.x, ev.z, ev.color, 2.6, 0.13, 0.18, 0.7);
             this.addTrauma(0.05);
           }
@@ -154,23 +237,26 @@ export class Vfx {
         case 'deflect': {
           // Two destructible rounds traded hits mid-air: metallic
           // deflection sparks, the survivor's colour leading.
-          this.particles.burst(ev.x, 0.55, ev.z, 6, '#fff3c4', 6, 0.12, 0.3);
-          this.particles.burst(ev.x, 0.55, ev.z, 3, ev.color, 4.5, 0.1, 0.3);
+          this.burst(ev.x, 0.55, ev.z, 6, '#fff3c4', 6, 0.12, 0.3);
+          this.burst(ev.x, 0.55, ev.z, 3, ev.color, 4.5, 0.1, 0.3);
           this.addTrauma(0.02);
           break;
         }
         case 'freeze': {
           // Cryo took hold (or a frozen target is shedding frost):
           // a pale puff of ice crystals.
-          this.particles.burst(ev.x, 0.55, ev.z, 8, '#9be8ff', 4, 0.3, 0.45);
-          this.particles.burst(ev.x, 0.55, ev.z, 4, '#e8fbff', 3, 0.2, 0.35);
+          this.burst(ev.x, 0.55, ev.z, 8, '#9be8ff', 4, 0.3, 0.45);
+          this.burst(ev.x, 0.55, ev.z, 4, '#e8fbff', 3, 0.2, 0.35);
           this.shockwave(ev.x, ev.z, '#9be8ff', 3.2, 0.2, 0.3, 0.5);
           break;
         }
         case 'kill': {
           const s = ev.scale;
-          this.particles.burst(ev.x, 0.6, ev.z, Math.round(12 + s * 20), ev.color, 7 + s * 3, 0.5);
-          this.particles.burst(ev.x, 0.6, ev.z, 7, '#fff3d6', 4, 0.28, 0.3);
+          // Shell flash, hot fragments, then long-lived orange embers: the
+          // three layers remain legible instead of collapsing into one blob.
+          this.burst(ev.x, 0.6, ev.z, Math.round(12 + s * 20), ev.color, 7 + s * 3, 0.5);
+          this.burst(ev.x, 0.6, ev.z, 7, '#fff3d6', 4, 0.28, 0.3);
+          this.burst(ev.x, 0.45, ev.z, Math.round(5 + s * 5), '#ff7a32', 3.5, 0.85, 0.7);
           this.flashLight(ev.x, ev.z, ev.color, 24 + s * 26, 0.3);
           this.debris.burst(
             ev.x,
@@ -186,20 +272,21 @@ export class Vfx {
         }
         case 'propBreak': {
           this.debris.burst(ev.x, ev.z, ev.color, 14, 6, 1);
-          this.particles.burst(ev.x, 0.5, ev.z, 10, ev.color, 5, 0.4, 0.25);
+          this.burst(ev.x, 0.5, ev.z, 10, ev.color, 5, 0.4, 0.25);
           this.flashLight(ev.x, ev.z, ev.color, 16, 0.22);
           this.addTrauma(0.16);
           break;
         }
         case 'playerHurt': {
           this.flashLight(ev.x, ev.z, '#ff3b3b', 30, 0.2);
-          this.particles.burst(ev.x, 0.55, ev.z, 9, '#ff6b6b', 6, 0.3);
+          this.burst(ev.x, 0.55, ev.z, 9, '#ff6b6b', 6, 0.3);
           this.addTrauma(0.34);
           break;
         }
         case 'playerDown': {
-          this.particles.burst(ev.x, 0.6, ev.z, 55, '#ffb36b', 9, 0.7);
-          this.particles.burst(ev.x, 0.6, ev.z, 20, '#ffffff', 5, 0.4);
+          this.burst(ev.x, 0.6, ev.z, 55, '#ffb36b', 9, 0.7);
+          this.burst(ev.x, 0.6, ev.z, 20, '#ffffff', 5, 0.4);
+          this.burst(ev.x, 0.45, ev.z, 18, '#ff6b2c', 4, 1.05, 0.75);
           this.debris.burst(ev.x, ev.z, '#aebfd0', 18, 7, 1);
           this.flashLight(ev.x, ev.z, '#ff8f4d', 55, 0.5);
           this.shockwave(ev.x, ev.z, '#ff8f4d', 12, 0.5);
@@ -209,13 +296,14 @@ export class Vfx {
         case 'bossPhase': {
           this.shockwave(ev.x, ev.z, '#ff4d6d', 14, 0.55);
           this.flashLight(ev.x, ev.z, '#ff4d6d', 46, 0.4);
-          this.particles.burst(ev.x, 0.8, ev.z, 26, '#ff4d6d', 8, 0.5);
+          this.burst(ev.x, 0.8, ev.z, 26, '#ff4d6d', 8, 0.5);
           this.addTrauma(0.5);
           break;
         }
         case 'bossDown': {
-          this.particles.burst(ev.x, 0.8, ev.z, 90, '#ffd166', 11, 0.9);
-          this.particles.burst(ev.x, 0.8, ev.z, 40, '#ffffff', 6, 0.5);
+          this.burst(ev.x, 0.8, ev.z, 90, '#ffd166', 11, 0.9);
+          this.burst(ev.x, 0.8, ev.z, 40, '#ffffff', 6, 0.5);
+          this.burst(ev.x, 0.5, ev.z, 34, '#ff6b2c', 4.5, 1.2, 0.8);
           this.debris.burst(ev.x, ev.z, '#dfe6e9', 30, 9, 1.3);
           this.flashLight(ev.x, ev.z, '#ffd166', 80, 0.7);
           this.shockwave(ev.x, ev.z, '#ffd166', 20, 0.8);
@@ -226,14 +314,14 @@ export class Vfx {
           // Bubble absorbed a hit: glassy blue ripple, no hull shake.
           const color = ev.color ?? '#48dbfb';
           this.shockwave(ev.x, ev.z, color, 5, 0.22, 0.5, 0.8);
-          this.particles.burst(ev.x, 0.6, ev.z, 6, color, 5, 0.2, 0.3);
+          this.burst(ev.x, 0.6, ev.z, 6, color, 5, 0.2, 0.3);
           this.addTrauma(0.06);
           break;
         }
         case 'bomb': {
           // One-time-use bomb: white-out flash, huge ring, heavy shake.
-          this.particles.burst(ev.x, 0.7, ev.z, 60, '#ffffff', 13, 0.55);
-          this.particles.burst(ev.x, 0.6, ev.z, 30, '#ffd166', 9, 0.45);
+          this.burst(ev.x, 0.7, ev.z, 60, '#ffffff', 13, 0.55);
+          this.burst(ev.x, 0.6, ev.z, 30, '#ffd166', 9, 0.45);
           this.flashLight(ev.x, ev.z, '#fff3d6', 95, 0.5);
           this.shockwave(ev.x, ev.z, '#ffffff', 34, 0.6, 1.2, 1);
           this.shockwave(ev.x, ev.z, '#ffd166', 22, 0.75, 0.6, 0.8);
@@ -242,8 +330,9 @@ export class Vfx {
         }
         case 'blast': {
           // Mine detonation: expanding ring, flash and a kick of debris.
-          this.particles.burst(ev.x, 0.6, ev.z, 26, ev.color, 9, 0.4);
-          this.particles.burst(ev.x, 0.6, ev.z, 10, '#fff3d6', 5, 0.25);
+          this.burst(ev.x, 0.6, ev.z, 26, ev.color, 9, 0.4);
+          this.burst(ev.x, 0.6, ev.z, 10, '#fff3d6', 5, 0.25);
+          this.burst(ev.x, 0.42, ev.z, 9, '#ff672f', 3.4, 0.75, 0.75);
           this.flashLight(ev.x, ev.z, ev.color, 42, 0.3);
           this.shockwave(ev.x, ev.z, ev.color, ev.radius * 4.5, 0.32, ev.radius * 0.4, 0.9);
           this.debris.burst(ev.x, ev.z, ev.color, 8, 6, 0.7);
@@ -261,14 +350,11 @@ export class Vfx {
                   : ev.kind === 'powerup'
                     ? '#ffd166'
                     : '#6dff8f';
-          this.particles.burst(ev.x, 0.6, ev.z, 6, color, 4, 0.28, 0.3);
+          this.burst(ev.x, 0.6, ev.z, 6, color, 4, 0.28, 0.3);
           break;
         }
         case 'powerUp': {
-          // A power-up charge loosed: a quick ring in the system's colour.
-          const color = content.powerUps.get(ev.powerUpId)?.color ?? '#ffffff';
-          this.shockwave(ev.x, ev.z, color, 7, 0.3, 0.5, 0.7);
-          this.particles.burst(ev.x, 0.6, ev.z, 10, color, 5, 0.25, 0.35);
+          this.powerUp(ev);
           break;
         }
         case 'missionComplete':

@@ -70,8 +70,9 @@ describe('difficulty levels', () => {
       spawnBoss(world);
       return world.boss!.maxHp;
     };
-    const base = content.bosses.get(currentMission(createWorld(9)).boss)!.hull;
-    expect(bossHp('pilot')).toBe(base);
+    const mission = currentMission(createWorld(9));
+    const base = content.bosses.get(mission.boss)!.hull * mission.bossDurability;
+    expect(bossHp('pilot')).toBe(Math.round(base));
     expect(bossHp('ace')).toBe(Math.round(base * 1.3));
   });
 });

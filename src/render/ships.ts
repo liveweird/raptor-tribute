@@ -144,17 +144,16 @@ function addArmorPanels(g: THREE.Group, color: string, span: number, z: number):
   }
 }
 
-/** Jittered dodecahedron for rocks — shared geometry, per-instance rotation hides repeats. */
+/** Faceted fallback for the asteroid family. */
 function rockGeometry(): THREE.BufferGeometry {
   const geo = new THREE.DodecahedronGeometry(1, 0);
   const pos = geo.attributes.position!;
   for (let i = 0; i < pos.count; i++) {
-    pos.setXYZ(
-      i,
-      pos.getX(i) * (0.8 + Math.random() * 0.4),
-      pos.getY(i) * (0.7 + Math.random() * 0.5),
-      pos.getZ(i) * (0.8 + Math.random() * 0.4),
-    );
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const taper = 0.9 + 0.1 * Math.sin(x * 13 + y * 7 - z * 9);
+    pos.setXYZ(i, x * taper, y * taper, z * taper);
   }
   geo.computeVertexNormals();
   return geo;
@@ -601,9 +600,25 @@ export function buildActorVisual(kind: string, color: string): ActorVisual {
       g.add(spire, base, seam);
       break;
     }
-    case 'rock': {
-      const m = mesh(ROCK_GEO, std(color, { flatShading: true, roughness: 0.9, metalness: 0.05 }));
-      g.add(m);
+    case 'rock':
+    case 'rock_shard':
+    case 'rock_boulder': {
+      const shard = kind === 'rock_shard';
+      const rock = mesh(
+        ROCK_GEO,
+        std(color, { flatShading: true, roughness: 0.86, metalness: shard ? 0.36 : 0.07 }),
+      );
+      if (shard) rock.scale.set(0.7, 0.58, 1);
+      if (kind === 'rock_boulder') {
+        rock.scale.set(0.74, 0.9, 0.93);
+        rock.position.x = -0.18;
+        const slab = mesh(ROCK_GEO, std('#ac7955', { flatShading: true, roughness: 0.83 }));
+        slab.scale.set(0.49, 0.61, 0.7);
+        slab.position.set(0.42, 0.04, 0.07);
+        slab.rotation.z = 0.35;
+        g.add(slab);
+      }
+      g.add(rock);
       break;
     }
     case 'crate': {

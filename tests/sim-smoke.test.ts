@@ -46,7 +46,7 @@ describe('simulation smoke', () => {
     expect(boss.phaseIndex).toBe(2);
   });
 
-  it('uses the new phase weapon on a boss transition tick', () => {
+  it('holds fire during a boss transition before firing the new phase weapon', () => {
     const world = freshWorld();
     const mission = currentMission(world);
     world.director.waveIndex = mission.waves.length;
@@ -61,6 +61,9 @@ describe('simulation smoke', () => {
     stepBoss(world, STEP);
 
     expect(boss.phaseIndex).toBe(1);
+    expect(world.events.some((event) => event.t === 'shot')).toBe(false);
+    // Let the reposition and fixed windup finish without advancing player fire.
+    for (let i = 0; i < 120; i++) stepBoss(world, STEP);
     expect(world.events.some((event) => event.t === 'shot' && event.weaponId === 'fan')).toBe(true);
     expect(world.events.some((event) => event.t === 'shot' && event.weaponId === 'pulse')).toBe(
       false,

@@ -83,6 +83,17 @@ export const PAD_BUTTONS = {
   power: [2],
   confirm: [9], // Start / Options
   pause: [8], // Select / Share
+  /** Title flight-deck controls on a standard-layout pad. */
+  titleDifficultyPrev: [14], // D-pad left
+  titleDifficultyNext: [15], // D-pad right
+  titleHullPrev: [4], // LB
+  titleHullNext: [5], // RB
+  titleChallenge: [2], // X / Square
+  titleCoop: [3], // Y / Triangle
+  titleShake: [10], // left stick press
+  titleFlash: [11], // right stick press
+  lobby: [1], // B / Circle, opens or leaves the online lobby
+  lobbyHost: [0], // A / Cross, hosts or launches
 } as const;
 
 /** Stick deadzone; below this the axis reads as centred. */
@@ -127,27 +138,34 @@ export class InputManager {
 
   /** Title-screen co-op toggle (C), consume-once. */
   coopToggle(): boolean {
-    return this.consume(['KeyC']);
+    return this.consume(['KeyC']) || this.consumePad(PAD_BUTTONS.titleCoop);
   }
 
-  /** Title-screen hull cycle (V), consume-once. */
+  /** Title-screen hull cycle (V / either shoulder), consume-once. */
   hullToggle(): boolean {
-    return this.consume(['KeyV']);
+    return this.hullDirection() !== 0;
+  }
+
+  /** Hull direction gives gamepads two-way shoulder navigation. */
+  hullDirection(): -1 | 0 | 1 {
+    if (this.consume(['KeyV']) || this.consumePad(PAD_BUTTONS.titleHullNext)) return 1;
+    if (this.consumePad(PAD_BUTTONS.titleHullPrev)) return -1;
+    return 0;
   }
 
   /** Title-screen challenge cycle (X), consume-once. */
   challengeToggle(): boolean {
-    return this.consume(['KeyX']);
+    return this.consume(['KeyX']) || this.consumePad(PAD_BUTTONS.titleChallenge);
   }
 
   /** Title-screen screen-shake toggle (H), consume-once. */
   shakeToggle(): boolean {
-    return this.consume(['KeyH']);
+    return this.consume(['KeyH']) || this.consumePad(PAD_BUTTONS.titleShake);
   }
 
   /** Title-screen reduced-flashes toggle (F), consume-once. */
   flashToggle(): boolean {
-    return this.consume(['KeyF']);
+    return this.consume(['KeyF']) || this.consumePad(PAD_BUTTONS.titleFlash);
   }
   /** Per-pad previous button states, for edge detection. */
   private padPrev = new Map<number, boolean[]>();
@@ -283,7 +301,15 @@ export class InputManager {
 
   /** Title-screen online room lobby (O). */
   online(): boolean {
-    return this.consume(['KeyO']);
+    return this.consume(['KeyO']) || this.consumePad(PAD_BUTTONS.lobby);
+  }
+
+  onlineBack(): boolean {
+    return this.pause() || this.consumePad(PAD_BUTTONS.lobby);
+  }
+
+  onlineHost(): boolean {
+    return this.consumePad(PAD_BUTTONS.lobbyHost);
   }
 
   /** Digit keys 1..9 (top row or numpad) pressed this frame, consume-once. */
@@ -303,6 +329,8 @@ export class InputManager {
   arrow(): -1 | 0 | 1 {
     if (this.pressed.has('ArrowLeft') || this.pressed.has('KeyA')) return -1;
     if (this.pressed.has('ArrowRight') || this.pressed.has('KeyD')) return 1;
+    if (this.consumePad(PAD_BUTTONS.titleDifficultyPrev)) return -1;
+    if (this.consumePad(PAD_BUTTONS.titleDifficultyNext)) return 1;
     return 0;
   }
 

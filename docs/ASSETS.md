@@ -1,6 +1,6 @@
 # Working with visual assets (Blender ↔ glTF 2.0)
 
-The game ships with 35 low-poly actor and pickup models in `public/models/`.
+The game ships with 37 low-poly actor and pickup models in `public/models/`.
 They are standard **glTF 2.0 binaries (`.glb`)** that can be opened and
 edited in **Blender**. The design sources live in `tools/export-assets/`.
 Sim state, hitboxes, and determinism are unaffected by model edits.
@@ -49,10 +49,11 @@ procedural fallback models as references, use a separate output directory:
 npm run export:assets -- --procedural --out-dir /tmp/raptor-originals
 ```
 
-The full mesh-key list (35 files): player ships `allrounder`,
+The full mesh-key list (37 files): player ships `allrounder`,
 `engineering`, `bomber`, `interceptor`, `prototype`; enemies `drone`,
 `fighter`, `robot`, `turret`, `mech`, `carrier`, `hangar`, `crate`;
-bosses `queen`, `obelisk`; props `rock`; power-ups `powerup_field`,
+bosses `queen`, `obelisk`; props `rock`, `rock_shard`, `rock_boulder`;
+power-ups `powerup_field`,
 `powerup_bomb`, `powerup_cloak`, `powerup_ray`, `powerup_regen_shield`,
 `powerup_phase`, `powerup_emp`, `powerup_magnet`, `powerup_repair`,
 `powerup_hyper`, `powerup_bounty`, `powerup_scrap_shield`; pickups
@@ -129,6 +130,25 @@ Version control includes the GLBs and manifest in `public/models/`.
 Vite copies `public/` into `dist/`, so the production image serves the
 models directly. Keep each edited GLB at its original path and add any
 changed design sources with it. Local Blender work files are ignored.
+
+## Background and hangar artwork
+
+`public/art/` contains the shipped WebPs. The eight biome plates are
+original ImageGen artwork. The space set covers a distant spiral galaxy,
+a ringed ice giant, a nebula with a crescent moon, and a close planetary
+flyby. The four surface textures use overhead views of forest, basalt,
+mineral deposits, and fractured ice.
+
+`src/render/background.ts` maps each biome to its plate and loads it over
+the procedural fallback. Space plates use a controlled camera crop and
+drift behind two layers of animated stars. Surface textures scroll on the
+ground with mirrored edges. Preserve a quiet center when editing the
+space plates so the art stays behind the action.
+
+`menu-deck.webp` is the original ImageGen orbital hangar plate. The five
+transparent portraits in `public/art/ships/` are orthographic renders of
+the shipped GLBs with studio lighting. Each portrait uses the ship's
+mesh key as its filename.
 
 ## Troubleshooting
 

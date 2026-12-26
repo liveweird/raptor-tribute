@@ -129,7 +129,7 @@ describe('cryo freeze', () => {
     const world = freshWorld();
     const mission = currentMission(world);
     world.director.waveIndex = mission.waves.length;
-    tick(world, 3.5);
+    tick(world, 4.7); // finish the entrance blend before testing combat cadence
     const boss = world.boss!;
     const p = world.players[0]!;
     world.run.draftLevels.cryo = 1;

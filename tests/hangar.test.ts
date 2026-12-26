@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { content } from '../src/content/registry';
 import { damageSegment } from '../src/sim/damage';
 import {
+  currentMission,
   directorUpdate,
   releasePendingLaunches,
   spawnEnemy,
@@ -120,8 +121,11 @@ describe('hangar bays', () => {
 
   it('spawns hangars in wave schedule', () => {
     const world = freshWorld();
-    world.director.waveIndex = 4;
-    world.director.clock = 40;
+    const waves = currentMission(world).waves;
+    const index = waves.findIndex((wave) => wave.spawns.some((spawn) => spawn.enemy === 'hangar'));
+    expect(index).toBeGreaterThanOrEqual(0);
+    world.director.waveIndex = index;
+    world.director.clock = waves[index]!.at;
     directorUpdate(world, 0);
     expect(world.enemies.some((enemy) => enemy.def.id === 'hangar')).toBe(true);
   });

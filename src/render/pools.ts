@@ -5,12 +5,16 @@
 import * as THREE from 'three';
 import { content } from '../content/registry';
 import { interpPos } from '../core/math';
-import type { Bullet } from '../sim/world';
+import { SHOCKWAVE_HALF_WIDTH, type Bullet } from '../sim/world';
 
 const BULLET_CAP = 640;
 const ROCKET_CAP = 128;
 const LASER_CAP = 128;
 const MINE_CAP = 128;
+const RAIL_CAP = 64;
+const TORPEDO_CAP = 64;
+const SHOCKWAVE_CAP = 64;
+const SHOCKWAVE_SEGMENTS = 64;
 export const ROCKET_TRAIL_SEGMENTS = 4;
 const TRAIL_CAP = ROCKET_CAP * ROCKET_TRAIL_SEGMENTS;
 const PARTICLE_CAP = 2048;
@@ -27,6 +31,70 @@ const _e = new THREE.Euler();
 const _up = new THREE.Vector3(0, 1, 0);
 const _direction = new THREE.Vector3();
 
+function shockwaveGeometry(): THREE.InstancedBufferGeometry {
+  const geo = new THREE.InstancedBufferGeometry();
+  const positions = new Float32Array((SHOCKWAVE_SEGMENTS + 1) * 2 * 3);
+  const sides = new Float32Array((SHOCKWAVE_SEGMENTS + 1) * 2);
+  const indices: number[] = [];
+  for (let segment = 0; segment <= SHOCKWAVE_SEGMENTS; segment++) {
+    const angle = (segment / SHOCKWAVE_SEGMENTS) * Math.PI * 2;
+    const x = Math.cos(angle);
+    const z = Math.sin(angle);
+    for (let side = 0; side < 2; side++) {
+      const vertex = segment * 2 + side;
+      positions[vertex * 3] = x;
+      positions[vertex * 3 + 2] = z;
+      sides[vertex] = side === 0 ? -1 : 1;
+    }
+    if (segment < SHOCKWAVE_SEGMENTS) {
+      const first = segment * 2;
+      indices.push(first, first + 1, first + 2, first + 1, first + 3, first + 2);
+    }
+  }
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.setAttribute('bandSide', new THREE.BufferAttribute(sides, 1));
+  geo.setAttribute(
+    'instanceRadius',
+    new THREE.InstancedBufferAttribute(new Float32Array(SHOCKWAVE_CAP), 1),
+  );
+  geo.setAttribute(
+    'instanceBandColor',
+    new THREE.InstancedBufferAttribute(new Float32Array(SHOCKWAVE_CAP * 3), 3),
+  );
+  geo.setIndex(indices);
+  return geo;
+}
+
+function shockwaveMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: { bandHalfWidth: { value: SHOCKWAVE_HALF_WIDTH } },
+    vertexShader: `
+      attribute float bandSide;
+      attribute float instanceRadius;
+      attribute vec3 instanceBandColor;
+      uniform float bandHalfWidth;
+      varying vec3 vColor;
+      void main() {
+        float radius = max(0.0, instanceRadius + bandSide * bandHalfWidth);
+        vec3 transformed = vec3(position.x * radius, 0.15, position.z * radius);
+        vColor = instanceBandColor;
+        gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(transformed, 1.0);
+      }
+    `,
+    fragmentShader: `
+      varying vec3 vColor;
+      void main() {
+        gl_FragColor = vec4(vColor, 0.82);
+      }
+    `,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    toneMapped: false,
+  });
+}
+
 /** All bullets (player + enemy) in one instanced draw call. */
 export class BulletPool {
   readonly mesh: THREE.InstancedMesh;
@@ -34,6 +102,9 @@ export class BulletPool {
   readonly trailMesh: THREE.InstancedMesh;
   readonly laserMesh: THREE.InstancedMesh;
   readonly mineMesh: THREE.InstancedMesh;
+  readonly railMesh: THREE.InstancedMesh;
+  readonly torpedoMesh: THREE.InstancedMesh;
+  readonly shockwaveMesh: THREE.InstancedMesh;
 
   constructor(scene: THREE.Scene) {
     const geo = new THREE.SphereGeometry(1, 8, 6);
@@ -45,7 +116,20 @@ export class BulletPool {
 
     // Rockets get their own solid, velocity-aligned body and trail pools so
     // their extra instances never displace ordinary bullets or waves.
-    const rocketGeo = new THREE.ConeGeometry(0.22, 1, 8);
+    // A lathed nose / casing / nozzle profile reads as a manufactured missile
+    // even at gameplay scale. The old cone silhouette looked like another
+    // energy pellet once it was viewed from above.
+    const rocketGeo = new THREE.LatheGeometry(
+      [
+        new THREE.Vector2(0, 0.62),
+        new THREE.Vector2(0.16, 0.35),
+        new THREE.Vector2(0.18, -0.28),
+        new THREE.Vector2(0.24, -0.4),
+        new THREE.Vector2(0.12, -0.48),
+        new THREE.Vector2(0.1, -0.58),
+      ],
+      10,
+    );
     const rocketMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       roughness: 0.55,
@@ -85,8 +169,9 @@ export class BulletPool {
     this.laserMesh.frustumCulled = false;
     scene.add(this.laserMesh);
 
-    // Mines: elongated bomb casings, not energy balls.
-    const mineGeo = new THREE.CylinderGeometry(1, 1, 1, 10);
+    // Mines use a faceted, rotating naval-mine silhouette. Their pulse is a
+    // scale cue for the fuse, never a misleading forward-motion cue.
+    const mineGeo = new THREE.OctahedronGeometry(1, 0);
     const mineMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       roughness: 0.35,
@@ -96,6 +181,50 @@ export class BulletPool {
     this.mineMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.mineMesh.frustumCulled = false;
     scene.add(this.mineMesh);
+
+    // Rail rounds are long, cold metallic slugs, deliberately opaque and
+    // unlike the additive glow of a laser pulse.
+    const railGeo = new THREE.CylinderGeometry(0.16, 0.16, 1, 6);
+    const railMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      emissive: 0x132b30,
+      emissiveIntensity: 0.7,
+      roughness: 0.24,
+      metalness: 0.9,
+    });
+    this.railMesh = new THREE.InstancedMesh(railGeo, railMat, RAIL_CAP);
+    this.railMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.railMesh.frustumCulled = false;
+    scene.add(this.railMesh);
+
+    // Wisps are slow energy torpedoes: a wide capsule with a breathing core,
+    // not the same sphere used for ordinary cannon fire.
+    const torpedoGeo = new THREE.CapsuleGeometry(0.28, 0.75, 4, 8);
+    const torpedoMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.82,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    this.torpedoMesh = new THREE.InstancedMesh(torpedoGeo, torpedoMat, TORPEDO_CAP);
+    this.torpedoMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.torpedoMesh.frustumCulled = false;
+    scene.add(this.torpedoMesh);
+
+    // Shockwaves are hollow danger fronts. Radius is an instanced attribute
+    // while band width is a shared world-space uniform, so expansion never
+    // turns the safe center into a filled hazard or fattens the front.
+    this.shockwaveMesh = new THREE.InstancedMesh(
+      shockwaveGeometry(),
+      shockwaveMaterial(),
+      SHOCKWAVE_CAP,
+    );
+    this.shockwaveMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.shockwaveMesh.frustumCulled = false;
+    this.shockwaveMesh.count = 0;
+    scene.add(this.shockwaveMesh);
   }
 
   /**
@@ -110,6 +239,15 @@ export class BulletPool {
     let trailIndex = 0;
     let laserIndex = 0;
     let mineIndex = 0;
+    let railIndex = 0;
+    let torpedoIndex = 0;
+    let shockwaveIndex = 0;
+    const shockwaveRadii = this.shockwaveMesh.geometry.getAttribute(
+      'instanceRadius',
+    ) as THREE.InstancedBufferAttribute;
+    const shockwaveColors = this.shockwaveMesh.geometry.getAttribute(
+      'instanceBandColor',
+    ) as THREE.InstancedBufferAttribute;
     const behavior = (b: Bullet): string => content.weapons.get(b.weaponId)?.behavior ?? 'standard';
 
     const putWave = (b: Bullet, bx: number, bz: number): void => {
@@ -168,28 +306,61 @@ export class BulletPool {
       laserIndex++;
     };
 
-    // Bomb casing along the velocity, pulsing as it arms.
+    // Faceted mine rotates in place and pulses as it arms.
     const putMine = (b: Bullet, bx: number, bz: number): void => {
       if (mineIndex >= MINE_CAP) return;
-      const speed = Math.hypot(b.vx, b.vz);
-      const dx = speed > 0.0001 ? b.vx / speed : 0;
-      const dz = speed > 0.0001 ? b.vz / speed : -1;
-      _direction.set(dx, 0, dz);
-      _q.setFromUnitVectors(_up, _direction);
       _v.set(bx, BULLET_Y, bz);
       const pulse = 0.85 + 0.15 * Math.sin(t * 9 + bx * 2.3);
-      _s.set(b.size * 0.75 * pulse, b.size * 2.6, b.size * 0.75 * pulse);
+      _q.setFromEuler(_e.set(t * 0.9, t * 1.7 + bx, t * 0.6));
+      _s.setScalar(b.size * 1.35 * pulse);
       _m.compose(_v, _q, _s);
       this.mineMesh.setMatrixAt(mineIndex, _m);
       this.mineMesh.setColorAt(mineIndex, _c.set(b.color));
       mineIndex++;
     };
 
+    const putRail = (b: Bullet, bx: number, bz: number): void => {
+      if (railIndex >= RAIL_CAP) return;
+      const speed = Math.hypot(b.vx, b.vz);
+      _direction.set(speed > 0.0001 ? b.vx / speed : 0, 0, speed > 0.0001 ? b.vz / speed : -1);
+      _q.setFromUnitVectors(_up, _direction);
+      _v.set(bx, BULLET_Y, bz);
+      _s.set(b.size * 1.7, 3.8, b.size * 1.7);
+      _m.compose(_v, _q, _s);
+      this.railMesh.setMatrixAt(railIndex, _m);
+      this.railMesh.setColorAt(railIndex, _c.set(b.color));
+      railIndex++;
+    };
+
+    const putTorpedo = (b: Bullet, bx: number, bz: number): void => {
+      if (torpedoIndex >= TORPEDO_CAP) return;
+      const speed = Math.hypot(b.vx, b.vz);
+      _direction.set(speed > 0.0001 ? b.vx / speed : 0, 0, speed > 0.0001 ? b.vz / speed : -1);
+      _q.setFromUnitVectors(_up, _direction);
+      const fade = Math.min(1, b.life * 2.2);
+      const pulse = (0.82 + 0.16 * Math.sin(t * 15 + bx)) * (0.3 + 0.7 * fade);
+      _v.set(bx, BULLET_Y, bz);
+      _s.set(b.size * 2.3 * pulse, b.size * 3.8, b.size * 2.3 * pulse);
+      _m.compose(_v, _q, _s);
+      this.torpedoMesh.setMatrixAt(torpedoIndex, _m);
+      this.torpedoMesh.setColorAt(torpedoIndex, _c.set(b.color));
+      torpedoIndex++;
+    };
+
     const put = (b: Bullet): void => {
       const beh = behavior(b);
       const bx = interpPos(b.px, b.x, alpha);
       const bz = interpPos(b.pz, b.z, alpha);
-      if (b.weaponId === 'rocket' || b.weaponId === 'incinerator') {
+      const weapon = content.weapons.get(b.weaponId);
+      if (b.weaponId === 'railgun') {
+        putRail(b, bx, bz);
+        return;
+      }
+      if (beh === 'torpedo') {
+        putTorpedo(b, bx, bz);
+        return;
+      }
+      if (weapon?.kind === 'missile' || b.weaponId === 'rocket' || b.weaponId === 'incinerator') {
         putRocket(b, bx, bz);
         return;
       }
@@ -198,15 +369,16 @@ export class BulletPool {
         return;
       }
       if (beh === 'shockwave') {
-        if (i >= BULLET_CAP) return;
-        _v.set(bx, 0.15, bz);
-        _m.compose(_v, _q.identity(), _s.set(b.size, 0.12, b.size));
-        this.mesh.setMatrixAt(i, _m);
-        this.mesh.setColorAt(i, _c.set(b.color));
-        i++;
+        if (shockwaveIndex >= SHOCKWAVE_CAP) return;
+        _m.makeTranslation(bx, 0, bz);
+        this.shockwaveMesh.setMatrixAt(shockwaveIndex, _m);
+        shockwaveRadii.setX(shockwaveIndex, b.size);
+        _c.set(b.color);
+        shockwaveColors.setXYZ(shockwaveIndex, _c.r, _c.g, _c.b);
+        shockwaveIndex++;
         return;
       }
-      if (content.weapons.get(b.weaponId)?.kind === 'laser') {
+      if (weapon?.kind === 'laser') {
         putLaser(b, bx, bz);
         return;
       }
@@ -216,10 +388,7 @@ export class BulletPool {
       }
       if (i >= BULLET_CAP) return;
       let scale = b.size * 1.6;
-      if (beh === 'torpedo') {
-        const fade = Math.min(1, b.life * 2.2); // vanish at end of flight
-        scale *= (0.82 + 0.22 * Math.sin(t * 15)) * (0.3 + 0.7 * fade);
-      } else if (beh === 'bomb') {
+      if (beh === 'bomb') {
         scale *= 1.08 + 0.12 * Math.sin(t * 12 + bx * 2); // armed fuse pulse
       }
       _v.set(bx, BULLET_Y, bz);
@@ -253,16 +422,32 @@ export class BulletPool {
       _m.compose(_v.set(0, -999, 0), _q.identity(), _s);
       this.mineMesh.setMatrixAt(mineIndex, _m);
     }
+    for (; railIndex < RAIL_CAP; railIndex++) {
+      _m.compose(_v.set(0, -999, 0), _q.identity(), _s);
+      this.railMesh.setMatrixAt(railIndex, _m);
+    }
+    for (; torpedoIndex < TORPEDO_CAP; torpedoIndex++) {
+      _m.compose(_v.set(0, -999, 0), _q.identity(), _s);
+      this.torpedoMesh.setMatrixAt(torpedoIndex, _m);
+    }
     this.mesh.instanceMatrix.needsUpdate = true;
     this.rocketMesh.instanceMatrix.needsUpdate = true;
     this.trailMesh.instanceMatrix.needsUpdate = true;
     this.laserMesh.instanceMatrix.needsUpdate = true;
     this.mineMesh.instanceMatrix.needsUpdate = true;
+    this.railMesh.instanceMatrix.needsUpdate = true;
+    this.torpedoMesh.instanceMatrix.needsUpdate = true;
+    this.shockwaveMesh.count = shockwaveIndex;
+    this.shockwaveMesh.instanceMatrix.needsUpdate = true;
+    shockwaveRadii.needsUpdate = true;
+    shockwaveColors.needsUpdate = true;
     if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
     if (this.rocketMesh.instanceColor) this.rocketMesh.instanceColor.needsUpdate = true;
     if (this.trailMesh.instanceColor) this.trailMesh.instanceColor.needsUpdate = true;
     if (this.laserMesh.instanceColor) this.laserMesh.instanceColor.needsUpdate = true;
     if (this.mineMesh.instanceColor) this.mineMesh.instanceColor.needsUpdate = true;
+    if (this.railMesh.instanceColor) this.railMesh.instanceColor.needsUpdate = true;
+    if (this.torpedoMesh.instanceColor) this.torpedoMesh.instanceColor.needsUpdate = true;
   }
 }
 

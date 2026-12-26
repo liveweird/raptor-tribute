@@ -5,7 +5,7 @@
 import { clamp, damp } from '../core/math';
 import { content } from '../content/registry';
 import { damageBoss, damageEnemyPart, damageProp, hurtPlayer } from './damage';
-import { moveBoss, movePatterned, nearestPlayerAngle } from './movement';
+import { bossIsTransitioning, moveBoss, movePatterned, nearestPlayerAngle } from './movement';
 import { rechargeShield } from './shields';
 import { spawnRing, spawnVolley } from './weapons';
 import type { BossPhase, Weapon } from '../content/schemas';
@@ -34,6 +34,7 @@ import {
   FROST_TICK,
   PHASE_INVULN,
   POISON_TICK,
+  shieldCap,
   SPEED_MULT,
 } from './world';
 
@@ -61,6 +62,9 @@ export function stepPlayers(world: World, dt: number, inputs: Record<string, Inp
   for (const p of world.players) {
     if (!p.alive) continue;
     const inp = inputs[p.id] ?? NO_INPUT;
+    // Sample before timers tick so a six-second effect contributes exactly
+    // six seconds of simulation, including its final step.
+    const prismActive = p.rayT > 0;
     let ix = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
     let iz = (inp.down ? 1 : 0) - (inp.up ? 1 : 0);
     const len = Math.hypot(ix, iz);
@@ -89,6 +93,8 @@ export function stepPlayers(world: World, dt: number, inputs: Record<string, Inp
     p.flash = Math.max(0, p.flash - dt);
     p.shieldT = Math.max(0, p.shieldT - dt);
     p.shieldBoostT = Math.max(0, p.shieldBoostT - dt);
+    // Temporary overcharge cannot leak into persisted shield state.
+    p.shield = Math.min(p.shield, shieldCap(p));
     p.magnetT = Math.max(0, p.magnetT - dt);
     p.hyperT = Math.max(0, p.hyperT - dt);
     p.bountyT = Math.max(0, p.bountyT - dt);
@@ -128,6 +134,8 @@ export function stepPlayers(world: World, dt: number, inputs: Record<string, Inp
     // Beams use their own energy and lockout state instead of projectile
     // cooldowns. Alt fire overruns every gun in its own flavour.
     p.beam = null;
+    p.beamTick += dt;
+    const beamDamageTick = p.beamTick + Number.EPSILON >= BEAM_TICK;
     const activeBeams = new Set<string>();
     for (const wid of p.weapons) {
       const weapon = content.weapons.get(wid);
@@ -135,11 +143,16 @@ export function stepPlayers(world: World, dt: number, inputs: Record<string, Inp
       const alt = p.altActive ? weapon.alt : undefined;
       const altRate = alt?.rate ?? (p.altActive ? ALT_FIRE_RATE : 1);
       if (weapon.kind === 'beam') {
+        // Prism owns the ray corridor while active: it bypasses normal
+        // energy/lockout without stacking a duplicate equipped ray.
+        if (weapon.id === 'ray' && prismActive) continue;
         const widthMult = alt?.size ?? (p.altActive ? ALT_BEAM_WIDEN : 1);
         const halfWidth = weapon.size * widthMult;
-        if (stepBeam(world, p, weapon, dt, halfWidth)) {
+        if (stepBeam(world, p, weapon, dt, { halfWidth, rateMult: altRate, beamDamageTick })) {
           activeBeams.add(wid);
-          p.beam ??= { color: weapon.color, halfWidth };
+          if (!p.beam || halfWidth > p.beam.halfWidth) {
+            p.beam = { color: weapon.color, halfWidth };
+          }
         }
         continue;
       }
@@ -170,24 +183,32 @@ export function stepPlayers(world: World, dt: number, inputs: Record<string, Inp
         1 / (weapon.fireRate * p.stats.fireRateMult * altRate * (p.hyperT > 0 ? 2 : 1));
     }
 
-    // Prism Lance power-up: a temporary sustained corridor while it burns.
-    // Do not drain or damage twice when the same beam is already equipped.
-    if (p.rayT > 0) {
+    // Prism Lance: an unconditional six-second corridor. It neither consumes
+    // the equipped ray's energy nor observes its lockout, and it replaces
+    // (rather than doubles) that ray when already carried.
+    if (prismActive) {
       const ray = content.weapons.get('ray');
-      if (ray && !activeBeams.has(ray.id) && stepBeam(world, p, ray, dt, ray.size)) {
-        activeBeams.add(ray.id);
-        p.beam ??= { color: ray.color, halfWidth: ray.size };
+      if (ray) {
+        const halfWidth = ray.size * (p.altActive ? (ray.alt?.size ?? ALT_BEAM_WIDEN) : 1);
+        const rateMult = p.altActive ? (ray.alt?.rate ?? ALT_FIRE_RATE) : 1;
+        if (stepBeam(world, p, ray, dt, { prism: true, halfWidth, rateMult, beamDamageTick })) {
+          if (!p.beam || halfWidth > p.beam.halfWidth) {
+            p.beam = { color: ray.color, halfWidth };
+          }
+        }
       }
     }
 
-    // Energy recharges only while a beam is not cutting. This also refills
-    // beams carried by a seat but not currently equipped.
+    // Recharge tanks that aren't supplying a corridor. Prism has its own
+    // power source, so a carried ray can recover while the pickup is active.
     for (const weapon of content.weapons.values()) {
       if (weapon.kind !== 'beam' || activeBeams.has(weapon.id) || weapon.energy <= 0) continue;
       const current = p.beamEnergy[weapon.id] ?? weapon.energy;
       p.beamEnergy[weapon.id] = Math.min(weapon.energy, current + weapon.energyRegen * dt);
     }
-    if (activeBeams.size === 0) p.beamTick = 0;
+    // Sharing a cadence does not let a second beam advance the same clock.
+    if (!p.beam) p.beamTick = 0;
+    else if (beamDamageTick) p.beamTick = Math.max(0, p.beamTick - BEAM_TICK);
 
     // Companion drones: periodic homing salvos from orbit.
     if (p.stats.companions > 0) {
@@ -216,7 +237,7 @@ export function stepPlayers(world: World, dt: number, inputs: Record<string, Inp
 
     // Aegis pool: regen resumes after a quiet period. The regenerating
     // energy shield power-up grants a temporary 30-point pool at 10/s.
-    const shieldMaxEff = p.shieldBoostT > 0 ? Math.max(p.stats.shieldMax, 30) : p.stats.shieldMax;
+    const shieldMaxEff = shieldCap(p);
     if (shieldMaxEff > 0) {
       p.shieldDelay = Math.max(0, p.shieldDelay - dt);
       if (p.shieldDelay <= 0 && p.shield < shieldMaxEff) {
@@ -258,23 +279,25 @@ function stepBeam(
   p: PlayerEntity,
   weapon: Weapon,
   dt: number,
-  halfWidth = weapon.size,
+  options: { halfWidth: number; rateMult: number; beamDamageTick: boolean; prism?: boolean },
 ): boolean {
-  if ((p.beamCooldowns[weapon.id] ?? 0) > 0) return false;
+  const { halfWidth, rateMult, beamDamageTick, prism = false } = options;
+  if (!prism && (p.beamCooldowns[weapon.id] ?? 0) > 0) return false;
   const energy = p.beamEnergy[weapon.id] ?? weapon.energy;
-  if (weapon.energy > 0 && energy <= 0) {
+  if (!prism && weapon.energy > 0 && energy <= 0) {
     p.beamCooldowns[weapon.id] = weapon.cooldown;
     return false;
   }
-  if (weapon.energy > 0) {
+  if (!prism && weapon.energy > 0) {
     p.beamEnergy[weapon.id] = Math.max(0, energy - weapon.energyDrain * dt);
     if (p.beamEnergy[weapon.id] === 0) p.beamCooldowns[weapon.id] = weapon.cooldown;
   }
 
-  p.beamTick += dt;
-  if (p.beamTick < BEAM_TICK) return true;
-  p.beamTick -= BEAM_TICK;
-  const chunk = weapon.damage * BEAM_TICK * p.stats.damageMult;
+  if (!beamDamageTick) return true;
+  // `damage` is authored as DPS. Fire-rate effects multiply output once;
+  // energy remains an authored per-second drain and is never rate-scaled.
+  const outputRate = p.stats.fireRateMult * rateMult * (p.hyperT > 0 ? 2 : 1);
+  const chunk = weapon.damage * BEAM_TICK * p.stats.damageMult * outputRate;
   const shieldPierce = weapon.shieldPierce + p.stats.shieldPierce;
   const half = halfWidth;
   for (const e of world.enemies) {
@@ -329,9 +352,12 @@ export function applyPowerUpOnPickup(world: World, p: PlayerEntity, id: string):
       detonateBomb(world, p);
       break;
     case 'emp': {
-      // Screen-clearing shockwave: enemy fire vaporizes into score gems.
-      const cleared = world.eBullets.length;
-      for (const b of world.eBullets) b.dead = true;
+      let cleared = 0;
+      for (const b of world.eBullets) {
+        if (b.dead) continue;
+        b.dead = true;
+        cleared++;
+      }
       world.run.score += cleared * 25;
       world.hitStop = Math.max(world.hitStop, 0.2);
       break;
@@ -497,9 +523,8 @@ interface BurstState {
 }
 
 /**
- * Burst cadence: a queued burst fires on `BURST_GAP`; a fresh cycle waits
- * for `fireTimer` (and `ready`, e.g. on-screen) then queues `burst - 1`
- * follow-ups. A held volley leaves every timer untouched.
+ * A fresh cycle waits for `fireTimer`, then queues `burst - 1`
+ * follow-ups at `BURST_GAP`. Leaving the field cancels any follow-ups.
  */
 function stepBurst(
   world: World,
@@ -510,6 +535,11 @@ function stepBurst(
   fire: () => boolean,
   ready = true,
 ): void {
+  if (!ready) {
+    shooter.burstQueue = 0;
+    shooter.fireTimer = Math.max(0, shooter.fireTimer - dt);
+    return;
+  }
   if (shooter.burstQueue > 0) {
     shooter.burstTimer -= dt;
     if (shooter.burstTimer <= 0 && fire()) {
@@ -518,12 +548,16 @@ function stepBurst(
     }
   } else {
     shooter.fireTimer -= dt;
-    if (shooter.fireTimer <= 0 && ready && fire()) {
+    if (shooter.fireTimer <= 0 && fire()) {
       shooter.burstQueue = burst - 1;
       shooter.burstTimer = BURST_GAP;
       shooter.fireTimer = 1 / (fireRate * world.difficulty.fireRate);
     }
   }
+}
+
+function canAttackFrom(bounds: World['bounds'], x: number, z: number): boolean {
+  return x >= bounds.minX && x <= bounds.maxX && z >= bounds.minZ && z <= bounds.maxZ;
 }
 
 export function stepEnemies(world: World, dt: number): void {
@@ -572,6 +606,7 @@ export function stepEnemies(world: World, dt: number): void {
         }
       }
     }
+    if (e.hp <= 0) continue;
     // Movement: cryo freeze holds it — pattern clock and all — dead
     // engines slow the mob, a dead radar makes it wander erratically.
     if (e.freezeT > 0) {
@@ -584,11 +619,22 @@ export function stepEnemies(world: World, dt: number): void {
       }
     } else {
       e.t += dt;
-      movePatterned(e, e.def.pattern, mobSpeed(e) * world.difficulty.speed, dt, world);
+      if (movePatterned(e, e.def.pattern, mobSpeed(e) * world.difficulty.speed, dt, world)) {
+        e.dead = true;
+        continue;
+      }
       if (e.segments.some((s) => s.def.role === 'radar' && s.dead)) {
         e.x += world.rng.range(-1, 1) * ERRATIC_JITTER * dt;
         e.z += world.rng.range(-1, 1) * ERRATIC_JITTER * dt;
       }
+    }
+    const onField = canAttackFrom(b, e.x, e.z);
+    if (!onField && e.laserPhase !== 0) {
+      // Re-entry always requires a fresh warning before the corridor can hurt.
+      e.laserPhase = 0;
+      e.laserT = 0;
+      e.laserTick = 0;
+      e.fireTimer = 1 / (e.def.fireRate ?? 0.35);
     }
     if (e.freezeT > 0) {
       // Frozen: no movement (above) and no firing, segmented or not.
@@ -622,17 +668,16 @@ export function stepEnemies(world: World, dt: number): void {
       const weapon = content.weapons.get(e.def.weapon);
       e.spiralAngle += e.def.spiral.spin * dt;
       e.spiralTimer -= dt;
-      if (weapon && e.spiralTimer <= 0 && e.z > b.minZ - 1 && e.z < b.maxZ) {
+      if (weapon && e.spiralTimer <= 0 && onField) {
         spawnRing(world, e.x, e.z, e.def.spiral.arms, e.spiralAngle, weapon, 'enemy');
         e.spiralTimer = 1 / (e.def.fireRate * world.difficulty.fireRate);
       }
     } else if (e.def.laser && e.def.weapon) {
       // Telegraphed laser: warning line locks, then a deadly corridor.
       const weapon = content.weapons.get(e.def.weapon);
-      const onScreen = e.z > b.minZ - 1 && e.z < b.maxZ;
       if (e.laserPhase === 0) {
         e.fireTimer -= dt;
-        if (weapon && onScreen && e.fireTimer <= 0) {
+        if (weapon && onField && e.fireTimer <= 0) {
           e.laserPhase = 1;
           e.laserT = e.def.laser.warn;
         }
@@ -675,7 +720,7 @@ export function stepEnemies(world: World, dt: number): void {
         e.def.burst,
         e.def.fireRate,
         () => fireEnemyVolley(world, e),
-        e.z > b.minZ - 1 && e.z < b.maxZ,
+        onField,
       );
     }
     if (e.z > b.maxZ + 6) e.dead = true; // escaped past the player
@@ -707,7 +752,7 @@ function stepSegments(world: World, e: EnemyEntity, dt: number): void {
     s.z = e.z - dirZ * s.dist;
     if (s.def.role === 'gun' && s.def.weapon && s.def.fireRate) {
       s.fireTimer -= dt;
-      if (s.fireTimer <= 0) {
+      if (s.fireTimer <= 0 && canAttackFrom(world.bounds, s.x, s.z)) {
         const weapon = content.weapons.get(s.def.weapon);
         // Cloaked: the pod keeps its volley loaded instead of firing wide.
         if (weapon && fireAimedVolley(world, s.x, s.z, 0, weapon, true)) {
@@ -731,35 +776,40 @@ export function stepBoss(world: World, dt: number): void {
   // A frozen boss stays active but slows its pattern clock and firing
   // cadence instead of stopping outright.
   const cryoSlow = boss.freezeT > 0;
-  const frozen = boss.freezeT > 0 && !cryoSlow;
   if (boss.freezeT > 0) boss.freezeT = Math.max(0, boss.freezeT - dt);
   const bossDt = cryoSlow ? dt * BOSS_SLOW_MULT : dt;
   boss.t += bossDt;
   boss.flash = Math.max(0, boss.flash - dt);
-  boss.armor = Math.max(0, boss.armor - dt);
+  boss.armor = Math.max(0, boss.armor - bossDt);
   rechargeShield(boss, dt);
 
   // Resolve phase transitions before movement and firing so this tick uses
   // one consistent phase for both.
   const frac = boss.hp / boss.maxHp;
+  const previousPhase = boss.phaseIndex;
   while (boss.phaseIndex + 1 < boss.def.phases.length) {
     const next = boss.def.phases[boss.phaseIndex + 1];
     if (!next || frac > next.at) break;
     boss.phaseIndex++;
+  }
+  if (boss.phaseIndex !== previousPhase) {
+    boss.transitionFromX = boss.x;
+    boss.transitionFromZ = boss.z;
+    boss.phaseT = 0;
     boss.burstQueue = 0;
-    boss.fireTimer = Math.min(boss.fireTimer, 0.5); // breathing room between phases
+    boss.burstTimer = 0;
+    boss.fireTimer = 0.5; // a fresh windup begins after the reposition
     boss.armor = PHASE_INVULN; // brief ricochet-only window while the phase settles
     world.events.push({ t: 'bossPhase', index: boss.phaseIndex, x: boss.x, z: boss.z });
     world.hitStop = Math.max(world.hitStop, 0.22);
+  } else {
+    boss.phaseT += bossDt;
   }
   const phase = boss.def.phases[boss.phaseIndex];
   if (!phase) return;
 
-  if (!frozen) moveBoss(boss, phase.pattern);
-
-  // Guns: bursts + optional radial rings. A frozen boss holds its fire;
-  // a Cryo-slowed boss keeps firing at the reduced cadence.
-  if (frozen) return;
+  moveBoss(boss, phase.pattern);
+  if (bossIsTransitioning(boss) || boss.armor > 0) return;
   const weapon = content.weapons.get(phase.weapon);
   if (!weapon) return;
   stepBurst(world, boss, bossDt, phase.burst, phase.fireRate, () =>

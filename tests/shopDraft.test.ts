@@ -9,7 +9,7 @@ import {
 } from '../src/game/shopDraft';
 import type { GameState } from '../src/game/types';
 import type { OnlineAction } from '../src/game/online';
-import type { World } from '../src/sim/world';
+import { addPlayer, type World } from '../src/sim/world';
 import { freshWorld } from './helpers';
 
 type Fx = { [K in keyof ShopDraftEffects]: ReturnType<typeof fxFn> };
@@ -54,6 +54,19 @@ describe('buyUpgrade', () => {
     const index = content.allUpgrades.findIndex((u) => u.id === 'w_scatter');
     expect(buyUpgrade(world, index, effects())).toBe(true);
     expect(world.run.unlockedWeapons).toContain('scatter');
+  });
+
+  it('can pay for a shared upgrade with credits from both seats', () => {
+    const world = freshWorld();
+    const p2 = addPlayer(world, 'p2', 'engineering');
+    const index = content.allUpgrades.findIndex((u) => u.id === 'armor');
+    world.players[0]!.credits = 60;
+    p2.credits = 120;
+
+    expect(buyUpgrade(world, index, effects())).toBe(true);
+    expect(world.players.map((p) => p.credits)).toEqual([0, 30]);
+    expect(world.run.upgradeLevels.armor).toBe(1);
+    expect(p2.maxHull).toBe(p2.ship.hull + 25);
   });
 
   it('rejects out-of-range indexes without feedback', () => {

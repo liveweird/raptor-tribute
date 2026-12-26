@@ -227,6 +227,57 @@ describe('InputManager keyboard', () => {
     expect(input.confirm()).toBe(false);
   });
 
+  it('maps every flight-deck action to practical gamepad controls', () => {
+    const pads = [pad()];
+    const { input } = setup(pads);
+    input.pollPads();
+    const press = (button: number): void => {
+      pads[0] = pad([0, 0], [button]);
+      input.pollPads();
+    };
+    const release = (): void => {
+      pads[0] = pad();
+      input.pollPads();
+    };
+
+    press(PAD_BUTTONS.titleDifficultyPrev[0]);
+    expect(input.arrow()).toBe(-1);
+    release();
+    press(PAD_BUTTONS.titleDifficultyNext[0]);
+    expect(input.arrow()).toBe(1);
+    release();
+    press(PAD_BUTTONS.titleHullPrev[0]);
+    expect(input.hullDirection()).toBe(-1);
+    release();
+    press(PAD_BUTTONS.titleHullNext[0]);
+    expect(input.hullDirection()).toBe(1);
+    release();
+    press(PAD_BUTTONS.titleChallenge[0]);
+    expect(input.challengeToggle()).toBe(true);
+    release();
+    press(PAD_BUTTONS.titleCoop[0]);
+    expect(input.coopToggle()).toBe(true);
+    release();
+    press(PAD_BUTTONS.titleShake[0]);
+    expect(input.shakeToggle()).toBe(true);
+    release();
+    press(PAD_BUTTONS.titleFlash[0]);
+    expect(input.flashToggle()).toBe(true);
+    release();
+    press(PAD_BUTTONS.lobby[0]);
+    expect(input.online()).toBe(true);
+    expect(input.onlineBack()).toBe(false); // the opening press cannot also close the lobby
+    release();
+    press(PAD_BUTTONS.lobby[0]);
+    expect(input.onlineBack()).toBe(true);
+    release();
+    press(PAD_BUTTONS.lobbyHost[0]);
+    expect(input.onlineHost()).toBe(true);
+    release();
+    press(PAD_BUTTONS.confirm[0]);
+    expect(input.confirm()).toBe(true);
+  });
+
   it('shake and flash toggles are consume-once', () => {
     const { input, key } = setup();
     key('keydown', 'KeyH');

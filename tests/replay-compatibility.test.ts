@@ -107,7 +107,7 @@ describe('replay rules compatibility (current-only sunset)', () => {
     expect(result.world.rulesVersion).toBe(SIM_RULES_VERSION);
   });
 
-  it.each([0, 1, 2, 3, 4, 5, 6, 7, 8, 9])(
+  it.each(Array.from({ length: SIM_RULES_VERSION }, (_, version) => version))(
     'rejects traces recorded at superseded rules version %i',
     (rulesVersion) => {
       const { data } = recordBeamMission();
