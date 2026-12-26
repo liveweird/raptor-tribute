@@ -19,24 +19,15 @@
   overflow: hidden;
   color: var(--deck-ink);
   background:
-    linear-gradient(90deg, rgba(2, 8, 11, 0.58), rgba(2, 7, 10, 0.1) 60%, rgba(2, 7, 10, 0.7)),
-    linear-gradient(180deg, rgba(2, 7, 10, 0.12), rgba(2, 7, 10, 0.92)),
-    var(--menu-deck) center / cover no-repeat,
+    linear-gradient(90deg, rgba(2, 8, 11, 0.49), transparent 49%, rgba(2, 7, 10, 0.25)),
+    linear-gradient(180deg, transparent 38%, rgba(2, 7, 10, 0.66)),
+    var(--menu-backdrop) 44% center / cover no-repeat,
     radial-gradient(circle at 42% 34%, #20474e 0, #0b1c22 33%, #03090d 76%);
   font-family: Bahnschrift, 'DIN Alternate', 'Arial Narrow', var(--font-ui);
 }
 
 .screen.title::before {
-  inset: auto 0 42px;
-  height: 48%;
-  opacity: 0.22;
-  background-image:
-    linear-gradient(rgba(141, 197, 201, 0.22) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(141, 197, 201, 0.22) 1px, transparent 1px);
-  background-size: 64px 32px;
-  mask-image: linear-gradient(to top, black, transparent 88%);
-  transform: perspective(360px) rotateX(58deg) scale(1.7);
-  transform-origin: bottom;
+  display: none;
 }
 
 .screen.title::after {
@@ -51,36 +42,6 @@
 
 .screen.title > * {
   min-width: 0;
-}
-
-.deck-atmosphere {
-  position: absolute !important;
-  inset: 0;
-  z-index: 0 !important;
-  overflow: hidden;
-  pointer-events: none;
-}
-
-.deck-atmosphere span {
-  position: absolute;
-  top: -20%;
-  bottom: -20%;
-  width: 1px;
-  background: linear-gradient(transparent, rgba(167, 224, 228, 0.3), transparent);
-  transform: rotate(18deg);
-}
-
-.deck-atmosphere span:nth-child(1) {
-  left: 18%;
-}
-
-.deck-atmosphere span:nth-child(2) {
-  left: 72%;
-}
-
-.deck-atmosphere span:nth-child(3) {
-  left: 86%;
-  opacity: 0.35;
 }
 
 .deck-header {
@@ -135,19 +96,6 @@
   padding: clamp(22px, 3.2vw, 46px) clamp(22px, 3.6vw, 58px) 25px;
   overflow: hidden;
   border-right: 1px solid var(--deck-line);
-}
-
-.hangar-bay::after {
-  position: absolute;
-  right: 3%;
-  bottom: 10%;
-  width: 52%;
-  height: 19%;
-  content: '';
-  pointer-events: none;
-  border-radius: 50%;
-  background: rgba(82, 196, 209, 0.13);
-  filter: blur(26px);
 }
 
 .bay-copy {
@@ -639,6 +587,21 @@
 }
 
 @media (max-width: 620px) {
+  .screen.title {
+    background: #03090d;
+  }
+
+  .screen.title::before {
+    display: block;
+    inset: 38px 0 auto;
+    height: min(112vw, 65dvh);
+    opacity: 1;
+    background:
+      linear-gradient(90deg, rgba(2, 8, 11, 0.26), transparent 60%),
+      var(--menu-backdrop) 44% top / cover no-repeat;
+    mask-image: linear-gradient(black 68%, transparent);
+  }
+
   .deck-header {
     grid-template-columns: auto 1fr;
     min-height: 67px;

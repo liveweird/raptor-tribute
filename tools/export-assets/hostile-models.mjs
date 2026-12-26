@@ -438,7 +438,7 @@ function obelisk() {
 
 function rock() {
   const model = createModel('Iron asteroid');
-  const stone = surface('Asteroid stone', '#625a54', 0.05, 0.93);
+  const stone = tintedSurface('Asteroid stone', '#625a54', 0.05, 0.93, 0.08);
   const fracture = surface('Asteroid fractures', '#2a2827', 0.02, 1);
   const mineral = surface('Asteroid mineral', '#a87945', 0.52, 0.43, '#7b401f', 0.16);
   stone.flatShading = true;
@@ -493,7 +493,7 @@ function crag(width, height, length, phase, detail = 1) {
 
 function rockShard() {
   const model = createModel('Silicate shard');
-  const matrix = surface('Blue silicate matrix', '#48636b', 0.32, 0.74, '#14282d', 0.22);
+  const matrix = tintedSurface('Blue silicate matrix', '#48636b', 0.32, 0.74, 0.12);
   const quartz = surface('Weathered quartz planes', '#a8d1d1', 0.35, 0.29, '#3a676a', 0.22);
   const glass = surface('Sharp obsidian edges', '#2a414b', 0.58, 0.47, '#101e20', 0.14);
   model.add(matrix, crag(0.7, 0.58, 1, 0.4).rotateY(0.3));
@@ -505,7 +505,7 @@ function rockShard() {
 
 function rockBoulder() {
   const model = createModel('Fractured planetesimal');
-  const crust = surface('Weathered umber crust', '#817467', 0.05, 0.94);
+  const crust = tintedSurface('Weathered umber crust', '#817467', 0.05, 0.94, 0.08);
   const darkCrust = surface('Iron-rich lower crust', '#51413b', 0.15, 0.9);
   const strata = surface('Exposed ochre strata', '#bf8854', 0.18, 0.78);
   const crystals = surface('Pale ore inclusions', '#ddbc96', 0.48, 0.54, '#805132', 0.25);

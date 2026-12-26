@@ -145,10 +145,14 @@ drift behind two layers of animated stars. Surface textures scroll on the
 ground with mirrored edges. Preserve a quiet center when editing the
 space plates so the art stays behind the action.
 
-`menu-deck.webp` is the original ImageGen orbital hangar plate. The five
-transparent portraits in `public/art/ships/` are orthographic renders of
-the shipped GLBs with studio lighting. Each portrait uses the ship's
-mesh key as its filename.
+`src/render/debris.ts` sets three rock colors per biome. The palette
+colors the main stone surfaces on the GLBs and procedural models.
+Fractures, quartz, strata, and mineral inclusions retain their own colors.
+
+`menu-orbit.webp` is an original ImageGen exterior view of a distant
+orbital station above a planet. The five transparent portraits in
+`public/art/ships/` are orthographic renders of the shipped GLBs with
+studio lighting. Each portrait uses the ship's mesh key as its filename.
 
 ## Troubleshooting
 

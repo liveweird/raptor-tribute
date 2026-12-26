@@ -48,13 +48,12 @@ export class Screens {
     this.title = document.createElement('div');
     this.title.className = 'screen title';
     this.title.style.setProperty(
-      '--menu-deck',
-      `url('${import.meta.env.BASE_URL}art/menu-deck.webp')`,
+      '--menu-backdrop',
+      `url('${import.meta.env.BASE_URL}art/menu-orbit.webp')`,
     );
     this.title.tabIndex = -1;
     this.title.setAttribute('aria-label', 'Raptor Tribute');
     this.title.innerHTML = `
-      <div class="deck-atmosphere" aria-hidden="true"><span></span><span></span><span></span></div>
       <header class="deck-header">
         <div class="deck-mark"><span>RT</span></div>
         <div>

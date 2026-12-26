@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { content } from '../content/registry';
 import { interpPos } from '../core/math';
 import type { World } from '../sim/world';
+import { currentBiomeId, debrisColorFor } from './debris';
 import { GltfModelCache } from './gltf';
 import { PickupMarkers, pickupStyle } from './pickups';
 import { buildActorVisual, yawForAngle, type ActorVisual } from './ships';
@@ -209,6 +210,7 @@ export class ActorView {
   sync(world: World, dt: number, alpha = 1): void {
     this.t += dt;
     const seen = new Set<number>();
+    const biomeId = currentBiomeId(world.run.missionIndex);
 
     // Players: face up-field, bank into strafe, blink while invulnerable.
     for (const [i, p] of world.players.entries()) {
@@ -359,7 +361,7 @@ export class ActorView {
     track(
       world.props.filter((p) => !p.dead),
       (p) => p.def.mesh,
-      (p) => p.def.color,
+      (p) => debrisColorFor(biomeId, p.def),
       (p) => interpPos(p.px, p.x, alpha),
       (p) => interpPos(p.pz, p.z, alpha),
       () => 0,
