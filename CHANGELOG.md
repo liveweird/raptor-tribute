@@ -6,6 +6,24 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-26
+
+### Added
+
+- Aegis Array closes Ring Run with two destructible laser emitters. Cinder
+  Forge closes Ember Stride with independent Cluster and Firework bomb bays.
+- Shield Tenders protect nearby escorts, Pincer Fighters telegraph mirrored
+  dives, and Debris Tugs pull live rocks into the flight path.
+- Eight new spacecraft and hardpoint models, including visible shield links,
+  tractor tethers, and Pincer warning lanes.
+
+### Changed
+
+- Ring Run and Ember Stride have new wave lineups with final waves scheduled
+  at 81 and 84 seconds. Smaller encounters introduce the new enemies before
+  they combine with heavier formations.
+- Simulation rules advanced to 15. Earlier replay traces are incompatible.
+
 ## [1.3.0] - 2026-12-26
 
 ### Added
