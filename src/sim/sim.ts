@@ -4,8 +4,10 @@
  * calls it from a fixed-timestep accumulator; tests call it directly.
  */
 import { collide } from './collision';
+import { syncBossModules } from './boss-modules';
 import { cullWorld, stepBullets } from './bullets';
 import { stepPickups } from './loot';
+import { stepDebrisTugs, updateEscortShields } from './encounter-enemies';
 import { directorUpdate, releasePendingLaunches, stepProps } from './director';
 import { stepBoss, stepCombo, stepEnemies, stepPlayers, stepPropCollisions } from './systems';
 import type { InputState, World } from './world';
@@ -69,11 +71,17 @@ export function stepSim(
   snapshotPrev(world);
   world.time += dt;
   directorUpdate(world, dt);
+  // Hardpoints must be in place before player beams and projectiles resolve.
+  syncBossModules(world);
   stepProps(world, dt);
+  stepDebrisTugs(world, dt);
+  updateEscortShields(world);
   stepPlayers(world, dt, inputs);
   stepPropCollisions(world);
   stepEnemies(world, dt);
   stepBoss(world, dt);
+  // Boss movement and phase changes apply to this tick's collision pass.
+  syncBossModules(world);
   stepBullets(world, dt);
   collide(world);
   // Hangar launches are queued by damage and spawned only after every

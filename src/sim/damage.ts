@@ -4,6 +4,8 @@
  * detonations.ts; bullet lifecycle in bullets.ts.
  */
 import { grantXp } from './drafts';
+import { removeBossModules } from './boss-modules';
+import { releaseEscortShields } from './encounter-enemies';
 import { absorbShield, resolveShieldDamage, type DamageProfile } from './shields';
 import { dropLoot, spawnPickup } from './loot';
 import type {
@@ -100,6 +102,18 @@ export function damageEnemy(
 
 export function killEnemy(world: World, e: EnemyEntity): void {
   e.dead = true;
+  if (e.def.id === 'shield_tender') releaseEscortShields(world, e.id);
+  if (e.bossParentId !== undefined) {
+    world.events.push({
+      t: 'kill',
+      x: e.x,
+      z: e.z,
+      kind: 'enemy',
+      color: e.def.color,
+      scale: e.def.radius,
+    });
+    return;
+  }
   // Kill chain: kills inside the window stack the score multiplier.
   world.run.comboCount = world.run.comboT > 0 ? world.run.comboCount + 1 : 1;
   world.run.comboT = COMBO_WINDOW;
@@ -241,6 +255,7 @@ export function damageBoss(
   boss.flash = 0.1;
   if (boss.hp > 0) return damage;
   boss.dead = true;
+  removeBossModules(world, boss.id);
   world.run.score += Math.round(boss.def.score * world.challenge.score);
   world.events.push({ t: 'bossDown', x: boss.x, z: boss.z });
   world.events.push({

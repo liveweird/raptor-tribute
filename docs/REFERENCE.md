@@ -42,25 +42,45 @@ Mines travel less than their launch speed suggests because they slow to a hover.
 ### How often enemies use them
 
 The following are authored placements across all nine missions. Body counts are
-scheduled enemy spawns before difficulty and live spawn caps. Mounts count
-individual segment guns on those spawns. Boss phases count distinct phase
-definitions. Reinforcements, repeat loops, and shot rates change what a pilot
-actually sees.
+scheduled enemy spawns before difficulty and live spawn caps. Segment mounts
+count the guns on those spawns. Boss mounts count individually destructible
+hardpoints. Boss phases count distinct phase definitions. Reinforcements,
+repeat loops, and shot rates change what a pilot actually sees.
 
-| Class           | Scheduled bodies | Segment mounts | Boss phases | Where it appears                                                        |
-| --------------- | ---------------: | -------------: | ----------: | ----------------------------------------------------------------------- |
-| Cannon          |              219 |             30 |           6 | Common. Wasps, Sidewinders, Sentries, heavy units, and bosses.          |
-| Unguided rocket |               10 |              0 |           0 | Hellstorms in the Ember missions.                                       |
-| Homing missile  |                0 |              1 |           2 | One Dreadnought mount and the final Iron Talon and Vesper Crown phases. |
-| Laser           |               14 |              0 |           0 | Lancers and the Sniper Frigate in Frost Pass.                           |
-| Energy wave     |                1 |              0 |           0 | Ring Bulwark in Hive Assault.                                           |
-| Bomb            |                1 |              0 |           0 | Flare Bomber in the final Ember Stride wave.                            |
-| Mine            |               29 |              0 |           0 | Hornets and the Mine Hauler.                                            |
-| Railgun         |                1 |              0 |           0 | Rail Sentry in Void Vigil, with a warning line before the shot.         |
+| Class           | Scheduled bodies | Segment mounts | Boss mounts | Boss phases | Where it appears                                                                                    |
+| --------------- | ---------------: | -------------: | ----------: | ----------: | --------------------------------------------------------------------------------------------------- |
+| Cannon          |              217 |             32 |           0 |          10 | Common. Wasps, Sidewinders, Pincer Fighters, heavy units, and bosses.                               |
+| Unguided rocket |               11 |              0 |           0 |           0 | Hellstorms in the Ember missions and Ring Run.                                                      |
+| Homing missile  |                0 |              1 |           0 |           4 | One Dreadnought mount and the final Iron Talon, Vesper Crown, Aegis Array, and Cinder Forge phases. |
+| Laser           |               14 |              0 |           2 |           0 | Lancers, the Sniper Frigate, and Aegis Array's grid emitters.                                       |
+| Energy wave     |                1 |              0 |           0 |           0 | Ring Bulwark in Hive Assault.                                                                       |
+| Bomb            |                1 |              0 |           2 |           0 | The Flare Bomber and Cinder Forge's two payload bays in Ember Stride.                               |
+| Mine            |               29 |              0 |           0 |           0 | Hornets and the Mine Hauler.                                                                        |
+| Railgun         |                1 |              0 |           0 |           0 | Rail Sentry in Void Vigil, with a warning line before the shot.                                     |
 
 Specialists also field plasma orbs, flak shells and energy torpedoes. The eight
 scheduled Magmarails account for 16 torpedo mounts. Obsidian Pinnacle adds a
 torpedo phase.
+
+## Extended missions and counterplay
+
+- **Ring Run** runs nine waves through the 81-second mark. **Aegis Array**
+  carries two grid emitters. Each paints a warning lane before firing. Fly
+  through the gaps or destroy an emitter to clear its lane for the fight.
+- **Ember Stride** runs eight waves through the 84-second mark. **Cinder
+  Forge** carries a Cluster Bay on its left and a Firework Bay on its right.
+  Destroy one to stop its launches. Bombs already in flight still detonate.
+- **Shield Tender** projects a finite shield onto one nearby unshielded
+  escort. The cyan link marks the source. Strip the shield, shoot through it
+  with a railgun, or destroy the tender to drop it.
+- **Pincer Fighters** enter in mirrored pairs. Orange trails mark their dart
+  volley before they dive along the marked lanes. Use the gap or shoot down a
+  wing before it fires.
+- **Debris Tug** marks a nearby rock with an amber tether, then pulls it
+  sideways into its lane. Break the rock or take out the tug to stop the tow.
+
+The boss arrives after the final wave and the field clears. The schedule
+marks when enemies enter, so the exact fight time varies with the run.
 
 ## How weapons work
 
@@ -174,7 +194,7 @@ The Rail Sentry warns before firing one interceptable Rail Slug (`e_rail`) that 
 - **Ricochet Orb** (`e_bounce`): Projectile fired up-field. Default `life` 2.5s unless set. Bounces off the field walls instead of dying on them.
 - **Pinwheel Orb** (`e_orb`): Projectile fired up-field. Default `life` 2.5s unless set.
 - **Shockwave Ring** (`e_shock`): Projectile fired up-field. Default `life` 2.5s unless set. Stationary expanding ring; scorches anything standing on the expanding front.
-- **Targeting Laser** (`e_laser`): The Sniper Frigate warns for 0.8 seconds, then fires downfield for 1.2 seconds. It deals 6 raw damage per tick at 10 ticks per second. The firing cooldown scales with difficulty.
+- **Targeting Laser** (`e_laser`): The Sniper Frigate warns for 0.8 seconds and fires downfield for 1.2 seconds. Grid Emitters warn for one second and fire for 0.7 seconds. Both deal 6 raw damage per tick at 10 ticks per second. Their firing cooldowns scale with difficulty.
 - **Pulse** (`pulse`): Projectile fired up-field. Default `life` 2.5s unless set.
 - **Spit** (`spit`): Projectile fired up-field. Default `life` 2.5s unless set.
 - **Fan Spray** (`fan`): Projectile fired up-field. Default `life` 2.5s unless set.

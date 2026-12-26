@@ -119,7 +119,7 @@ export const MAX_ENEMIES = 32;
 export const MAX_PROPS = 16;
 /** The only replayable simulation rules version. A bump drops the
  *  previous ruleset: older traces are rejected, never mis-replayed. */
-export const SIM_RULES_VERSION = 14;
+export const SIM_RULES_VERSION = 15;
 
 export interface Bullet {
   x: number;
@@ -223,6 +223,13 @@ export interface EnemyEntity {
   /** Pattern anchor (spawn point). */
   baseX: number;
   baseZ: number;
+  /** Boss attachment identity and authored local offset. */
+  bossParentId?: number;
+  bossOffsetX?: number;
+  bossOffsetZ?: number;
+  /** Escort/towing relationships used by specialist encounter enemies. */
+  shieldTenderId?: number;
+  towTargetId?: number;
   t: number;
   hp: number;
   maxHp: number;

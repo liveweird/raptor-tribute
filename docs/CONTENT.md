@@ -79,6 +79,10 @@ pool shared across segments. `armor` grants a spawn window where hits
 ricochet for no damage. `drops` use kinds `credit`, `repair`,
 `shield`, `xp`, `speed`, `powerup` (the last requires `powerUp`).
 
+Pincer Fighters use a two-body `line` entry. Both wings start at the same
+depth and keep their fixed pair size at every difficulty. Shield projection,
+pincer dives, and debris towing are handled by `sim/encounter-enemies.ts`.
+
 ## Bosses — `src/content/data/bosses.ts`
 
 `phases` run in descending HP fraction: the **first phase must start at
@@ -87,6 +91,11 @@ both). Phase patterns are restricted to `sine` and `spline`. Each phase
 has its own `weapon`, `fireRate`, `burst`, `aimed`, and optional
 radial `ring` count. Phases transition with a brief armor window and
 hit-stop.
+
+`modules` attaches destructible hardpoints from `data/boss-modules.ts` at
+fixed XZ offsets from the core. Hardpoints use the ordinary enemy damage
+and weapon systems, inherit entrance and transition armor, and stop firing
+when destroyed. The core stays responsible for bounty and mission completion.
 
 ## Biomes — `src/content/data/biomes.ts`
 

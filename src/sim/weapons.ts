@@ -69,6 +69,10 @@ function makeBullet(opts: VolleyOpts, angle: number, w = opts.weapon): Bullet {
   };
 }
 
+export function fanAngle(heading: number, spread: number, index: number, count: number): number {
+  return heading + (count === 1 ? 0 : index / (count - 1) - 0.5) * spread;
+}
+
 /** Fire one volley: `count` projectiles spread across `spread` radians. */
 export function spawnVolley(world: World, opts: VolleyOpts): void {
   const w = opts.weapon;
@@ -80,7 +84,7 @@ export function spawnVolley(world: World, opts: VolleyOpts): void {
     const angle =
       opts.pattern === 'ring'
         ? opts.angle + (i / count) * Math.PI * 2
-        : opts.angle + (count === 1 ? 0 : i / (count - 1) - 0.5) * spread;
+        : fanAngle(opts.angle, spread, i, count);
     const bullet = makeBullet(opts, angle, w);
     // Orbiting drones space themselves evenly around the ship.
     if (w.behavior === 'orbit') bullet.phase = (i / count) * Math.PI * 2;

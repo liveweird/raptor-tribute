@@ -111,45 +111,66 @@ export const MISSIONS: Mission[] = [
     ],
   },
   {
-    // Ice Ring: fast, skittish traffic — weavers and divers threading the
-    // shard field, with a heavy escort building toward the end.
+    // Outer ring patrol, shielded escorts, then the platform's approach.
     id: 'ring_run',
     name: 'Ring Run',
     biome: 'ice_ring',
-    boss: 'iron_talon',
+    boss: 'orbital_platform',
     waves: [
-      { at: 2, spawns: [{ enemy: 'wasp', count: 7, formation: 'vee' }] },
-      { at: 4, spawns: [{ enemy: 'strafer', count: 2, formation: 'random' }] },
+      { at: 2, spawns: [{ enemy: 'wasp', count: 6, formation: 'vee' }] },
+      { at: 8, spawns: [{ enemy: 'strafer', count: 2, formation: 'random' }] },
       {
-        at: 10,
+        at: 16,
         spawns: [
-          { enemy: 'sidewinder', count: 4, formation: 'random' },
-          { enemy: 'hellstorm', count: 1, formation: 'random' },
+          { enemy: 'pincer', count: 2, formation: 'line' },
+          { enemy: 'sidewinder', count: 2, formation: 'random' },
         ],
       },
       {
-        at: 18,
+        at: 26,
         spawns: [
-          { enemy: 'wasp', count: 6, formation: 'line' },
-          { enemy: 'sentry', count: 3, formation: 'random' },
+          { enemy: 'shield_tender', count: 1, formation: 'line' },
+          { enemy: 'sentry', count: 3, formation: 'vee' },
+          { enemy: 'wasp', count: 3, formation: 'line' },
+        ],
+      },
+      {
+        at: 37,
+        spawns: [
+          { enemy: 'debris_tug', count: 1, formation: 'line' },
+          { enemy: 'sidewinder', count: 3, formation: 'vee' },
           { enemy: 'hornet', count: 2, formation: 'random' },
         ],
       },
       {
-        at: 28,
+        at: 48,
         spawns: [
-          { enemy: 'sidewinder', count: 5, formation: 'vee' },
-          { enemy: 'bulwark', count: 1, formation: 'random' },
-          { enemy: 'lancer', count: 1, formation: 'random' },
+          { enemy: 'pincer', count: 2, formation: 'line' },
+          { enemy: 'hellstorm', count: 2, formation: 'random' },
         ],
       },
       {
-        at: 40,
+        at: 60,
         spawns: [
-          { enemy: 'wasp', count: 8, formation: 'random' },
-          { enemy: 'hellstorm', count: 2, formation: 'random' },
+          { enemy: 'shield_tender', count: 1, formation: 'line' },
+          { enemy: 'warden', count: 1, formation: 'line' },
+          { enemy: 'sentry', count: 2, formation: 'vee' },
+        ],
+      },
+      {
+        at: 71,
+        spawns: [
+          { enemy: 'debris_tug', count: 1, formation: 'line' },
+          { enemy: 'lancer', count: 1, formation: 'random' },
+          { enemy: 'sidewinder', count: 3, formation: 'random' },
+        ],
+      },
+      {
+        at: 81,
+        spawns: [
+          { enemy: 'pincer', count: 2, formation: 'line' },
+          { enemy: 'wasp', count: 4, formation: 'vee' },
           { enemy: 'warden', count: 1, formation: 'random' },
-          { enemy: 'sentry', count: 2, formation: 'random' },
         ],
       },
     ],
@@ -288,35 +309,60 @@ export const MISSIONS: Mission[] = [
     id: 'ember_stride',
     name: 'Ember Stride',
     biome: 'ember_world',
-    boss: 'iron_talon',
+    boss: 'foundry_ship',
     waves: [
-      { at: 2, spawns: [{ enemy: 'wasp', count: 7, formation: 'line' }] },
+      { at: 2, spawns: [{ enemy: 'wasp', count: 6, formation: 'line' }] },
       {
-        at: 10,
+        at: 11,
         spawns: [
           { enemy: 'twinfang', count: 1, formation: 'random' },
           { enemy: 'hellstorm', count: 1, formation: 'random' },
         ],
       },
       {
-        at: 18,
+        at: 22,
         spawns: [
+          { enemy: 'debris_tug', count: 1, formation: 'line' },
+          { enemy: 'wasp', count: 3, formation: 'vee' },
+        ],
+      },
+      {
+        at: 34,
+        spawns: [
+          { enemy: 'pincer', count: 2, formation: 'line' },
+          { enemy: 'twinfang', count: 1, formation: 'line' },
+        ],
+      },
+      {
+        at: 46,
+        spawns: [
+          { enemy: 'shield_tender', count: 1, formation: 'line' },
+          { enemy: 'hellstorm', count: 2, formation: 'vee' },
           { enemy: 'magmarail', count: 1, formation: 'random' },
-          { enemy: 'bulwark', count: 2, formation: 'line' },
+          { enemy: 'bulwark', count: 1, formation: 'random' },
         ],
       },
       {
-        at: 28,
+        at: 58,
         spawns: [
-          { enemy: 'wasp', count: 8, formation: 'random' },
-          { enemy: 'hellstorm', count: 2, formation: 'random' },
+          { enemy: 'pincer', count: 2, formation: 'line' },
+          { enemy: 'flakship', count: 1, formation: 'line' },
         ],
       },
       {
-        at: 40,
+        at: 70,
         spawns: [
-          { enemy: 'magmarail', count: 2, formation: 'line' },
+          { enemy: 'debris_tug', count: 1, formation: 'line' },
+          { enemy: 'magmarail', count: 1, formation: 'line' },
+          { enemy: 'wasp', count: 4, formation: 'vee' },
+        ],
+      },
+      {
+        at: 84,
+        spawns: [
           { enemy: 'firework_bomber', count: 1, formation: 'random' },
+          { enemy: 'magmarail', count: 1, formation: 'line' },
+          { enemy: 'hellstorm', count: 2, formation: 'vee' },
         ],
       },
     ],

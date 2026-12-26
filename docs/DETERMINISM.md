@@ -19,7 +19,7 @@ bug reports, and hash-based desync detection — and it is what
 
 2. **Any behavior change to the sim bumps `SIM_RULES_VERSION`.**
    `SIM_RULES_VERSION` is the single constant in `src/sim/world.ts`
-   (currently 14). A change is behavior-changing if it alters any
+   (currently 15). A change is behavior-changing if it alters any
    world state, event, spawn, drop, damage, movement, or hash output
    for any input sequence. Content-only edits (new weapons, missions)
    that do not change existing behavior do not bump it; balance edits

@@ -147,6 +147,17 @@ function spawnWave(world: World, wave: Wave, scale: number): void {
     if (!def) continue; // registry-validated; belt and braces
     const slots = cap - world.enemies.length;
     if (slots <= 0) break; // the field is full
+    if (def.id === 'pincer') {
+      // The mirrored run depends on two aligned fighters. Add difficulty
+      // pressure through their speed and damage rather than a lone wing.
+      if (slots >= 2) {
+        const center = (b.minX + b.maxX) / 2;
+        const offset = (width - 4) / 4;
+        spawnEnemy(world, def, center - offset, b.minZ - 2, scale);
+        spawnEnemy(world, def, center + offset, b.minZ - 2, scale);
+      }
+      continue;
+    }
     // Difficulty thickens or thins the wave.
     const count = Math.min(Math.max(1, Math.round(s.count * world.difficulty.spawns)), slots);
     for (let i = 0; i < count; i++) {
@@ -207,6 +218,23 @@ export function spawnBoss(world: World): void {
     armor: 0,
     dead: false,
   };
+  const boss = world.boss;
+  // spawnEnemy applies difficulty and challenge scaling itself. Remove those
+  // factors from the supplied scale so hardpoints match the core's authored
+  // mission/sector durability instead of multiplying difficulty twice.
+  const moduleScale = scale / (world.difficulty.hp * world.challenge.enemyHp);
+  for (const attachment of def.modules) {
+    const moduleDef = content.enemies.get(attachment.enemy);
+    if (!moduleDef) continue;
+    const [offsetX, offsetZ] = attachment.offset;
+    const module = spawnEnemy(world, moduleDef, boss.x + offsetX, boss.z + offsetZ, moduleScale);
+    module.bossParentId = boss.id;
+    module.bossOffsetX = offsetX;
+    module.bossOffsetZ = offsetZ;
+    // The core entrance protects each hardpoint and resets its warning cycle.
+    module.armor = 1;
+    module.fireTimer = 0.9;
+  }
   // index 0 doubles as the entrance cue for the presentation layer.
   world.events.push({ t: 'bossPhase', index: 0, x: 0, z });
 }

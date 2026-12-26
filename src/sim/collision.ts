@@ -381,7 +381,7 @@ function collideEnemyBullet(world: World, bullet: Bullet): void {
 /** Body contact: ramming hurts both sides. */
 function collideContact(world: World): void {
   for (const e of world.enemies) {
-    if (e.dead) continue;
+    if (e.dead || (e.bossParentId !== undefined && e.armor > 0)) continue;
     for (const p of world.players) {
       if (!p.alive || p.invuln > 0) continue;
       if (!circlesOverlap(e, e.def.radius, p, p.ship.radius)) continue;

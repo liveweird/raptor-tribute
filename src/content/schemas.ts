@@ -442,6 +442,15 @@ export const BossSchema = z.object({
   credits: z
     .tuple([z.number().min(0), z.number().min(0)])
     .refine(([lo, hi]) => lo <= hi, { error: 'credits min must not exceed max' }),
+  /** Destructible hardpoints fixed to the boss in local X/Z coordinates. */
+  modules: z
+    .array(
+      z.object({
+        enemy: Id,
+        offset: z.tuple([z.number(), z.number()]),
+      }),
+    )
+    .default([]),
   phases: z.array(BossPhaseSchema).min(1),
 });
 export type Boss = z.infer<typeof BossSchema>;

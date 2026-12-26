@@ -54,7 +54,8 @@ describe('encounter movement fairness', () => {
     for (let frame = 0; frame < 600; frame++) stepSim(world, STEP, {});
     expect(enemy.dead).toBe(true);
     expect(enemy.hp).toBe(enemy.maxHp);
-    expect(world.enemies).toHaveLength(0);
+    expect(world.enemies).toHaveLength(2);
+    expect(world.enemies.every((e) => e.bossParentId === world.boss?.id)).toBe(true);
     expect(world.boss?.def.id).toBe(currentMission(world).boss);
     expect(world.run.score).toBe(0);
     expect(world.pickups).toHaveLength(0);

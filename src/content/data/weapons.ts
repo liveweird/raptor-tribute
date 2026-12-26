@@ -489,6 +489,20 @@ export const WEAPONS: Weapon[] = [
   },
   // --- enemy arms ---
   {
+    id: 'pincer_dart',
+    name: 'Pincer Darts',
+    kind: 'bullet',
+    family: 'cannon',
+    speed: 26,
+    damage: 8,
+    fireRate: 1,
+    count: 3,
+    spread: 0.095,
+    size: 0.16,
+    life: 1.8,
+    color: '#ff795d',
+  },
+  {
     id: 'e_rail',
     name: 'Rail Slug',
     kind: 'bullet',

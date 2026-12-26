@@ -7,6 +7,7 @@
  * the offending id, in dev and in CI (the contract test exercises this).
  */
 import { BIOMES, biomeById } from './data/biomes';
+import { bossModuleById } from './data/boss-modules';
 import { BOSSES, bossById } from './data/bosses';
 import { DIFFICULTIES, difficultyById } from './data/difficulties';
 import { DRAFTS, draftById } from './data/drafts';
@@ -192,12 +193,17 @@ function validateCrossReferences(): void {
       noBeam('enemy', `segment weapon of ${e.id}`, s.weapon);
       requireRef('enemy', `hangar launch of ${e.id}`, s.launchEnemy, enemyById);
       if (s.launchEnemy === e.id) fail('enemy', `${e.id} cannot launch itself`);
+      if (s.launchEnemy && bossModuleById.has(s.launchEnemy))
+        fail('enemy', `${e.id} cannot launch a boss module`);
     }
     for (const d of e.drops) {
       requireRef('enemy', `powerup drop of ${e.id}`, d.powerUp, powerUpById);
     }
   }
   for (const b of BOSSES) {
+    for (const module of b.modules) {
+      requireRef('boss', `module of ${b.id}`, module.enemy, bossModuleById);
+    }
     let prev = 2;
     for (const [i, ph] of b.phases.entries()) {
       requireRef('boss', `phase ${i} weapon of ${b.id}`, ph.weapon, weaponById);
@@ -224,8 +230,13 @@ function validateCrossReferences(): void {
     requireRef('mission', `biome of ${m.id}`, m.biome, biomeById);
     requireRef('mission', `boss of ${m.id}`, m.boss, bossById);
     for (const w of m.waves) {
-      for (const s of w.spawns)
+      for (const s of w.spawns) {
         requireRef('mission', `enemy of wave in ${m.id}`, s.enemy, enemyById);
+        if (bossModuleById.has(s.enemy))
+          fail('mission', `${m.id} cannot spawn a boss module in a wave`);
+        if (s.enemy === 'pincer' && (s.count !== 2 || s.formation !== 'line'))
+          fail('mission', `${m.id} must spawn Pincer Fighters in a line of two`);
+      }
     }
     // Waves should be scheduled in ascending order.
     for (let i = 1; i < m.waves.length; i++) {

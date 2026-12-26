@@ -4,8 +4,10 @@
  */
 import { clamp, damp } from '../core/math';
 import { content } from '../content/registry';
+import { bossModuleProtected, holdBossModule } from './boss-modules';
 import { interceptBeamOrdnance } from './bullets';
 import { damageBoss, damageEnemyPart, damageProp, hurtPlayer } from './damage';
+import { stepPincer } from './encounter-enemies';
 import { bossIsTransitioning, moveBoss, movePatterned, nearestPlayerAngle } from './movement';
 import { rechargeShield } from './shields';
 import { spawnRing, spawnVolley } from './weapons';
@@ -616,9 +618,15 @@ export function stepEnemies(world: World, dt: number): void {
   const b = world.bounds;
   for (const e of world.enemies) {
     if (e.dead) continue;
+    const attachedToBoss = e.bossParentId !== undefined;
     e.flash = Math.max(0, e.flash - dt);
-    e.armor = Math.max(0, e.armor - dt);
     e.hpBar = Math.max(0, e.hpBar - dt);
+    if (attachedToBoss && bossModuleProtected(world, e)) {
+      e.armor = 1;
+      holdBossModule(e);
+      continue;
+    }
+    e.armor = attachedToBoss ? 0 : Math.max(0, e.armor - dt);
     rechargeShield(e, dt);
     // Venom Rounds: poison ticks in chunks so kills/loot stay routable.
     if (e.poisonT > 0) {
@@ -664,7 +672,8 @@ export function stepEnemies(world: World, dt: number): void {
     if (e.hp <= 0) continue;
     // Movement: cryo freeze holds it — pattern clock and all — dead
     // engines slow the mob, a dead radar makes it wander erratically.
-    if (e.freezeT > 0) {
+    const frozen = e.freezeT > 0;
+    if (frozen) {
       e.freezeT -= dt;
       // While frozen, the target sheds frost puffs.
       e.frostTick -= dt;
@@ -672,9 +681,17 @@ export function stepEnemies(world: World, dt: number): void {
         e.frostTick += FROST_TICK;
         world.events.push({ t: 'freeze', x: e.x, z: e.z });
       }
-    } else {
+    }
+    if (e.def.id === 'pincer') {
+      if (!frozen) stepPincer(world, e, dt);
+      continue;
+    }
+    if (!frozen) {
       e.t += dt;
-      if (movePatterned(e, e.def.pattern, mobSpeed(e) * world.difficulty.speed, dt, world)) {
+      if (
+        !attachedToBoss &&
+        movePatterned(e, e.def.pattern, mobSpeed(e) * world.difficulty.speed, dt, world)
+      ) {
         e.dead = true;
         continue;
       }
@@ -714,7 +731,7 @@ export function stepEnemies(world: World, dt: number): void {
 
     // Segmented mobs shoot from their gun pieces, not a body gun.
     if (e.segments.length > 0) {
-      if (e.z > b.maxZ + 6) e.dead = true; // escaped past the player
+      if (!attachedToBoss && e.z > b.maxZ + 6) e.dead = true; // escaped past the player
       continue;
     }
 
@@ -796,7 +813,7 @@ export function stepEnemies(world: World, dt: number): void {
         onField,
       );
     }
-    if (e.z > b.maxZ + 6) e.dead = true; // escaped past the player
+    if (!attachedToBoss && e.z > b.maxZ + 6) e.dead = true; // escaped past the player
   }
 }
 

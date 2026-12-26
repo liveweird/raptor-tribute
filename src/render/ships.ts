@@ -442,6 +442,96 @@ export function buildActorVisual(kind: string, color: string): ActorVisual {
       addEnginePair(g, '#ff9d4d', 0.16, 0.06, 0.6, 0.8);
       break;
     }
+    case 'shield_tender': {
+      // Escort projector: a compact blue-white hull built around a large,
+      // unmistakable field emitter instead of a forward gun.
+      const hull = std('#d9edf5', { metalness: 0.58, roughness: 0.32 });
+      const body = mesh(new THREE.BoxGeometry(0.82, 0.28, 1.15), hull, 0, 0.12, 0.05);
+      const nose = mesh(new THREE.ConeGeometry(0.24, 0.58, 6), hull, 0, 0.1, -0.78);
+      nose.rotation.x = -Math.PI / 2;
+      const wing = mesh(new THREE.BoxGeometry(1.75, 0.06, 0.38), hull, 0, 0.05, 0.25);
+      const emitter = mesh(
+        new THREE.TorusGeometry(0.36, 0.065, 8, 24),
+        glow('#67e8f9', 2.8),
+        0,
+        0.34,
+        0.08,
+      );
+      emitter.rotation.x = Math.PI / 2;
+      const core = mesh(new THREE.OctahedronGeometry(0.17, 0), glow('#effcff', 3.1), 0, 0.34, 0.08);
+      const vaneMat = std('#7ca9bd', { metalness: 0.7, roughness: 0.25 });
+      for (const side of [-1, 1]) {
+        const vane = mesh(new THREE.BoxGeometry(0.11, 0.28, 0.55), vaneMat, side * 0.62, 0.2, 0.17);
+        vane.rotation.z = side * 0.25;
+        g.add(vane);
+      }
+      g.add(body, nose, wing, emitter, core);
+      addEnginePair(g, '#67e8f9', 0.28, 0.07, 0.7, 0.82);
+      break;
+    }
+    case 'pincer': {
+      // Pair fighter: two separated crimson blades create the pincer read
+      // even when the actor is only a few pixels tall.
+      const hull = std('#9f2737', { metalness: 0.68, roughness: 0.28 });
+      const spine = mesh(new THREE.BoxGeometry(0.22, 0.16, 1.25), hull, 0, 0.1, 0);
+      const cockpit = mesh(
+        new THREE.SphereGeometry(0.1, 10, 7),
+        glow('#ffd5b5', 2.5),
+        0,
+        0.2,
+        -0.35,
+      );
+      for (const side of [-1, 1]) {
+        const blade = mesh(new THREE.ConeGeometry(0.18, 1.6, 4), hull, side * 0.48, 0.08, -0.15);
+        blade.rotation.x = -Math.PI / 2;
+        blade.rotation.z = side * 0.13;
+        const bridge = mesh(
+          new THREE.BoxGeometry(0.5, 0.055, 0.18),
+          std('#541e28', { metalness: 0.7, roughness: 0.33 }),
+          side * 0.25,
+          0.07,
+          0.32,
+        );
+        bridge.rotation.y = side * 0.22;
+        g.add(blade, bridge);
+      }
+      g.add(spine, cockpit);
+      addEnginePair(g, '#ff713d', 0.48, 0.07, 0.68, 0.7);
+      break;
+    }
+    case 'debris_tug': {
+      // Industrial tug: blunt cabin, four braced grappler arms and a hot
+      // tractor core facing down-field.
+      const hull = std('#ad9b7c', { metalness: 0.56, roughness: 0.48 });
+      const body = mesh(new THREE.BoxGeometry(1.05, 0.48, 1.25), hull, 0, 0.18, 0.05);
+      const cabin = mesh(
+        new THREE.BoxGeometry(0.54, 0.28, 0.48),
+        std('#5f6b6d', { metalness: 0.58, roughness: 0.3 }),
+        0,
+        0.48,
+        -0.22,
+      );
+      const tractor = mesh(
+        new THREE.TorusGeometry(0.28, 0.075, 8, 20),
+        glow('#f6c85f', 1.8),
+        0,
+        0.22,
+        -0.69,
+      );
+      const armMat = std('#4d4840', { metalness: 0.78, roughness: 0.38 });
+      for (const side of [-1, 1]) {
+        const arm = mesh(new THREE.BoxGeometry(0.18, 0.17, 1.05), armMat, side * 0.72, 0.12, -0.2);
+        arm.rotation.y = side * 0.42;
+        const claw = mesh(new THREE.ConeGeometry(0.14, 0.42, 4), armMat, side * 0.93, 0.12, -0.68);
+        claw.rotation.x = -Math.PI / 2;
+        claw.rotation.z = side * 0.35;
+        g.add(arm, claw);
+      }
+      g.add(body, cabin, tractor);
+      addArmorPanels(g, '#9a8364', 1.25, 0.32);
+      addEnginePair(g, '#ff9d4d', 0.32, 0.12, 0.82, 1.05);
+      break;
+    }
     case 'turret': {
       // Heavy turret: armored octagonal base + skirt, thick barrel, core.
       const armor = std(color, { metalness: 0.6, roughness: 0.35 });
@@ -557,6 +647,185 @@ export function buildActorVisual(kind: string, color: string): ActorVisual {
       addArmorPanels(g, color, 3.6, 0.25);
       addWingtipGuns(g, '#ff4d6d', 1.8, -1.1, 1.35);
       addEnginePair(g, '#ffa54d', 1.1, 0, 1.25, 1.2);
+      break;
+    }
+    case 'orbital_platform': {
+      // Exterior orbital defence platform. The central ceramic command
+      // spindle remains legible after its two outboard emitters detach.
+      const armor = std('#727d89', { metalness: 0.82, roughness: 0.28 });
+      const ceramic = std('#d7dde0', { metalness: 0.2, roughness: 0.55 });
+      const hub = mesh(new THREE.CylinderGeometry(0.82, 1.05, 0.58, 10), armor, 0, 0.22, 0);
+      const command = mesh(new THREE.CylinderGeometry(0.48, 0.7, 1.65, 8), ceramic, 0, 0.4, -0.05);
+      command.rotation.x = Math.PI / 2;
+      const crown = mesh(
+        new THREE.TorusGeometry(0.72, 0.1, 8, 24),
+        glow('#8be9ff', 1.8),
+        0,
+        0.52,
+        -0.2,
+      );
+      crown.rotation.x = Math.PI / 2;
+      const lattice = std('#3f4a54', { metalness: 0.86, roughness: 0.3 });
+      for (const side of [-1, 1]) {
+        const boom = mesh(
+          new THREE.BoxGeometry(1.65, 0.16, 0.24),
+          lattice,
+          side * 1.35,
+          0.18,
+          0.05,
+        );
+        const brace = mesh(
+          new THREE.BoxGeometry(1.45, 0.12, 0.16),
+          lattice,
+          side * 1.22,
+          0.1,
+          0.45,
+        );
+        brace.rotation.y = side * 0.32;
+        const socket = mesh(
+          new THREE.TorusGeometry(0.36, 0.1, 7, 18),
+          glow('#4bd9ee', 1.7),
+          side * 2.18,
+          0.19,
+          0.05,
+        );
+        socket.rotation.y = Math.PI / 2;
+        g.add(boom, brace, socket);
+      }
+      const radiatorMat = std('#bbc4ca', { metalness: 0.45, roughness: 0.5 });
+      for (const z of [-0.75, 0.72]) {
+        g.add(mesh(new THREE.BoxGeometry(2.5, 0.045, 0.46), radiatorMat, 0, 0.05, z));
+      }
+      g.add(hub, command, crown);
+      break;
+    }
+    case 'grid_emitter': {
+      const casing = std('#b9c9d2', { metalness: 0.68, roughness: 0.28 });
+      const base = mesh(new THREE.CylinderGeometry(0.5, 0.62, 0.38, 8), casing, 0, 0.12, 0);
+      const ring = mesh(new THREE.TorusGeometry(0.48, 0.1, 8, 22), glow('#44ecff', 3), 0, 0.32, 0);
+      ring.rotation.x = Math.PI / 2;
+      const lens = mesh(
+        new THREE.SphereGeometry(0.22, 12, 8),
+        glow('#e8fdff', 3.2),
+        0,
+        0.34,
+        -0.12,
+      );
+      const prongMat = std('#536672', { metalness: 0.84, roughness: 0.24 });
+      for (const side of [-1, 1]) {
+        const prong = mesh(
+          new THREE.BoxGeometry(0.13, 0.22, 0.86),
+          prongMat,
+          side * 0.36,
+          0.25,
+          -0.1,
+        );
+        prong.rotation.y = side * 0.22;
+        g.add(prong);
+      }
+      g.add(base, ring, lens);
+      break;
+    }
+    case 'foundry_ship': {
+      // Mobile forge: dense central furnace and open side rails make the
+      // two detachable payload bays part of the readable encounter layout.
+      const armor = std('#94a3af', { metalness: 0.56, roughness: 0.38 });
+      const slag = std('#424d57', { metalness: 0.7, roughness: 0.36 });
+      const body = mesh(new THREE.BoxGeometry(2.7, 0.82, 2.35), armor, 0, 0.22, 0.1);
+      const prow = mesh(new THREE.ConeGeometry(0.72, 1.4, 6), slag, 0, 0.2, -1.72);
+      prow.rotation.x = -Math.PI / 2;
+      const furnace = mesh(
+        new THREE.CylinderGeometry(0.52, 0.68, 0.68, 10),
+        glow('#ff7a2d', 1.65),
+        0,
+        0.68,
+        0.1,
+      );
+      const chimneyMat = std('#22282f', { metalness: 0.86, roughness: 0.5 });
+      for (const side of [-1, 1]) {
+        const rail = mesh(new THREE.BoxGeometry(1.45, 0.2, 0.28), slag, side * 1.78, 0.17, 0.14);
+        const socket = mesh(
+          new THREE.BoxGeometry(0.2, 0.55, 1.3),
+          glow(side < 0 ? '#ffc247' : '#ff58be', 1.5),
+          side * 2.34,
+          0.24,
+          0.14,
+        );
+        const chimney = mesh(
+          new THREE.CylinderGeometry(0.16, 0.22, 0.72, 8),
+          chimneyMat,
+          side * 0.72,
+          0.75,
+          0.65,
+        );
+        g.add(rail, socket, chimney);
+      }
+      const heatStrip = mesh(
+        new THREE.BoxGeometry(2.0, 0.08, 0.2),
+        glow('#ffb347', 1.65),
+        0,
+        0.64,
+        -0.62,
+      );
+      g.add(body, prow, furnace, heatStrip);
+      addEnginePair(g, '#ff6b2b', 0.76, 0.13, 1.4, 1.45);
+      break;
+    }
+    case 'cluster_bay': {
+      // Heavy drum magazine with multiple visible bomblet cells.
+      const armor = std('#6b635b', { metalness: 0.7, roughness: 0.46 });
+      const drum = mesh(new THREE.CylinderGeometry(0.54, 0.54, 1.05, 10), armor, 0, 0.22, 0);
+      drum.rotation.x = Math.PI / 2;
+      const cap = mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.15, 10), armor, 0, 0.22, -0.57);
+      cap.rotation.x = Math.PI / 2;
+      for (let i = 0; i < 5; i++) {
+        const angle = (i / 5) * Math.PI * 2;
+        g.add(
+          mesh(
+            new THREE.SphereGeometry(0.1, 8, 6),
+            glow('#ffc247', 2.4),
+            Math.cos(angle) * 0.32,
+            0.22 + Math.sin(angle) * 0.32,
+            -0.66,
+          ),
+        );
+      }
+      g.add(drum, cap);
+      break;
+    }
+    case 'firework_bay': {
+      // Octagonal launch rack and magenta star-core distinguish it from
+      // the cluster drum without relying on colour alone.
+      const armor = std('#4d4054', { metalness: 0.72, roughness: 0.34 });
+      const rack = mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.72, 8), armor, 0, 0.22, 0);
+      rack.rotation.x = Math.PI / 2;
+      const halo = mesh(
+        new THREE.TorusGeometry(0.56, 0.09, 8, 24),
+        glow('#ff58be', 2.8),
+        0,
+        0.22,
+        -0.4,
+      );
+      const core = mesh(
+        new THREE.OctahedronGeometry(0.25, 0),
+        glow('#fff0fa', 3.1),
+        0,
+        0.22,
+        -0.43,
+      );
+      for (let i = 0; i < 4; i++) {
+        const angle = (i / 4) * Math.PI * 2 + Math.PI / 4;
+        const rail = mesh(
+          new THREE.BoxGeometry(0.1, 0.1, 0.78),
+          armor,
+          Math.cos(angle) * 0.43,
+          0.22 + Math.sin(angle) * 0.43,
+          0,
+        );
+        rail.rotation.x = Math.PI / 2;
+        g.add(rail);
+      }
+      g.add(rack, halo, core);
       break;
     }
     case 'queen': {

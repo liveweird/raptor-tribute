@@ -1,4 +1,5 @@
 import { EnemySchema, type Enemy } from '../schemas';
+import { BOSS_MODULES } from './boss-modules';
 
 /**
  * Enemy registry. Movement is one parametric pattern; guns reference the
@@ -9,6 +10,47 @@ import { EnemySchema, type Enemy } from '../schemas';
  * damage — see the ricochet branch in sim/combat.ts.
  */
 export const ENEMIES: Enemy[] = [
+  {
+    id: 'shield_tender',
+    name: 'Shield Tender',
+    hull: 76,
+    speed: 4.5,
+    radius: 0.8,
+    score: 360,
+    credits: [9, 15],
+    pattern: { kind: 'straight' },
+    mesh: 'shield_tender',
+    color: '#91d9ff',
+    drops: [{ kind: 'shield', chance: 0.15 }],
+  },
+  {
+    id: 'pincer',
+    name: 'Pincer Fighter',
+    hull: 47,
+    speed: 5.2,
+    radius: 0.62,
+    score: 190,
+    credits: [6, 10],
+    pattern: { kind: 'straight' },
+    weapon: 'pincer_dart',
+    fireRate: 1,
+    mesh: 'pincer',
+    color: '#fa775f',
+  },
+  {
+    id: 'debris_tug',
+    name: 'Debris Tug',
+    hull: 92,
+    speed: 3.8,
+    radius: 0.95,
+    score: 380,
+    credits: [10, 17],
+    pattern: { kind: 'straight' },
+    mesh: 'debris_tug',
+    color: '#dfb167',
+    drops: [{ kind: 'repair', chance: 0.1 }],
+  },
+  ...BOSS_MODULES,
   {
     // Fast straight diver, spits occasionally. The "trash mob".
     id: 'wasp',

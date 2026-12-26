@@ -5,7 +5,8 @@
 import * as THREE from 'three';
 import { content } from '../content/registry';
 import { interpPos } from '../core/math';
-import type { World } from '../sim/world';
+import { fanAngle } from '../sim/weapons';
+import type { EnemyEntity, World } from '../sim/world';
 import { currentBiomeId, debrisColorFor } from './debris';
 import { GltfModelCache } from './gltf';
 import { PickupMarkers, pickupStyle } from './pickups';
@@ -16,7 +17,7 @@ const SHIP_Y = 0.55;
 // Enough for every enemy plus the boss and spawn-armor telegraphs.
 const SHIELD_CAP = 48;
 const BEAM_CAP = 4;
-const ENEMY_BEAM_CAP = 4;
+const ENEMY_BEAM_CAP = 12;
 const DRONE_CAP = 8;
 
 interface Slot {
@@ -48,15 +49,16 @@ export class ActorView {
   private live = new Map<number, Slot>();
   private playerViews = new Map<string, Slot>();
   /** Translucent shells shown while an entity's armor is up. */
-  private shields: ShieldSlot[] = [];
+  private shields: (ShieldSlot & {
+    rim: THREE.Mesh<THREE.TorusGeometry, THREE.MeshBasicMaterial>;
+  })[] = [];
   /** Aegis Field bubbles — one per player seat (force-field super-shield). */
   private fields: ShieldSlot[] = [];
   /** Sustained-beam corridors, one per player seat. */
   private beams: BeamSlot[] = [];
   /** Telegraphed enemy laser corridors (warning line, then beam). */
   private enemyBeams: BeamSlot[] = [];
-  /** Green tether lines for repair drones. */
-  private tethers: THREE.Line[] = [];
+  private tethers: THREE.Line<THREE.BufferGeometry, THREE.LineBasicMaterial>[] = [];
   /** Orbiting companion drones (Missile Drones draft). */
   private drones: THREE.Mesh[] = [];
   private readonly pickupMarkers: PickupMarkers;
@@ -70,6 +72,7 @@ export class ActorView {
     this.pickupMarkers = new PickupMarkers(scene);
     this.statusMarkers = new StatusMarkers(scene);
     const geo = new THREE.IcosahedronGeometry(1, 1);
+    const rimGeo = new THREE.TorusGeometry(1, 0.016, 6, 48);
     for (let i = 0; i < SHIELD_CAP; i++) {
       const mat = new THREE.MeshBasicMaterial({
         color: 0x9fd8ff,
@@ -82,8 +85,11 @@ export class ActorView {
       });
       const mesh = new THREE.Mesh(geo, mat);
       mesh.visible = false;
-      scene.add(mesh);
-      this.shields.push({ mesh, mat });
+      const rim = new THREE.Mesh(rimGeo, mat.clone());
+      rim.rotation.x = -Math.PI / 2;
+      rim.visible = false;
+      scene.add(mesh, rim);
+      this.shields.push({ mesh, mat, rim });
     }
     const beamGeo = new THREE.PlaneGeometry(1, 1);
     const makeBeamSlot = (): BeamSlot => {
@@ -117,7 +123,7 @@ export class ActorView {
     };
     for (let i = 0; i < BEAM_CAP; i++) this.beams.push(makeBeamSlot());
     for (let i = 0; i < ENEMY_BEAM_CAP; i++) this.enemyBeams.push(makeBeamSlot());
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 10; i++) {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
       const line = new THREE.Line(
@@ -125,6 +131,7 @@ export class ActorView {
         new THREE.LineBasicMaterial({ color: 0x3ddc84, transparent: true, opacity: 0.8 }),
       );
       line.visible = false;
+      line.frustumCulled = false;
       scene.add(line);
       this.tethers.push(line);
     }
@@ -286,29 +293,7 @@ export class ActorView {
       }
     };
 
-    // Repair drones: green tether to the nearest damaged neighbour.
-    for (let i = 0; i < this.tethers.length; i++) this.tethers[i]!.visible = false;
-    let tetherUsed = 0;
-    for (const e of world.enemies) {
-      if (e.dead || !e.def.repair || tetherUsed >= this.tethers.length) continue;
-      let best: (typeof world.enemies)[number] | null = null;
-      let bestD = e.def.repair.range ** 2;
-      for (const other of world.enemies) {
-        if (other === e || other.dead || other.hp >= other.maxHp) continue;
-        const d = (other.x - e.x) ** 2 + (other.z - e.z) ** 2;
-        if (d < bestD) {
-          bestD = d;
-          best = other;
-        }
-      }
-      if (!best) continue;
-      const line = this.tethers[tetherUsed++]!;
-      const pos = line.geometry.attributes.position as THREE.BufferAttribute;
-      pos.setXYZ(0, e.x, SHIP_Y, e.z);
-      pos.setXYZ(1, best.x, SHIP_Y, best.z);
-      pos.needsUpdate = true;
-      line.visible = true;
-    }
+    this.syncTethers(world, alpha);
     // Frozen enemies flash an icy tint (Cryo Rounds draft).
     const ICE = '#9be8ff';
     track(
@@ -317,7 +302,7 @@ export class ActorView {
       (e) => (e.freezeT > 0 ? ICE : e.def.color),
       (e) => interpPos(e.px, e.x, alpha),
       (e) => interpPos(e.pz, e.z, alpha),
-      (e) => yawForAngle(e.aimAngle),
+      (e) => (e.bossParentId === undefined ? yawForAngle(e.aimAngle) : 0),
       (e) => e.flash,
     );
 
@@ -353,7 +338,7 @@ export class ActorView {
         () => b.def.color,
         () => interpPos(b.px, b.x, alpha),
         () => interpPos(b.pz, b.z, alpha),
-        () => yawForAngle(b.aimAngle),
+        () => (b.def.modules.length > 0 ? 0 : yawForAngle(b.aimAngle)),
         () => b.flash,
       );
     }
@@ -425,6 +410,53 @@ export class ActorView {
     this.flashScale = on ? 0.3 : 1;
   }
 
+  private syncTethers(world: World, alpha: number): void {
+    type Endpoint = { x: number; z: number; px?: number; pz?: number };
+    let used = 0;
+    const place = (from: Endpoint, to: Endpoint, color: string, opacity: number): void => {
+      const line = this.tethers[used];
+      if (!line) return;
+      used++;
+      const pos = line.geometry.attributes.position as THREE.BufferAttribute;
+      pos.setXYZ(
+        0,
+        interpPos(from.px, from.x, alpha),
+        SHIP_Y + 0.15,
+        interpPos(from.pz, from.z, alpha),
+      );
+      pos.setXYZ(1, interpPos(to.px, to.x, alpha), SHIP_Y + 0.15, interpPos(to.pz, to.z, alpha));
+      pos.needsUpdate = true;
+      line.material.color.set(color);
+      line.material.opacity = opacity;
+      line.visible = true;
+    };
+    for (const enemy of world.enemies) {
+      if (enemy.dead) continue;
+      if (enemy.shieldTenderId !== undefined && enemy.shield > 0) {
+        const tender = world.enemies.find((e) => e.id === enemy.shieldTenderId && !e.dead);
+        if (tender) place(tender, enemy, '#91e6ff', 0.95);
+      }
+      if (enemy.towTargetId !== undefined) {
+        const rock = world.props.find((p) => p.id === enemy.towTargetId && !p.dead);
+        if (rock) place(enemy, rock, '#ffb060', enemy.laserT > 0 ? 0.42 : 1);
+      }
+      if (enemy.def.repair) {
+        let best: EnemyEntity | undefined;
+        let bestDistance = enemy.def.repair.range ** 2;
+        for (const other of world.enemies) {
+          if (other === enemy || other.dead || other.hp >= other.maxHp) continue;
+          const distance = (other.x - enemy.x) ** 2 + (other.z - enemy.z) ** 2;
+          if (distance < bestDistance) {
+            bestDistance = distance;
+            best = other;
+          }
+        }
+        if (best) place(enemy, best, '#3ddc84', 0.8);
+      }
+    }
+    for (let i = used; i < this.tethers.length; i++) this.tethers[i]!.visible = false;
+  }
+
   /** Companion drones: orbiting octahedra, one per drafted tier. */
   private syncDrones(world: World, alpha: number): void {
     let used = 0;
@@ -477,9 +509,33 @@ export class ActorView {
       if (e.dead || e.laserPhase === 0 || eUsed >= ENEMY_BEAM_CAP) continue;
       const weapon = content.weapons.get(e.def.weapon ?? '');
       if (!weapon) continue;
-      const s = this.enemyBeams[eUsed++]!;
       const ex = interpPos(e.px, e.x, alpha);
       const ez = interpPos(e.pz, e.z, alpha);
+      if (e.def.id === 'pincer') {
+        if (e.laserPhase !== 1) continue;
+        for (let i = 0; i < weapon.count && eUsed < ENEMY_BEAM_CAP; i++) {
+          const angle = fanAngle(e.aimAngle, weapon.spread, i, weapon.count);
+          const dx = Math.cos(angle);
+          const dz = Math.sin(angle);
+          const edge = dx < 0 ? world.bounds.minX - 1 : world.bounds.maxX + 1;
+          const length = Math.min((edge - ex) / dx, (bottom - ez) / dz);
+          const s = this.enemyBeams[eUsed++]!;
+          for (const mesh of [s.mesh, s.core]) {
+            mesh.visible = true;
+            mesh.userData.weaponFamily = 'pincer';
+            mesh.position.set(ex + (dx * length) / 2, SHIP_Y + 0.05, ez + (dz * length) / 2);
+            mesh.rotation.z = Math.atan2(dx, dz);
+          }
+          s.mat.color.set('#fa6b36');
+          s.mat.opacity = 0.25 + 0.08 * Math.sin(this.t * 14) * this.flashScale;
+          s.mesh.scale.set(0.42, length, 1);
+          s.coreMat.color.set('#ffbf8a');
+          s.coreMat.opacity = 0.78;
+          s.core.scale.set(0.07, length, 1);
+        }
+        continue;
+      }
+      const s = this.enemyBeams[eUsed++]!;
       const length = Math.max(0.5, bottom - ez);
       const warn = e.laserPhase === 1;
       const railWarning = weapon.family === 'railgun';
@@ -493,14 +549,17 @@ export class ActorView {
       s.mesh.visible = true;
       s.mesh.userData.weaponFamily = weapon.family;
       s.mesh.position.set(ex, SHIP_Y + 0.05, ez + length / 2);
+      s.mesh.rotation.z = 0;
       // Rail sentries paint a hairline firing solution, not a wide laser
       // corridor. The physical amber slug appears only after this disappears.
-      s.mesh.scale.set(weapon.size * (railWarning ? 1.15 : 2), length, 1);
+      const halfWidth = weapon.size + (e.bossParentId === undefined ? 0 : 0.3);
+      s.mesh.scale.set(halfWidth * (railWarning ? 1.15 : 2), length, 1);
       s.coreMat.color.set(railWarning ? '#fff1c7' : weapon.color);
       s.coreMat.opacity = railWarning ? 0.68 : warn ? 0.4 : 0.95;
       s.core.visible = true;
       s.core.userData.weaponFamily = weapon.family;
       s.core.position.set(ex, SHIP_Y + 0.06, ez + length / 2);
+      s.core.rotation.z = 0;
       s.core.scale.set(weapon.size * (railWarning ? 0.22 : 0.5), length, 1);
     }
     for (let i = eUsed; i < ENEMY_BEAM_CAP; i++) {
@@ -512,17 +571,30 @@ export class ActorView {
   /** Blue shield bubbles and armor telegraphs over protected entities. */
   private syncShields(world: World, alpha: number): void {
     let used = 0;
-    const place = (x: number, z: number, radius: number, color: string): void => {
+    const place = (
+      x: number,
+      z: number,
+      radius: number,
+      color: string,
+      outlined: boolean,
+    ): void => {
       if (used >= SHIELD_CAP) return;
       const s = this.shields[used++]!;
       const pulse = 0.5 + 0.5 * Math.sin(this.t * 9);
       s.mat.color.set(color);
-      s.mat.opacity = 0.14 + 0.16 * pulse;
+      s.mat.opacity = outlined ? 0.042 : 0.14 + 0.16 * pulse;
       s.mesh.visible = true;
       s.mesh.position.set(x, SHIP_Y + 0.12, z);
       s.mesh.scale.setScalar(radius * 1.35);
       s.mesh.rotation.y = this.t * 1.6;
       s.mesh.rotation.x = this.t * 0.7;
+      s.rim.visible = outlined;
+      if (outlined) {
+        s.rim.position.set(x, SHIP_Y + 0.08, z);
+        s.rim.scale.setScalar(radius * 1.28);
+        s.rim.material.color.set(color);
+        s.rim.material.opacity = 0.66 + 0.15 * pulse * this.flashScale;
+      }
     };
     for (const e of world.enemies) {
       if (e.dead || (e.armor <= 0 && e.shield <= 0)) continue;
@@ -531,6 +603,7 @@ export class ActorView {
         interpPos(e.pz, e.z, alpha),
         e.def.radius,
         e.shield > 0 ? '#48dbfb' : '#9fd8ff',
+        e.shieldTenderId !== undefined || e.bossParentId !== undefined,
       );
     }
     const boss = world.boss;
@@ -540,9 +613,13 @@ export class ActorView {
         interpPos(boss.pz, boss.z, alpha),
         boss.def.radius,
         boss.shield > 0 ? '#48dbfb' : '#9fd8ff',
+        boss.def.modules.length > 0,
       );
     }
-    for (let i = used; i < SHIELD_CAP; i++) this.shields[i]!.mesh.visible = false;
+    for (let i = used; i < SHIELD_CAP; i++) {
+      this.shields[i]!.mesh.visible = false;
+      this.shields[i]!.rim.visible = false;
+    }
   }
 
   /** Clear all views (mission restart). */
@@ -553,7 +630,10 @@ export class ActorView {
     this.live.clear();
     for (const slot of this.playerViews.values()) this.release(slot);
     this.playerViews.clear();
-    for (const s of this.shields) s.mesh.visible = false;
+    for (const s of this.shields) {
+      s.mesh.visible = false;
+      s.rim.visible = false;
+    }
     for (const s of this.fields) s.mesh.visible = false;
     for (const s of [...this.beams, ...this.enemyBeams]) {
       s.mesh.visible = false;
