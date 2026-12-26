@@ -6,6 +6,31 @@ Releases are tagged in git and on GitHub.
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-26
+
+### Added
+
+- Weapon classes have distinct motion, silhouettes, range, and interception
+  rules. The content reference includes authored enemy usage across all nine
+  missions.
+- The Flare Bomber fires a split Firework Bomb. The Rail Sentry warns the
+  player before firing a rare shield-bypassing slug.
+- Rocket Salvo splashes nearby enemies on impact. Ricochet Laser can redirect
+  between enemies after a hit.
+
+### Changed
+
+- Physical missiles and rail slugs can be shot down. Energy ordnance survives
+  interception, and beam corridors can clear physical projectiles.
+- Railguns bypass ordinary shield pools. Prism and Targeting lasers drain
+  shields more efficiently and deal less damage to bare hulls.
+
+### Fixed
+
+- Cluster Bomblets get time to separate before contact can detonate them.
+- Tidal Wave's collision band follows its curved front.
+- Simulation rules advanced to 14. Earlier replay traces are incompatible.
+
 ## [1.2.0] - 2026-12-26
 
 ### Added

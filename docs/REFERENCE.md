@@ -163,7 +163,7 @@ The Rail Sentry warns before firing one interceptable Rail Slug (`e_rail`) that 
 | **Ricochet Orb** (`e_bounce`)   | bullet / bounce    | 9      | 0.7  | 19    | 3     | 0.8    | 2.6  | 0   | —      | —            | —              | —    | —           | —        | `#ff6bd8` |
 | **Pinwheel Orb** (`e_orb`)      | bullet / standard  | 7      | 0.9  | 13    | 1     | 0      | 3.2  | 0   | —      | —            | —              | —    | —           | —        | `#e879f9` |
 | **Shockwave Ring** (`e_shock`)  | bullet / shockwave | 12     | 0.45 | 0.1   | 1     | 0      | 1.6  | 0   | —      | —            | —              | —    | —           | —        | `#ff7a3d` |
-| **Targeting Laser** (`e_laser`) | beam / standard    | 6      | 10   | —     | 1     | 0      | 2.5  | 0   | —      | —            | —              | —    | 100/40/25/1 | —        | `#ff3b3b` |
+| **Targeting Laser** (`e_laser`) | beam / standard    | 6      | 10   | —     | 1     | 0      | —    | 0   | —      | —            | —              | —    | —           | —        | `#ff3b3b` |
 | **Rail Slug** (`e_rail`)        | bullet / standard  | 18     | 0.4  | 44    | 1     | 0      | 1.6  | 1   | —      | full         | —              | —    | —           | —        | `#ffcb8d` |
 | **Pulse** (`pulse`)             | bullet / standard  | 8      | 1.1  | 16    | 1     | 0      | 2.5  | 0   | —      | —            | —              | —    | —           | —        | `#ff6b6b` |
 | **Spit** (`spit`)               | bullet / standard  | 5      | 1.6  | 20    | 1     | 0      | 2.5  | 0   | —      | —            | —              | —    | —           | —        | `#ff9f43` |
@@ -174,7 +174,7 @@ The Rail Sentry warns before firing one interceptable Rail Slug (`e_rail`) that 
 - **Ricochet Orb** (`e_bounce`): Projectile fired up-field. Default `life` 2.5s unless set. Bounces off the field walls instead of dying on them.
 - **Pinwheel Orb** (`e_orb`): Projectile fired up-field. Default `life` 2.5s unless set.
 - **Shockwave Ring** (`e_shock`): Projectile fired up-field. Default `life` 2.5s unless set. Stationary expanding ring; scorches anything standing on the expanding front.
-- **Targeting Laser** (`e_laser`): Sustained corridor up-field, ticking `damage` `fireRate`×/s. Drains `energy`; locks out for `cooldown`s when empty, then recharges at `energyRegen`/s.
+- **Targeting Laser** (`e_laser`): The Sniper Frigate warns for 0.8 seconds, then fires downfield for 1.2 seconds. It deals 6 raw damage per tick at 10 ticks per second. The firing cooldown scales with difficulty.
 - **Pulse** (`pulse`): Projectile fired up-field. Default `life` 2.5s unless set.
 - **Spit** (`spit`): Projectile fired up-field. Default `life` 2.5s unless set.
 - **Fan Spray** (`fan`): Projectile fired up-field. Default `life` 2.5s unless set.
