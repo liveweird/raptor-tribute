@@ -36,6 +36,7 @@ import {
   POISON_TICK,
   shieldCap,
   SPEED_MULT,
+  TIMER_EPSILON,
 } from './world';
 
 /** Poison tick colour (Venom Rounds draft). */
@@ -46,6 +47,13 @@ const PLAYER_K = 16;
 const BURST_GAP = 0.13;
 /** Beam damage chunks land this often (seconds) — keeps events sane. */
 const BEAM_TICK = 0.1;
+const NAMED_PRIMARY_ALTS = new Set([
+  'vulcan',
+  'mining_laser',
+  'ship_mine',
+  'incinerator',
+  'seeker',
+]);
 
 const NO_INPUT: InputState = {
   up: false,
@@ -122,13 +130,23 @@ export function stepPlayers(world: World, dt: number, inputs: Record<string, Inp
     // the cooldown ends the tank refills in full.
     if (p.altCd > 0) {
       p.altCd = Math.max(0, p.altCd - dt);
-      if (p.altCd === 0) p.altCharge = ALT_DURATION;
+      if (p.altCd <= TIMER_EPSILON) {
+        p.altCd = 0;
+        p.altCharge = ALT_DURATION;
+      }
     }
-    p.altActive = inp.alt && p.altCd <= 0 && p.altCharge > 0;
-    if (p.altActive) {
+    const altFiring = inp.alt && p.altCd <= 0 && p.altCharge > 0;
+    if (altFiring) {
       p.altCharge = Math.max(0, p.altCharge - dt);
-      if (p.altCharge === 0) p.altCd = ALT_COOLDOWN;
+      // Fixed-step subtraction can leave a tiny positive residue and grant an
+      // extra overrun tick. Normalize it while still letting this final tick
+      // fire in alternate mode.
+      if (p.altCharge <= TIMER_EPSILON) {
+        p.altCharge = 0;
+        p.altCd = ALT_COOLDOWN;
+      }
     }
+    p.altActive = altFiring && p.altCharge > 0;
 
     // Guns: autofire — cooldowns are the only gate, no trigger needed.
     // Beams use their own energy and lockout state instead of projectile
@@ -140,15 +158,22 @@ export function stepPlayers(world: World, dt: number, inputs: Record<string, Inp
     for (const wid of p.weapons) {
       const weapon = content.weapons.get(wid);
       if (!weapon) continue;
-      const alt = p.altActive ? weapon.alt : undefined;
-      const altRate = alt?.rate ?? (p.altActive ? ALT_FIRE_RATE : 1);
+      const alt = altFiring ? weapon.alt : undefined;
+      const altRate = alt?.rate ?? (altFiring ? ALT_FIRE_RATE : 1);
       if (weapon.kind === 'beam') {
         // Prism owns the ray corridor while active: it bypasses normal
         // energy/lockout without stacking a duplicate equipped ray.
         if (weapon.id === 'ray' && prismActive) continue;
-        const widthMult = alt?.size ?? (p.altActive ? ALT_BEAM_WIDEN : 1);
+        const widthMult = alt?.size ?? (altFiring ? ALT_BEAM_WIDEN : 1);
         const halfWidth = weapon.size * widthMult;
-        if (stepBeam(world, p, weapon, dt, { halfWidth, rateMult: altRate, beamDamageTick })) {
+        if (
+          stepBeam(world, p, weapon, dt, {
+            halfWidth,
+            rateMult: altRate,
+            energyDrainMult: alt?.energyDrain ?? 1,
+            beamDamageTick,
+          })
+        ) {
           activeBeams.add(wid);
           if (!p.beam || halfWidth > p.beam.halfWidth) {
             p.beam = { color: weapon.color, halfWidth };
@@ -168,16 +193,21 @@ export function stepPlayers(world: World, dt: number, inputs: Record<string, Inp
         weapon,
         owner: 'player',
         shooterId: p.id,
-        damageMult: p.stats.damageMult,
+        damageMult: p.stats.damageMult * (alt?.damage ?? 1),
         rangeMult: p.stats.rangeMult,
         // Piercing Rounds draft: target penetration and shield piercing are
         // separate systems, but share the same tiered upgrade.
-        pierceLeft: wid === 'vulcan' ? p.stats.vulcanPierce : undefined,
+        pierceLeft:
+          wid === 'vulcan' ? p.stats.vulcanPierce + (alt?.pierce ?? 0) : alt?.pierce || undefined,
         shieldPierce: p.stats.shieldPierce,
         // Alt-fire overrun: the gun's own pattern, or nothing.
         countMult: alt?.count,
         spreadAdd: alt?.spread,
         sizeMult: alt?.size,
+        alt: altFiring && NAMED_PRIMARY_ALTS.has(weapon.id),
+        mineTriggerMult: alt?.trigger,
+        blastRadiusMult: alt?.blast,
+        flashover: alt?.flashover,
       });
       p.cooldowns[wid] =
         1 / (weapon.fireRate * p.stats.fireRateMult * altRate * (p.hyperT > 0 ? 2 : 1));
@@ -189,9 +219,17 @@ export function stepPlayers(world: World, dt: number, inputs: Record<string, Inp
     if (prismActive) {
       const ray = content.weapons.get('ray');
       if (ray) {
-        const halfWidth = ray.size * (p.altActive ? (ray.alt?.size ?? ALT_BEAM_WIDEN) : 1);
-        const rateMult = p.altActive ? (ray.alt?.rate ?? ALT_FIRE_RATE) : 1;
-        if (stepBeam(world, p, ray, dt, { prism: true, halfWidth, rateMult, beamDamageTick })) {
+        const halfWidth = ray.size * (altFiring ? (ray.alt?.size ?? ALT_BEAM_WIDEN) : 1);
+        const rateMult = altFiring ? (ray.alt?.rate ?? ALT_FIRE_RATE) : 1;
+        if (
+          stepBeam(world, p, ray, dt, {
+            prism: true,
+            halfWidth,
+            rateMult,
+            energyDrainMult: altFiring ? (ray.alt?.energyDrain ?? 1) : 1,
+            beamDamageTick,
+          })
+        ) {
           if (!p.beam || halfWidth > p.beam.halfWidth) {
             p.beam = { color: ray.color, halfWidth };
           }
@@ -279,9 +317,15 @@ function stepBeam(
   p: PlayerEntity,
   weapon: Weapon,
   dt: number,
-  options: { halfWidth: number; rateMult: number; beamDamageTick: boolean; prism?: boolean },
+  options: {
+    halfWidth: number;
+    rateMult: number;
+    energyDrainMult: number;
+    beamDamageTick: boolean;
+    prism?: boolean;
+  },
 ): boolean {
-  const { halfWidth, rateMult, beamDamageTick, prism = false } = options;
+  const { halfWidth, rateMult, energyDrainMult, beamDamageTick, prism = false } = options;
   if (!prism && (p.beamCooldowns[weapon.id] ?? 0) > 0) return false;
   const energy = p.beamEnergy[weapon.id] ?? weapon.energy;
   if (!prism && weapon.energy > 0 && energy <= 0) {
@@ -289,7 +333,7 @@ function stepBeam(
     return false;
   }
   if (!prism && weapon.energy > 0) {
-    p.beamEnergy[weapon.id] = Math.max(0, energy - weapon.energyDrain * dt);
+    p.beamEnergy[weapon.id] = Math.max(0, energy - weapon.energyDrain * energyDrainMult * dt);
     if (p.beamEnergy[weapon.id] === 0) p.beamCooldowns[weapon.id] = weapon.cooldown;
   }
 
@@ -589,10 +633,13 @@ export function stepEnemies(world: World, dt: number): void {
     }
     // Incinerating rockets: burn ticks in chunks like poison.
     if (e.burnT > 0) {
-      e.burnT -= dt;
-      e.burnTick += dt;
-      while (e.burnTick >= BURN_TICK) {
-        e.burnTick -= BURN_TICK;
+      // Only accrue time that remains on the effect. The epsilon makes the
+      // exact 30th/60th/90th fixed steps land despite float representation.
+      e.burnTick += Math.min(dt, e.burnT);
+      e.burnT = Math.max(0, e.burnT - dt);
+      if (e.burnT <= TIMER_EPSILON) e.burnT = 0;
+      while (e.burnTick + TIMER_EPSILON >= BURN_TICK) {
+        e.burnTick = Math.max(0, e.burnTick - BURN_TICK);
         const dealt = damageEnemyPart(world, e, e.burnDps * BURN_TICK);
         if (dealt > 0) {
           world.events.push({

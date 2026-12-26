@@ -10,22 +10,26 @@ Generated from the parsed registries (`src/content/data/*.ts` via `src/content/r
 
 - `pierce` lets a round pass through the first target it hits. `shieldPierce` is flat damage that bypasses a target's shield per hit. `homing` is missile turn rate in rad/s; `homingRange` (default 16) is the seeker acquisition range. `burnDps`/`burnDuration` apply damage-over-time on hit.
 
-- Alt fire (hold K) applies the weapon's `alt` multipliers on top of the base values. Alt fire is a player-only pattern.
+- Hold **K**, left **Shift**, or the gamepad's left bumper to use alternate fire.
+  Each pilot has three seconds of charge. Releasing the control saves the
+  remaining charge. Exhausting it starts a five-second recharge while the
+  weapons return to standard fire. Mining Laser energy and lockout are separate
+  from this charge.
 
 ## Weapons — Player arms
 
-| Weapon                         | Kind / behavior    | Damage | Rate | Speed | Count | Spread | Life | HP  | Pierce | ShieldPierce | Homing / range | Burn | Beam energy | Alt fire               | Colour    |
-| ------------------------------ | ------------------ | ------ | ---- | ----- | ----- | ------ | ---- | --- | ------ | ------------ | -------------- | ---- | ----------- | ---------------------- | --------- |
-| **Vulcan Cannon** (`vulcan`)   | bullet / standard  | 6      | 5    | 36    | 1     | 0.02   | 0.8  | 0   | —      | —            | —              | —    | —           | rate ×2.2, spread 0.05 | `#7df9ff` |
-| **Scatter Shot** (`scatter`)   | bullet / standard  | 4      | 5    | 30    | 5     | 0.55   | 2.5  | 1   | —      | —            | —              | —    | —           | spread 0.9             | `#ffd166` |
-| **Piercing Laser** (`lance`)   | laser / standard   | 24     | 2.2  | 62    | 1     | 0      | 1.4  | 0   | yes    | 4            | —              | —    | —           | size ×1.7              | `#ff5d8f` |
-| **Swarm Missiles** (`swarm`)   | missile / standard | 16     | 1.5  | 22    | 2     | 0.7    | 3.5  | 0   | —      | —            | 2.8 rad/s / 16 | —    | —           | count ×2, spread 0.15  | `#b3ff66` |
-| **Prism Laser** (`ray`)        | beam / standard    | 62     | 10   | —     | 1     | 0      | 2.5  | 0   | —      | 4            | —              | —    | 100/40/25/2 | size ×1.5              | `#ff3b6b` |
-| **Hornet Mines** (`mine`)      | bullet / mine      | 48     | 0.9  | 7     | 2     | 0.6    | 6.5  | 3   | —      | —            | —              | —    | —           | rate ×2.4              | `#f6b93b` |
-| **Hunter Missiles** (`hunter`) | missile / standard | 34     | 1.2  | 20    | 1     | 0      | 3.4  | 0   | —      | —            | 3.6 rad/s / 16 | —    | —           | rate ×0.85, size ×1.5  | `#ff6b81` |
-| **Rocket Salvo** (`rocket`)    | bullet / standard  | 9      | 1.7  | 26    | 6     | 0.85   | 1.3  | 1   | —      | —            | —              | —    | —           | rate ×1.4, count ×2    | `#ffa502` |
-| **Wisp Torpedoes** (`torpedo`) | bullet / torpedo   | 42     | 0.85 | 8.5   | 1     | 0      | 1.5  | 1   | —      | —            | —              | —    | —           | rate ×1.8              | `#7d5fff` |
-| **Tidal Wave** (`wave`)        | bullet / wave      | 28     | 0.75 | 15    | 1     | 0      | 1.7  | 0   | yes    | —            | —              | —    | —           | size ×1.6              | `#3ad1ff` |
+| Weapon                         | Kind / behavior    | Damage | Rate | Speed | Count | Spread | Life | HP  | Pierce | ShieldPierce | Homing / range | Burn | Beam energy | Alt fire              | Colour    |
+| ------------------------------ | ------------------ | ------ | ---- | ----- | ----- | ------ | ---- | --- | ------ | ------------ | -------------- | ---- | ----------- | --------------------- | --------- |
+| **Vulcan Cannon** (`vulcan`)   | bullet / standard  | 6      | 5    | 36    | 1     | 0.02   | 0.8  | 0   | —      | —            | —              | —    | —           | Shredder Burst        | `#7df9ff` |
+| **Scatter Shot** (`scatter`)   | bullet / standard  | 4      | 5    | 30    | 5     | 0.55   | 2.5  | 1   | —      | —            | —              | —    | —           | spread 0.9            | `#ffd166` |
+| **Piercing Laser** (`lance`)   | laser / standard   | 24     | 2.2  | 62    | 1     | 0      | 1.4  | 0   | yes    | 4            | —              | —    | —           | size ×1.7             | `#ff5d8f` |
+| **Swarm Missiles** (`swarm`)   | missile / standard | 16     | 1.5  | 22    | 2     | 0.7    | 3.5  | 0   | —      | —            | 2.8 rad/s / 16 | —    | —           | count ×2, spread 0.15 | `#b3ff66` |
+| **Prism Laser** (`ray`)        | beam / standard    | 62     | 10   | —     | 1     | 0      | 2.5  | 0   | —      | 4            | —              | —    | 100/40/25/2 | size ×1.5             | `#ff3b6b` |
+| **Hornet Mines** (`mine`)      | bullet / mine      | 48     | 0.9  | 7     | 2     | 0.6    | 6.5  | 3   | —      | —            | —              | —    | —           | rate ×2.4             | `#f6b93b` |
+| **Hunter Missiles** (`hunter`) | missile / standard | 34     | 1.2  | 20    | 1     | 0      | 3.4  | 0   | —      | —            | 3.6 rad/s / 16 | —    | —           | rate ×0.85, size ×1.5 | `#ff6b81` |
+| **Rocket Salvo** (`rocket`)    | bullet / standard  | 9      | 1.7  | 26    | 6     | 0.85   | 1.3  | 1   | —      | —            | —              | —    | —           | rate ×1.4, count ×2   | `#ffa502` |
+| **Wisp Torpedoes** (`torpedo`) | bullet / torpedo   | 42     | 0.85 | 8.5   | 1     | 0      | 1.5  | 1   | —      | —            | —              | —    | —           | rate ×1.8             | `#7d5fff` |
+| **Tidal Wave** (`wave`)        | bullet / wave      | 28     | 0.75 | 15    | 1     | 0      | 1.7  | 0   | yes    | —            | —              | —    | —           | size ×1.6             | `#3ad1ff` |
 
 - **Vulcan Cannon** (`vulcan`): Projectile fired up-field. Default `life` 2.5s unless set.
 - **Scatter Shot** (`scatter`): Projectile fired up-field. Default `life` 2.5s unless set.
@@ -40,14 +44,14 @@ Generated from the parsed registries (`src/content/data/*.ts` via `src/content/r
 
 ## Weapons — Ship primaries
 
-| Weapon                                   | Kind / behavior    | Damage | Rate | Speed | Count | Spread | Life | HP  | Pierce | ShieldPierce | Homing / range | Burn        | Beam energy  | Alt fire              | Colour    |
-| ---------------------------------------- | ------------------ | ------ | ---- | ----- | ----- | ------ | ---- | --- | ------ | ------------ | -------------- | ----------- | ------------ | --------------------- | --------- |
-| **Mining Laser** (`mining_laser`)        | beam / standard    | 40     | 10   | —     | 1     | 0      | 2.5  | 0   | —      | —            | —              | —           | 90/30/22/1.5 | size ×1.5             | `#ffb020` |
-| **Demolisher Mines** (`ship_mine`)       | bullet / mine      | 55     | 0.9  | 14    | 2     | 0.6    | 9    | 3   | —      | —            | —              | —           | —            | rate ×2.4             | `#f6b93b` |
-| **Incinerating Rockets** (`incinerator`) | bullet / standard  | 8      | 1.7  | 26    | 1     | 0      | 1.3  | 1   | —      | —            | —              | 14/s × 2.5s | —            | rate ×1.4             | `#ffa502` |
-| **Seeker Missiles** (`seeker`)           | missile / standard | 18     | 1.2  | 20    | 2     | 0.5    | 2.6  | 0   | —      | —            | 2.4 rad/s / 10 | —           | —            | count ×2, spread 0.15 | `#e879f9` |
-| **Cluster Bomb** (`cluster_bomb`)        | missile / bomb     | 40     | 0.5  | 12    | 1     | 0      | 1.2  | 1   | —      | —            | —              | —           | —            | —                     | `#ff9f43` |
-| **Cluster Bomblet** (`clusterlet`)       | missile / bomb     | 25     | 0.5  | 11    | 1     | 0      | 0.9  | 1   | —      | —            | —              | —           | —            | —                     | `#ff7a3d` |
+| Weapon                                   | Kind / behavior    | Damage | Rate | Speed | Count | Spread | Life | HP  | Pierce | ShieldPierce | Homing / range | Burn        | Beam energy  | Alt fire    | Colour    |
+| ---------------------------------------- | ------------------ | ------ | ---- | ----- | ----- | ------ | ---- | --- | ------ | ------------ | -------------- | ----------- | ------------ | ----------- | --------- |
+| **Mining Laser** (`mining_laser`)        | beam / standard    | 40     | 10   | —     | 1     | 0      | 2.5  | 0   | —      | —            | —              | —           | 90/30/22/1.5 | Wide Cut    | `#ffb020` |
+| **Demolisher Mines** (`ship_mine`)       | bullet / mine      | 55     | 0.9  | 14    | 2     | 0.6    | 9    | 3   | —      | —            | —              | —           | —            | Wide Fuse   | `#f6b93b` |
+| **Incinerating Rockets** (`incinerator`) | bullet / standard  | 8      | 1.7  | 26    | 1     | 0      | 1.3  | 1   | —      | —            | —              | 14/s × 2.5s | —            | Flashover   | `#ffa502` |
+| **Seeker Missiles** (`seeker`)           | missile / standard | 18     | 1.2  | 20    | 2     | 0.5    | 2.6  | 0   | —      | —            | 2.4 rad/s / 10 | —           | —            | Double Rack | `#e879f9` |
+| **Cluster Bomb** (`cluster_bomb`)        | missile / bomb     | 40     | 0.5  | 12    | 1     | 0      | 1.2  | 1   | —      | —            | —              | —           | —            | —           | `#ff9f43` |
+| **Cluster Bomblet** (`clusterlet`)       | missile / bomb     | 25     | 0.5  | 11    | 1     | 0      | 0.9  | 1   | —      | —            | —              | —           | —            | —           | `#ff7a3d` |
 
 - **Mining Laser** (`mining_laser`): Sustained corridor up-field, ticking `damage` `fireRate`×/s. Drains `energy`; locks out for `cooldown`s when empty, then recharges at `energyRegen`/s.
 - **Demolisher Mines** (`ship_mine`): Projectile fired up-field. Default `life` 2.5s unless set. Decelerates, hovers, then proximity-detonates. Bomber mines fly forth; Hornet Mines trail behind the ship.
@@ -55,6 +59,16 @@ Generated from the parsed registries (`src/content/data/*.ts` via `src/content/r
 - **Seeker Missiles** (`seeker`): Guided projectile: turns toward targets at `homing` rad/s within `homingRange` (default 16).
 - **Cluster Bomb** (`cluster_bomb`): Flies straight and releases five bomblets when its fuse expires or it is shot down.
 - **Cluster Bomblet** (`clusterlet`): Fans out from the parent bomb and detonates on its own short fuse or when shot down.
+
+## Primary alternate-fire modes
+
+| Hull        | Mode           | Effect                                                                                                                                                                                                                                 |
+| ----------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Allrounder  | Shredder Burst | Vulcan fires 85% more often. Rounds are 12% wider and penetrate one additional target.                                                                                                                                                 |
+| Surveyor    | Wide Cut       | The Mining Laser cuts an 80% wider lane and deals 40% more damage per second. It draws 35% more beam energy.                                                                                                                           |
+| Demolisher  | Wide Fuse      | Mines launch 50% more often, trigger at 2.30 units, and blast out to 4.50 units. Standard mines trigger at 1.70 and blast out to 3.60 units. Target radius is added for both modes.                                                    |
+| Interceptor | Flashover      | Rockets fire 30% more often. A successful impact can spread a short burn to the closest unburned enemy within 2.6 units of impact. The secondary burn deals 60% of the direct burn's damage per second for 1.5 seconds and ends there. |
+| Prototype   | Double Rack    | Launches four guided missiles in a wider fan. Each deals 78% of standard missile damage.                                                                                                                                               |
 
 ## Weapons — Wild weapons
 

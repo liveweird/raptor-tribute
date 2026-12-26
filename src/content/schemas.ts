@@ -40,6 +40,9 @@ export const WeaponBehavior = z.enum([
  * of rate, volley size, spread and size. Enemy guns carry none.
  */
 export const WeaponAltSchema = z.object({
+  /** Player-facing name and explanation shown in the loadout/HUD. */
+  label: z.string().min(1).optional(),
+  desc: z.string().min(1).optional(),
   /** Fire-rate multiplier while engaged. */
   rate: z.number().positive().default(1),
   /** Volley-size multiplier. */
@@ -48,6 +51,24 @@ export const WeaponAltSchema = z.object({
   spread: z.number().min(0).default(0),
   /** Projectile / beam size multiplier. */
   size: z.number().positive().default(1),
+  /** Per-projectile damage multiplier. Beam output is controlled by rate. */
+  damage: z.number().positive().default(1),
+  /** Extra targets a projectile can penetrate. */
+  pierce: z.number().int().min(0).default(0),
+  /** Sustained-beam energy drain multiplier. */
+  energyDrain: z.number().positive().default(1),
+  /** Mine proximity-fuse radius multiplier. */
+  trigger: z.number().positive().default(1),
+  /** Mine blast-radius multiplier. */
+  blast: z.number().positive().default(1),
+  /** One-hop burn propagated from a successful projectile hit. */
+  flashover: z
+    .object({
+      range: z.number().positive(),
+      damage: z.number().positive(),
+      duration: z.number().positive(),
+    })
+    .optional(),
 });
 export type WeaponAlt = z.infer<typeof WeaponAltSchema>;
 

@@ -21,8 +21,13 @@ export const WEAPONS: Weapon[] = [
     hp: 0,
     color: '#7df9ff',
     size: 0.14,
-    // Shredder: a faster, wider stream.
-    alt: { rate: 2.2, spread: 0.05 },
+    alt: {
+      label: 'Shredder Burst',
+      desc: 'Fires 85% more often with 12% wider rounds that punch through one extra target.',
+      rate: 1.85,
+      size: 1.12,
+      pierce: 1,
+    },
   },
   {
     id: 'scatter',
@@ -190,7 +195,13 @@ export const WEAPONS: Weapon[] = [
     hp: 0,
     color: '#ffb020',
     size: 0.7,
-    alt: { size: 1.5 },
+    alt: {
+      label: 'Wide Cut',
+      desc: 'Cuts an 80% wider beam with 40% more damage per second. Draws 35% more energy.',
+      size: 1.8,
+      rate: 1.4,
+      energyDrain: 1.35,
+    },
   },
   {
     // Bomber: thrown mines decelerate to a hover, then proximity-blast.
@@ -206,7 +217,14 @@ export const WEAPONS: Weapon[] = [
     hp: 3,
     color: '#f6b93b',
     size: 0.22,
-    alt: { rate: 2.4 },
+    alt: {
+      label: 'Wide Fuse',
+      desc: 'Launches mines 50% more often. They trigger from farther away and have a wider blast.',
+      rate: 1.5,
+      size: 1.18,
+      trigger: 1.35,
+      blast: 1.25,
+    },
     life: 9,
   },
   {
@@ -224,7 +242,12 @@ export const WEAPONS: Weapon[] = [
     burnDuration: 2.5,
     color: '#ffa502',
     size: 0.15,
-    alt: { rate: 1.4 },
+    alt: {
+      label: 'Flashover',
+      desc: 'Fires 30% more often and can spread a weaker burn to one nearby enemy on impact.',
+      rate: 1.3,
+      flashover: { range: 2.6, damage: 0.6, duration: 1.5 },
+    },
     life: 1.3,
   },
   {
@@ -242,7 +265,13 @@ export const WEAPONS: Weapon[] = [
     homingRange: 10,
     color: '#e879f9',
     size: 0.18,
-    alt: { count: 2, spread: 0.15 },
+    alt: {
+      label: 'Double Rack',
+      desc: 'Four seekers in a wider fan. Each deals 22% less damage.',
+      count: 2,
+      spread: 0.25,
+      damage: 0.78,
+    },
     life: 2.6,
   },
   {

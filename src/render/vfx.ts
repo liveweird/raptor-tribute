@@ -140,11 +140,12 @@ export class Vfx {
     const weapon = content.weapons.get(ev.weaponId);
     const color = weapon?.color ?? (ev.owner === 'player' ? '#9eefff' : '#ff766d');
     const hostileCore = ev.owner === 'enemy' ? '#ffd0ca' : '#f2fcff';
+    const boost = ev.alt ? 1 : 0;
     // Each family has a firing signature: hot exhaust for ordnance,
     // needle sparks for a rail slug, and a clean flash for laser pulses.
     if (weapon?.kind === 'missile' || ev.weaponId === 'rocket' || ev.weaponId === 'incinerator') {
-      this.burst(ev.x, 0.55, ev.z, 7, '#ff9f43', 4.8, 0.22, 0.1);
-      this.burst(ev.x, 0.55, ev.z, 3, hostileCore, 3.2, 0.1, 0.05);
+      this.burst(ev.x, 0.55, ev.z, 7 + 4 * boost, '#ff9f43', 4.8, 0.22, 0.1);
+      this.burst(ev.x, 0.55, ev.z, 3, ev.alt ? color : hostileCore, 3.2, 0.1, 0.05);
     } else if (ev.weaponId === 'railgun') {
       this.burst(ev.x, 0.55, ev.z, 11, color, 8.5, 0.16, 0.05);
       this.burst(ev.x, 0.55, ev.z, 4, hostileCore, 4, 0.08, 0);
@@ -154,10 +155,22 @@ export class Vfx {
       this.burst(ev.x, 0.55, ev.z, 2, hostileCore, 3, 0.07, 0);
     } else if (weapon?.behavior === 'mine' || weapon?.behavior === 'flak') {
       this.burst(ev.x, 0.55, ev.z, 6, '#ffd166', 4.5, 0.18, 0.12);
+      if (ev.alt) this.shockwave(ev.x, ev.z, color, 3.5, 0.18, 0.25, 0.55);
     } else {
-      const muzzle = ev.owner === 'player' ? 4 : 3;
-      this.burst(ev.x, 0.55, ev.z, muzzle, color, 3.5, 0.11, 0.05);
+      const muzzle = (ev.owner === 'player' ? 4 : 3) + 3 * boost;
+      this.burst(ev.x, 0.55, ev.z, muzzle, color, 3.5 + 1.5 * boost, 0.11, 0.05);
     }
+  }
+
+  private flashover(ev: Extract<GameEvent, { t: 'flashover' }>): void {
+    // Trace the short jump to the new burning target with sparks.
+    for (let i = 0; i <= 5; i++) {
+      const f = i / 5;
+      const x = THREE.MathUtils.lerp(ev.x, ev.targetX, f);
+      const z = THREE.MathUtils.lerp(ev.z, ev.targetZ, f);
+      this.burst(x, 0.55, z, 2, ev.color, 1.5, 0.19, 0.25);
+    }
+    this.burst(ev.targetX, 0.56, ev.targetZ, 5, '#ffcf77', 2.8, 0.32, 0.65);
   }
 
   private powerUp(ev: Extract<GameEvent, { t: 'powerUp' }>): void {
@@ -209,6 +222,10 @@ export class Vfx {
       switch (ev.t) {
         case 'shot': {
           this.shot(ev);
+          break;
+        }
+        case 'flashover': {
+          this.flashover(ev);
           break;
         }
         case 'hit': {
@@ -334,7 +351,18 @@ export class Vfx {
           this.burst(ev.x, 0.6, ev.z, 10, '#fff3d6', 5, 0.25);
           this.burst(ev.x, 0.42, ev.z, 9, '#ff672f', 3.4, 0.75, 0.75);
           this.flashLight(ev.x, ev.z, ev.color, 42, 0.3);
-          this.shockwave(ev.x, ev.z, ev.color, ev.radius * 4.5, 0.32, ev.radius * 0.4, 0.9);
+          // Show the authored blast perimeter at the end of the expansion.
+          const duration = 0.32;
+          const start = ev.radius * 0.28;
+          this.shockwave(
+            ev.x,
+            ev.z,
+            ev.color,
+            (ev.radius - start) / duration,
+            duration,
+            start,
+            0.9,
+          );
           this.debris.burst(ev.x, ev.z, ev.color, 8, 6, 0.7);
           this.addTrauma(0.3);
           break;

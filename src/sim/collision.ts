@@ -23,6 +23,7 @@ import {
   detonateProjectileBomb,
   flakArmed,
   mineArmed,
+  propagateFlashover,
 } from './detonations';
 import type { Bullet, SegmentState, World } from './world';
 import { BOSS_FREEZE, SHOCKWAVE_HALF_WIDTH } from './world';
@@ -221,6 +222,7 @@ function collideStandard(world: World, bullet: Bullet): void {
       boss.freezeT = BOSS_FREEZE;
       world.events.push({ t: 'freeze', x: boss.x, z: boss.z });
     }
+    if (dealt > 0) propagateFlashover(world, bullet);
     if (dealt === 0 || bullet.pierceLeft <= 0) {
       bullet.dead = true;
     } else {

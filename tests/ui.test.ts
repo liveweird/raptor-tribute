@@ -283,6 +283,8 @@ describe('Screens', () => {
     expect(document.querySelector('.ship-name')!.textContent).toContain('Interceptor');
     expect(document.querySelector('.ship-weapon')!.textContent).toBe('Incinerating Rockets');
     expect(document.querySelector('.ship-ability')!.textContent).toBe('Signal cloak');
+    expect(document.querySelector('.ship-alt-name')!.textContent).toBe('Flashover');
+    expect(document.querySelector('.ship-alt-desc')!.textContent).toContain('nearby');
     expect(document.querySelector('.speed-stat')!.textContent).toBe('13.5');
     expect(document.querySelector<HTMLImageElement>('.ship-preview')!.src).toContain(
       '/art/ships/interceptor.webp',

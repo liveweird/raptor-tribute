@@ -163,11 +163,16 @@ export function applyPlayerHitEffects(
   tryFreeze(world, shooter, e);
   // Weapon burns (incinerating rockets): apply from the weapon itself.
   const weapon = content.weapons.get(bullet.weaponId);
-  if (weapon && weapon.burnDps > 0 && !e.dead) {
-    e.burnDps = weapon.burnDps * shooter.stats.damageMult;
-    e.burnT = weapon.burnDuration;
-    e.burnTick = 0;
+  const burnDps = bullet.burnDps ?? (weapon?.burnDps ?? 0) * shooter.stats.damageMult;
+  const burnDuration = bullet.burnDuration ?? weapon?.burnDuration ?? 0;
+  if (burnDps > 0 && burnDuration > 0 && !e.dead) {
+    // Refreshing a live burn preserves its partial tick. Rapid impacts must
+    // not keep resetting the accumulator and suppress all damage-over-time.
+    if (e.burnT <= 0) e.burnTick = 0;
+    e.burnDps = burnDps;
+    e.burnT = burnDuration;
   }
+  propagateFlashover(world, bullet, e);
   if (!includeVulcan || bullet.weaponId !== 'vulcan') return;
   // Vulcan specializations (drafts): poison on hit, blasts on kill. Segmented
   if (shooter.stats.poisonDps > 0 && !e.dead && world.rng.chance(shooter.stats.poisonChance)) {
@@ -178,6 +183,33 @@ export function applyPlayerHitEffects(
   if (e.dead && shooter.stats.explosive > 0) {
     vulcanBlast(world, e.x, e.z, shooter.stats.explosive, bullet.shieldPierce);
   }
+}
+
+/** Spread a launched alternate rocket's snapshotted burn to one nearby enemy. */
+export function propagateFlashover(
+  world: World,
+  bullet: Bullet,
+  impactedEnemy?: EnemyEntity,
+): void {
+  const { flashover, burnDps = 0, x, z, color } = bullet;
+  if (!flashover || burnDps <= 0) return;
+  let target: EnemyEntity | null = null;
+  const maxDistance = flashover.range ** 2;
+  let nearest = Number.POSITIVE_INFINITY;
+  for (const candidate of world.enemies) {
+    if (candidate === impactedEnemy || candidate.dead || candidate.armor > 0 || candidate.burnT > 0)
+      continue;
+    const distance = (candidate.x - x) ** 2 + (candidate.z - z) ** 2;
+    // Strict comparison preserves spawn order for deterministic ties.
+    if (distance > maxDistance || distance >= nearest) continue;
+    nearest = distance;
+    target = candidate;
+  }
+  if (!target) return;
+  target.burnDps = burnDps * flashover.damage;
+  target.burnT = flashover.duration;
+  target.burnTick = 0;
+  world.events.push({ t: 'flashover', x, z, targetX: target.x, targetZ: target.z, color });
 }
 
 /** Cryo Rounds: a hit may freeze the target's movement for a beat. */
@@ -197,18 +229,18 @@ export function mineArmed(world: World, mine: Bullet): boolean {
     // CPU mines fuse on the players instead.
     for (const p of world.players) {
       if (!p.alive || p.invuln > 0) continue;
-      const r = MINE_TRIGGER + p.ship.radius;
+      const r = MINE_TRIGGER * (mine.mineTriggerMult ?? 1) + p.ship.radius;
       if ((p.x - mine.x) ** 2 + (p.z - mine.z) ** 2 <= r * r) return true;
     }
     return false;
   }
   for (const e of world.enemies) {
     if (e.dead) continue;
-    if (aoeReachesEnemy(e, mine.x, mine.z, MINE_TRIGGER)) return true;
+    if (aoeReachesEnemy(e, mine.x, mine.z, MINE_TRIGGER * (mine.mineTriggerMult ?? 1))) return true;
   }
   const boss = world.boss;
   if (boss && !boss.dead) {
-    const r = MINE_TRIGGER + boss.def.radius;
+    const r = MINE_TRIGGER * (mine.mineTriggerMult ?? 1) + boss.def.radius;
     if ((boss.x - mine.x) ** 2 + (boss.z - mine.z) ** 2 <= r * r) return true;
   }
   return false;
@@ -221,7 +253,7 @@ export function detonateMine(world: World, mine: Bullet): void {
   detonateBlast(world, {
     x: mine.x,
     z: mine.z,
-    radius: MINE_BLAST,
+    radius: MINE_BLAST * (mine.blastRadiusMult ?? 1),
     color: mine.color,
     damage: mine.damage,
     shieldPierce: mine.shieldPierce,

@@ -109,13 +109,53 @@ describe('Vfx accessibility toggles', () => {
 });
 
 describe('Vfx identity language', () => {
+  it('shows flashover at both ends while reducing its brightness on request', () => {
+    const full = makeVfx();
+    const reduced = makeVfx();
+    reduced.vfx.setFlashReduced(true);
+    const event: GameEvent = {
+      t: 'flashover',
+      x: 0,
+      z: -6,
+      targetX: 2,
+      targetZ: -6,
+      color: '#ff8b42',
+    };
+    full.vfx.handleEvents([event]);
+    reduced.vfx.handleEvents([event]);
+    full.vfx.update(0.001);
+    reduced.vfx.update(0.001);
+
+    expect(activeParticles(full.scene)).toBe(17);
+    expect(activeParticles(reduced.scene)).toBe(17);
+    expect(maxParticleEnergy(reduced.scene)).toBeLessThan(maxParticleEnergy(full.scene) * 0.4);
+  });
+
+  it('expands a blast ring to its damage radius', () => {
+    const { vfx, scene } = makeVfx();
+    const radius = 4.5;
+    vfx.handleEvents([{ t: 'blast', x: 0, z: 0, radius, color: '#ffad53' }]);
+    vfx.update(0.319);
+    const ring = scene.children.find(
+      (child) =>
+        child instanceof THREE.Mesh && child.geometry.type === 'RingGeometry' && child.visible,
+    );
+    expect(ring?.scale.x).toBeLessThan(radius);
+    expect(ring?.scale.x).toBeCloseTo(radius, 1);
+  });
+
   it('gives missiles a denser exhaust burst than ordinary cannon fire', () => {
     const cannon = makeVfx();
     cannon.vfx.handleEvents([{ t: 'shot', x: 0, z: 0, weaponId: 'vulcan', owner: 'player' }]);
+    const shredder = makeVfx();
+    shredder.vfx.handleEvents([
+      { t: 'shot', x: 0, z: 0, weaponId: 'vulcan', owner: 'player', alt: true },
+    ]);
     const missile = makeVfx();
     missile.vfx.handleEvents([{ t: 'shot', x: 0, z: 0, weaponId: 'swarm', owner: 'player' }]);
 
     expect(activeParticles(cannon.scene)).toBe(4);
+    expect(activeParticles(shredder.scene)).toBe(7);
     expect(activeParticles(missile.scene)).toBe(10);
   });
 

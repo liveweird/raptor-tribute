@@ -67,6 +67,8 @@ export const PROP_DRIFT = 1.1;
 export const POISON_DURATION = 3;
 export const POISON_TICK = 0.5;
 export const BURN_TICK = 0.5;
+/** Floating-point tolerance for fixed-step countdowns and periodic ticks. */
+export const TIMER_EPSILON = 1e-9;
 /** Ship ability durations and cooldowns (seconds). */
 export const ABILITY_SHIELD_DURATION = 4;
 export const ABILITY_SHIELD_CD = 14;
@@ -117,7 +119,7 @@ export const MAX_ENEMIES = 32;
 export const MAX_PROPS = 16;
 /** The only replayable simulation rules version. A bump drops the
  *  previous ruleset: older traces are rejected, never mis-replayed. */
-export const SIM_RULES_VERSION = 12;
+export const SIM_RULES_VERSION = 13;
 
 export interface Bullet {
   x: number;
@@ -133,6 +135,16 @@ export interface Bullet {
    *  living seat, as earlier rules did. */
   shooterId?: string | undefined;
   weaponId: string;
+  /** True when this projectile was launched by a primary's alternate mode. */
+  alt?: boolean | undefined;
+  /** Weapon-authored burn captured at launch (already includes damage stats). */
+  burnDps?: number | undefined;
+  burnDuration?: number | undefined;
+  /** Alternate mine geometry captured at launch. */
+  mineTriggerMult?: number | undefined;
+  blastRadiusMult?: number | undefined;
+  /** One-hop secondary burn captured at launch. */
+  flashover?: { range: number; damage: number; duration: number } | undefined;
   /** Extra targets this round may pass through; 0 = dies on first hit,
    *  Infinity for weapons that pierce by definition. */
   pierceLeft: number;
@@ -396,7 +408,15 @@ export interface PlayerEntity {
 }
 
 export type GameEvent =
-  | { t: 'shot'; x: number; z: number; weaponId: string; owner: 'player' | 'enemy' }
+  | {
+      t: 'shot';
+      x: number;
+      z: number;
+      weaponId: string;
+      owner: 'player' | 'enemy';
+      /** Present only for an alternate primary volley. */
+      alt?: boolean;
+    }
   | {
       t: 'hit';
       x: number;
@@ -438,6 +458,14 @@ export type GameEvent =
     }
   | { t: 'powerUp'; x: number; z: number; powerUpId: string }
   | { t: 'blast'; x: number; z: number; radius: number; color: string }
+  | {
+      t: 'flashover';
+      x: number;
+      z: number;
+      targetX: number;
+      targetZ: number;
+      color: string;
+    }
   | {
       t: 'shieldHit';
       x: number;

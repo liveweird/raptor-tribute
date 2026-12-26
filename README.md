@@ -73,6 +73,10 @@ In local co-op, P1 keeps WASD only and P2 takes the arrows (see
 | Pause        | `P` / `Esc`                |
 | Mute         | `M`                        |
 
+The hangar describes each primary weapon's alternate fire. Hold the control
+to spend up to three seconds of charge. An empty tank refills after five
+seconds.
+
 Title screen: difficulty `←` `→` / `1`–`3`, hull `V`,
 challenge `X`, local co-op `C`, online co-op `O`, replay check `R`,
 screen shake `H`, reduced flashes `F` (persisted).

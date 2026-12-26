@@ -305,6 +305,24 @@
   white-space: nowrap;
 }
 
+.ship-systems .ship-alt {
+  grid-column: 1 / -1;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 5px 10px;
+  align-items: baseline;
+}
+
+.ship-systems .ship-alt-name {
+  color: var(--deck-signal);
+}
+
+.ship-alt-desc {
+  grid-column: 1 / -1;
+  color: #a7b9ba;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
 .screen.title .hangar-row.ships {
   z-index: 3;
   display: grid;

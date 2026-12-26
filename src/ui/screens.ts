@@ -29,6 +29,8 @@ export class Screens {
   private shipImage: HTMLImageElement;
   private shipWeapon: HTMLElement;
   private shipAbility: HTMLElement;
+  private shipAlt: HTMLElement;
+  private shipAltDesc: HTMLElement;
   private hullStat: HTMLElement;
   private speedStat: HTMLElement;
   private profileStat: HTMLElement;
@@ -79,6 +81,10 @@ export class Screens {
           <div class="ship-systems">
             <p><span>Primary system</span><b class="ship-weapon"></b></p>
             <p><span>Special system</span><b class="ship-ability"></b></p>
+            <p class="ship-alt">
+              <span>Alternate fire</span><b class="ship-alt-name"></b>
+              <small class="ship-alt-desc"></small>
+            </p>
           </div>
           <div class="hangar-row ships" role="group" aria-label="Choose hull"></div>
         </section>
@@ -136,6 +142,8 @@ export class Screens {
     });
     this.shipWeapon = this.title.querySelector('.ship-weapon')!;
     this.shipAbility = this.title.querySelector('.ship-ability')!;
+    this.shipAlt = this.title.querySelector('.ship-alt-name')!;
+    this.shipAltDesc = this.title.querySelector('.ship-alt-desc')!;
     this.hullStat = this.title.querySelector('.hull-stat')!;
     this.speedStat = this.title.querySelector('.speed-stat')!;
     this.profileStat = this.title.querySelector('.profile-stat')!;
@@ -264,6 +272,8 @@ export class Screens {
     this.shipRole.textContent = ship.desc;
     this.shipWeapon.textContent = weapon?.name ?? ship.defaultWeapons[0]!;
     this.shipAbility.textContent = this.abilityName(ship.ability);
+    this.shipAlt.textContent = weapon?.alt?.label ?? 'Overrun';
+    this.shipAltDesc.textContent = weapon?.alt?.desc ?? '';
     this.hullStat.textContent = String(ship.hull);
     this.speedStat.textContent = ship.speed.toFixed(1);
     this.profileStat.textContent = ship.radius.toFixed(2);

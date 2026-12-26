@@ -38,8 +38,9 @@ fields (0 = unlimited). Key fields:
 - `pierce`: passes through every target (`pierceLeft: Infinity`);
   distinct from `shieldPierce`, a flat damage amount that bypasses
   enemy/boss shields
-- `alt`: alt-fire pattern (`rate` / `count` / `spread` / `size`) —
-  player weapons should carry one
+- `alt`: the alternate-fire pattern. All ship primaries have a `label` and
+  `desc` for the hangar briefing. A projectile retains the mode it was
+  fired in, including after the pilot releases the control.
 
 To sell a weapon in the shop, add an `Upgrade` of `kind: 'weapon'`
 in `upgrades.ts` referencing it. Buying unlocks it; it enters play as

@@ -26,6 +26,11 @@ export interface VolleyOpts {
   countMult?: number | undefined;
   spreadAdd?: number | undefined;
   sizeMult?: number | undefined;
+  /** Marks and captures primary alternate-fire behavior at launch. */
+  alt?: boolean | undefined;
+  mineTriggerMult?: number | undefined;
+  blastRadiusMult?: number | undefined;
+  flashover?: { range: number; damage: number; duration: number } | undefined;
 }
 
 function makeBullet(opts: VolleyOpts, angle: number, w = opts.weapon): Bullet {
@@ -42,6 +47,12 @@ function makeBullet(opts: VolleyOpts, angle: number, w = opts.weapon): Bullet {
     owner: opts.owner,
     shooterId: opts.shooterId,
     weaponId: w.id,
+    alt: opts.alt || undefined,
+    burnDps: w.burnDps > 0 ? w.burnDps * (opts.damageMult ?? 1) : undefined,
+    burnDuration: w.burnDuration > 0 ? w.burnDuration : undefined,
+    mineTriggerMult: opts.mineTriggerMult,
+    blastRadiusMult: opts.blastRadiusMult,
+    flashover: opts.flashover ? { ...opts.flashover } : undefined,
     pierceLeft: w.pierce ? Number.POSITIVE_INFINITY : (opts.pierceLeft ?? 0),
     shieldPierce: w.shieldPierce + (opts.owner === 'player' ? (opts.shieldPierce ?? 0) : 0),
     hp: w.hp,
@@ -68,7 +79,14 @@ export function spawnVolley(world: World, opts: VolleyOpts): void {
     if (w.behavior === 'orbit') bullet.phase = (i / count) * Math.PI * 2;
     pool.push(bullet);
   }
-  world.events.push({ t: 'shot', x: opts.x, z: opts.z, weaponId: w.id, owner: opts.owner });
+  world.events.push({
+    t: 'shot',
+    x: opts.x,
+    z: opts.z,
+    weaponId: w.id,
+    owner: opts.owner,
+    ...(opts.alt ? { alt: true } : {}),
+  });
 }
 
 /** Fire a radial ring of `count` bullets (boss phases). */

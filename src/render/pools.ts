@@ -30,6 +30,7 @@ const _c = new THREE.Color();
 const _e = new THREE.Euler();
 const _up = new THREE.Vector3(0, 1, 0);
 const _direction = new THREE.Vector3();
+const ALT_EXHAUST_CORE = new THREE.Color('#ffe3b1');
 
 function shockwaveGeometry(): THREE.InstancedBufferGeometry {
   const geo = new THREE.InstancedBufferGeometry();
@@ -277,7 +278,7 @@ export class BulletPool {
       this.rocketMesh.setColorAt(rocketIndex, _c.set(b.color));
       rocketIndex++;
 
-      const trailLength = 0.45 + b.size * 3;
+      const trailLength = (0.45 + b.size * 3) * (b.alt ? 1.32 : 1);
       for (let k = 0; k < ROCKET_TRAIL_SEGMENTS; k++) {
         if (trailIndex >= TRAIL_CAP) return;
         const frac = (k + 1) / ROCKET_TRAIL_SEGMENTS;
@@ -285,7 +286,9 @@ export class BulletPool {
         _s.setScalar(Math.max(0.035, b.size * (1.35 - frac * 0.75)));
         _m.compose(_v, _q.identity(), _s);
         this.trailMesh.setMatrixAt(trailIndex, _m);
-        this.trailMesh.setColorAt(trailIndex, _c.set(b.color));
+        _c.set(b.color);
+        if (b.alt) _c.lerp(ALT_EXHAUST_CORE, (1 - frac) * 0.42);
+        this.trailMesh.setColorAt(trailIndex, _c);
         trailIndex++;
       }
     };
@@ -315,7 +318,7 @@ export class BulletPool {
       _s.setScalar(b.size * 1.35 * pulse);
       _m.compose(_v, _q, _s);
       this.mineMesh.setMatrixAt(mineIndex, _m);
-      this.mineMesh.setColorAt(mineIndex, _c.set(b.color));
+      this.mineMesh.setColorAt(mineIndex, _c.set(b.alt ? '#ff9c5e' : b.color));
       mineIndex++;
     };
 
@@ -393,7 +396,13 @@ export class BulletPool {
       }
       _v.set(bx, BULLET_Y, bz);
       _s.setScalar(scale);
-      _m.compose(_v, _q.identity(), _s);
+      _q.identity();
+      if (b.alt && b.weaponId === 'vulcan') {
+        _direction.set(b.vx, 0, b.vz).normalize();
+        _q.setFromUnitVectors(_up, _direction);
+        _s.set(scale * 0.8, scale * 1.65, scale * 0.8);
+      }
+      _m.compose(_v, _q, _s);
       this.mesh.setMatrixAt(i, _m);
       this.mesh.setColorAt(i, _c.set(b.color));
       i++;
